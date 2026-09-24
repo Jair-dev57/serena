@@ -1,5 +1,6 @@
 package com.example.serena.ui.screens
 
+import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,25 +16,58 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseCategory
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun ExercisesScreen(
     exercises: List<ExerciseEntity>,
     onToggleCompleted: (ExerciseEntity) -> Unit
 ) {
+    val context = LocalContext.current
+    val db = remember { AppDatabase.getInstance(context) }
+    val scope = rememberCoroutineScope()
+
     var selectedFilter by remember { mutableStateOf("Todos") }
     val filters = listOf("Todos") + ExerciseCategory.entries.map { it.label }
     val filtered = if (selectedFilter == "Todos") exercises else exercises.filter { it.category.label == selectedFilter }
+
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var playingExerciseId by remember { mutableStateOf<Int?>(null) }
+
+    fun playLatestRecording(exercise: ExerciseEntity) {
+        scope.launch {
+            val recording = db.recordingDao().getLatestForExercise(exercise.id)
+            if (recording != null) {
+                player?.release()
+                player = MediaPlayer().apply {
+                    setDataSource(recording.filePath)
+                    prepare()
+                    setOnCompletionListener { playingExerciseId = null }
+                    start()
+                }
+                playingExerciseId = exercise.id
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            player?.release()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -90,6 +124,15 @@ fun ExercisesScreen(
                         Text(exercise.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         Text("${exercise.durationMinutes} min - ${exercise.difficulty.label}", color = TextSecondary, fontSize = 11.sp)
                     }
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = "Escuchar ultimo intento",
+                        tint = if (playingExerciseId == exercise.id) BlueAccent else TextSecondary,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable { playLatestRecording(exercise) }
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
                             .size(28.dp)
