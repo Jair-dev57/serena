@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,12 @@ import com.example.serena.data.AppDatabase
 import com.example.serena.data.Difficulty
 import com.example.serena.data.ExerciseCategory
 import com.example.serena.data.ExerciseEntity
+import com.example.serena.data.SessionManager
+import com.example.serena.data.UserEntity
+import com.example.serena.ui.screens.ChangePasswordScreen
+import com.example.serena.ui.screens.EditProfileScreen
+import com.example.serena.ui.screens.LoginScreen
+import com.example.serena.ui.screens.RegisterScreen
 import com.example.serena.ui.screens.BlockJournalScreen
 import com.example.serena.ui.screens.BreathingScreen
 import com.example.serena.ui.screens.ExercisesScreen
@@ -43,6 +50,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val db = AppDatabase.getInstance(applicationContext)
+        val session = SessionManager(applicationContext)
 
         setContent {
             var exercises by remember { mutableStateOf(listOf<ExerciseEntity>()) }
@@ -50,6 +58,10 @@ class MainActivity : ComponentActivity() {
             var runningExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
             var showJournal by remember { mutableStateOf(false) }
             var showWarmup by remember { mutableStateOf(false) }
+            var currentUser by remember { mutableStateOf<UserEntity?>(null) }
+            var sessionChecked by remember { mutableStateOf(false) }
+            var showRegister by remember { mutableStateOf(false) }
+            var profileSubScreen by remember { mutableStateOf<String?>(null) } // "edit" | "password"
             val scope = rememberCoroutineScope()
             val dao = db.exerciseDao()
 
@@ -64,10 +76,50 @@ class MainActivity : ComponentActivity() {
                 reload()
                 val prefs = db.userPreferencesDao().get()
                 applyTheme(prefs?.darkModeEnabled ?: true)
+                currentUser = session.currentUserId()?.let { db.userDao().getById(it) }
+                if (currentUser == null) session.logout()
+                sessionChecked = true
+            }
+
+            fun onAuthenticated(user: UserEntity) {
+                session.login(user.id)
+                currentUser = user
+                showRegister = false
+                selectedTab = 0
             }
 
             SerenaTheme {
-                if (showJournal) {
+                val user = currentUser
+                if (!sessionChecked) {
+                    Box(modifier = Modifier.fillMaxSize().background(BgPage))
+                } else if (user == null) {
+                    if (showRegister) {
+                        RegisterScreen(
+                            onRegistered = { onAuthenticated(it) },
+                            onGoToLogin = { showRegister = false }
+                        )
+                    } else {
+                        LoginScreen(
+                            onLoggedIn = { onAuthenticated(it) },
+                            onGoToRegister = { showRegister = true }
+                        )
+                    }
+                } else if (profileSubScreen == "edit") {
+                    EditProfileScreen(
+                        user = user,
+                        onBack = { profileSubScreen = null },
+                        onSaved = { updated ->
+                            currentUser = updated
+                            profileSubScreen = null
+                        }
+                    )
+                } else if (profileSubScreen == "password") {
+                    ChangePasswordScreen(
+                        user = user,
+                        onBack = { profileSubScreen = null },
+                        onChanged = { updated -> currentUser = updated }
+                    )
+                } else if (showJournal) {
                     BlockJournalScreen()
                 } else if (showWarmup) {
                     WarmupScreen(onFinish = { showWarmup = false })
@@ -301,7 +353,17 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                                 2 -> ProgressScreen(onOpenJournal = { showJournal = true })
-                                3 -> ProfileScreen()
+                                3 -> ProfileScreen(
+                                    user = user,
+                                    onEditProfile = { profileSubScreen = "edit" },
+                                    onChangePassword = { profileSubScreen = "password" },
+                                    onLogout = {
+                                        session.logout()
+                                        currentUser = null
+                                        profileSubScreen = null
+                                        selectedTab = 0
+                                    }
+                                )
                                 else -> BlockJournalScreen()
                             }
                         }

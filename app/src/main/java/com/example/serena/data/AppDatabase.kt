@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -12,9 +14,10 @@ import androidx.room.TypeConverters
         RecordingEntity::class,
         PracticeSessionEntity::class,
         UserPreferencesEntity::class,
-        BlockEntryEntity::class
+        BlockEntryEntity::class,
+        UserEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -24,10 +27,31 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun practiceSessionDao(): PracticeSessionDao
     abstract fun userPreferencesDao(): UserPreferencesDao
     abstract fun blockEntryDao(): BlockEntryDao
+    abstract fun userDao(): UserDao
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
+
+        /** Agrega la tabla de usuarios sin borrar los datos que ya existen. */
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `users` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`firstName` TEXT NOT NULL, " +
+                        "`lastName` TEXT NOT NULL, " +
+                        "`age` INTEGER NOT NULL, " +
+                        "`email` TEXT NOT NULL, " +
+                        "`city` TEXT NOT NULL, " +
+                        "`country` TEXT NOT NULL, " +
+                        "`phone` TEXT NOT NULL, " +
+                        "`passwordHash` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_users_email` ON `users` (`email`)")
+            }
+        }
 
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -36,6 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "serena.db"
                 )
+                    .addMigrations(MIGRATION_6_7)
                     .fallbackToDestructiveMigration(false)
                     .build()
                 INSTANCE = instance
