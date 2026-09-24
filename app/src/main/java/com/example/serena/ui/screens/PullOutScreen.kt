@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,15 +38,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-private data class PullPhase(val name: String, val seconds: Int, val instruction: String, val targetFill: Float)
+private data class PullPhase(val name: String, val seconds: Int, val instruction: String, val targetFill: Float, val color: Color)
 
 private val pullPhases = listOf(
-    PullPhase("Bloqueo", 3, "Finge el bloqueo: alarga el primer sonido", 0.08f),
-    PullPhase("Desliza", 6, "Baja la tension y desliza el sonido, lento", 1f),
-    PullPhase("Termina", 3, "Completa la palabra con calma", 1f)
+    PullPhase("Bloqueo", 3, "Finge el bloqueo: alarga el primer sonido", 0.08f, AmberMedium),
+    PullPhase("Desliza y termina", 8, "Baja la tension y desliza hasta completar la palabra", 1f, BlueAccent)
 )
 
 private val pullOutWords = listOf("Colombia", "Computadora", "Restaurante", "Bicicleta", "Telefono", "Perro")
+
+private fun displayWord(phaseIndex: Int, word: String): String {
+    return when (phaseIndex) {
+        1 -> word.take(1) + "~" + word.drop(1)
+        else -> word
+    }
+}
 
 @Composable
 fun PullOutScreen(
@@ -61,6 +68,9 @@ fun PullOutScreen(
     var secondsLeft by remember { mutableStateOf(pullPhases[0].seconds) }
     var paused by remember { mutableStateOf(false) }
     val fillAnim = remember { Animatable(0.08f) }
+
+    var showSummary by remember { mutableStateOf(false) }
+    val savedRecordings = remember { mutableStateListOf<RecordingEntity?>() }
 
     var hasPermission by remember {
         mutableStateOf(
@@ -112,9 +122,12 @@ fun PullOutScreen(
                 filePath = savedFile.absolutePath,
                 createdAt = System.currentTimeMillis()
             )
+            savedRecordings.add(entity)
             scope.launch {
                 db.recordingDao().insert(entity)
             }
+        } else {
+            savedRecordings.add(null)
         }
         currentFile = null
     }
@@ -157,7 +170,7 @@ fun PullOutScreen(
             startRecordingForWord()
             return true
         }
-        onFinish(exercise)
+        showSummary = true
         return false
     }
 
@@ -198,6 +211,15 @@ fun PullOutScreen(
         }
     }
 
+    if (showSummary) {
+        PullOutSummaryScreen(
+            words = pullOutWords,
+            recordings = savedRecordings,
+            onDone = { onFinish(exercise) }
+        )
+        return
+    }
+
     val currentPhase = pullPhases[phaseIndex]
 
     Column(
@@ -208,7 +230,8 @@ fun PullOutScreen(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 Icons.Filled.Close,
@@ -224,7 +247,7 @@ fun PullOutScreen(
                     onFinish(null)
                 }
             )
-            Icon(Icons.Filled.Mic, contentDescription = null, tint = BlueAccent)
+            Text("Palabra ${wordIndex + 1} de ${pullOutWords.size}", color = TextSecondary, fontSize = 11.sp)
         }
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -240,9 +263,40 @@ fun PullOutScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("PULL-OUT", color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(pullOutWords[wordIndex], color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            pullPhases.forEachIndexed { index, phase ->
+                val isActive = index == phaseIndex
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .background(
+                            if (isActive) phase.color.copy(alpha = 0.15f) else Color.Transparent,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        if (isActive) "\u25CF ${phase.name}" else phase.name,
+                        color = if (isActive) phase.color else TextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            displayWord(phaseIndex, pullOutWords[wordIndex]),
+            color = if (phaseIndex == 0) currentPhase.color else TextPrimary,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(modifier = Modifier.height(4.dp))
         Text(currentPhase.instruction, color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
@@ -261,11 +315,11 @@ fun PullOutScreen(
                         modifier = Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(fillAnim.value.coerceIn(0.04f, 1f))
-                            .background(BlueAccent, shape = RoundedCornerShape(7.dp))
+                            .background(currentPhase.color, shape = RoundedCornerShape(7.dp))
                     )
                 }
                 Spacer(modifier = Modifier.height(18.dp))
-                Text(secondsLeft.toString(), color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(secondsLeft.toString(), color = currentPhase.color, fontSize = 30.sp, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text("segundos", color = TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
