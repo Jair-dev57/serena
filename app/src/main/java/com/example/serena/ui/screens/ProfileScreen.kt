@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.serena.ReminderScheduler
 import com.example.serena.data.AppDatabase
+import com.example.serena.data.DailyTips
 import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.UserEntity
 import com.example.serena.data.UserPreferencesEntity
@@ -153,6 +155,11 @@ fun ProfileScreen(
             }
         }
 
+        if (prefs.dailyTipsEnabled) {
+            Spacer(modifier = Modifier.height(12.dp))
+            DailyTipCard()
+        }
+
         SectionTitle("Mi practica")
         SectionCard {
             Row(
@@ -175,6 +182,10 @@ fun ProfileScreen(
             }
             RowSpacer()
             ToggleRow(Icons.Filled.Notifications, "Recordatorios diarios", "8:00 p. m.", prefs.remindersEnabled) { onRemindersToggle(it) }
+            RowSpacer()
+            ToggleRow(Icons.Filled.Lightbulb, "Consejo del dia", "Un consejo de motivacion cada dia", prefs.dailyTipsEnabled) { enabled ->
+                update { it.copy(dailyTipsEnabled = enabled) }
+            }
             RowSpacer()
             ToggleRow(Icons.Filled.MusicNote, "Sonidos suaves", "Guia auditiva en ejercicios", prefs.soundsEnabled) { enabled ->
                 update { it.copy(soundsEnabled = enabled) }
@@ -219,6 +230,32 @@ fun ProfileScreen(
             Text("Cerrar sesion", color = RedChallenging, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun DailyTipCard() {
+    val tip = remember { DailyTips.forToday() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BgCard, shape = RoundedCornerShape(16.dp))
+            .padding(16.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(BgCardIcon, shape = CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = AmberMedium, modifier = Modifier.size(20.dp))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text("CONSEJO DEL DIA · ${tip.category.uppercase()}", color = AmberMedium, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(tip.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
+        }
     }
 }
 

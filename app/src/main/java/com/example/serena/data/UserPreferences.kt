@@ -1,5 +1,6 @@
 package com.example.serena.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -10,5 +11,6 @@ data class UserPreferencesEntity(
     val remindersEnabled: Boolean = true,
     val soundsEnabled: Boolean = true,
     val shareTherapist: Boolean = false,
-    val darkModeEnabled: Boolean = true
+    val darkModeEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val dailyTipsEnabled: Boolean = true
 )
