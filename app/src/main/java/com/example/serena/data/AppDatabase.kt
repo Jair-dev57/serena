@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BlockEntryEntity::class,
         UserEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -60,6 +60,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Hora configurable del recordatorio (por defecto 8:00 p. m.). */
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `user_preferences` ADD COLUMN `reminderHour` INTEGER NOT NULL DEFAULT 20")
+                db.execSQL("ALTER TABLE `user_preferences` ADD COLUMN `reminderMinute` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -67,7 +75,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "serena.db"
                 )
-                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8)
+                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .fallbackToDestructiveMigration(false)
                     .build()
                 INSTANCE = instance

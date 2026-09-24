@@ -12,5 +12,7 @@ data class UserPreferencesEntity(
     val soundsEnabled: Boolean = true,
     val shareTherapist: Boolean = false,
     val darkModeEnabled: Boolean = true,
-    @ColumnInfo(defaultValue = "1") val dailyTipsEnabled: Boolean = true
+    @ColumnInfo(defaultValue = "1") val dailyTipsEnabled: Boolean = true,
+    @ColumnInfo(defaultValue = "20") val reminderHour: Int = 20,
+    @ColumnInfo(defaultValue = "0") val reminderMinute: Int = 0
 )

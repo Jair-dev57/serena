@@ -21,12 +21,17 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import com.example.serena.ReminderScheduler
 import com.example.serena.data.AppDatabase
@@ -66,12 +72,13 @@ fun ProfileScreen(
     var streakDays by remember { mutableStateOf(0) }
     var totalMinutes by remember { mutableStateOf(0) }
     var totalSessions by remember { mutableStateOf(0) }
+    var showTimePicker by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            scope.launch { ReminderScheduler.scheduleNext(context, hour = 20, minute = 0) }
+            scope.launch { ReminderScheduler.scheduleNext(context, prefs.reminderHour, prefs.reminderMinute) }
         }
     }
 
@@ -100,12 +107,19 @@ fun ProfileScreen(
                 true
             }
             if (hasPermission) {
-                scope.launch { ReminderScheduler.scheduleNext(context, hour = 20, minute = 0) }
+                scope.launch { ReminderScheduler.scheduleNext(context, prefs.reminderHour, prefs.reminderMinute) }
             } else {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
             ReminderScheduler.cancel(context)
+        }
+    }
+
+    fun onReminderTimeChange(hour: Int, minute: Int) {
+        update { it.copy(reminderHour = hour, reminderMinute = minute) }
+        if (prefs.remindersEnabled) {
+            scope.launch { ReminderScheduler.scheduleNext(context, hour, minute) }
         }
     }
 
@@ -181,7 +195,15 @@ fun ProfileScreen(
                 }
             }
             RowSpacer()
-            ToggleRow(Icons.Filled.Notifications, "Recordatorios diarios", "8:00 p. m.", prefs.remindersEnabled) { onRemindersToggle(it) }
+            ToggleRow(Icons.Filled.Notifications, "Recordatorios diarios", "Aviso para practicar cada dia", prefs.remindersEnabled) { onRemindersToggle(it) }
+            if (prefs.remindersEnabled) {
+                RowSpacer()
+                ActionRow(
+                    Icons.Filled.Schedule,
+                    "Hora del recordatorio",
+                    ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)
+                ) { showTimePicker = true }
+            }
             RowSpacer()
             ToggleRow(Icons.Filled.Lightbulb, "Consejo del dia", "Un consejo de motivacion cada dia", prefs.dailyTipsEnabled) { enabled ->
                 update { it.copy(dailyTipsEnabled = enabled) }
@@ -230,6 +252,83 @@ fun ProfileScreen(
             Text("Cerrar sesion", color = RedChallenging, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    if (showTimePicker) {
+        ReminderTimeDialog(
+            initialHour = prefs.reminderHour,
+            initialMinute = prefs.reminderMinute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                onReminderTimeChange(hour, minute)
+                showTimePicker = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReminderTimeDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit
+) {
+    val state = rememberTimePickerState(initialHour = initialHour, initialMinute = initialMinute, is24Hour = false)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("RECORDATORIO", color = BlueAccent, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+            Text("Elige la hora", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(16.dp))
+            TimePicker(
+                state = state,
+                colors = TimePickerDefaults.colors(
+                    clockDialColor = BgCardIcon,
+                    clockDialSelectedContentColor = BgPage,
+                    clockDialUnselectedContentColor = TextPrimary,
+                    selectorColor = BlueAccent,
+                    periodSelectorBorderColor = BgCardIcon,
+                    periodSelectorSelectedContainerColor = BlueAccent,
+                    periodSelectorUnselectedContainerColor = BgCard,
+                    periodSelectorSelectedContentColor = BgPage,
+                    periodSelectorUnselectedContentColor = TextSecondary,
+                    timeSelectorSelectedContainerColor = BlueAccent,
+                    timeSelectorUnselectedContainerColor = BgCardIcon,
+                    timeSelectorSelectedContentColor = BgPage,
+                    timeSelectorUnselectedContentColor = TextPrimary
+                )
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(BgCardIcon, shape = RoundedCornerShape(12.dp))
+                        .clickable { onDismiss() }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Cancelar", color = TextSecondary, fontSize = 13.sp)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(BlueAccent, shape = RoundedCornerShape(12.dp))
+                        .clickable { onConfirm(state.hour, state.minute) }
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Guardar", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
     }
 }
 

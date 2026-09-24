@@ -24,13 +24,17 @@ object ReminderScheduler {
         return sessions.any { it.completedAt in todayStart until todayEnd }
     }
 
-    suspend fun scheduleNext(context: Context, hour: Int = 20, minute: Int = 0) {
+    /** Si no se pasa hora, usa la que el usuario guardo en Perfil. */
+    suspend fun scheduleNext(context: Context, hour: Int? = null, minute: Int? = null) {
         val db = AppDatabase.getInstance(context)
         val sessions = db.practiceSessionDao().getAll()
+        val prefs = db.userPreferencesDao().get()
+        val targetHour = hour ?: prefs?.reminderHour ?: 20
+        val targetMinute = minute ?: prefs?.reminderMinute ?: 0
 
         val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
+            set(Calendar.HOUR_OF_DAY, targetHour)
+            set(Calendar.MINUTE, targetMinute)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
@@ -60,6 +64,13 @@ object ReminderScheduler {
         } catch (e: SecurityException) {
             // El usuario no otorgo permiso de alarmas exactas, no hacemos nada
         }
+    }
+
+    /** Formato 12 h en espanol, ej. "8:00 p. m." */
+    fun formatTime(hour: Int, minute: Int): String {
+        val hour12 = if (hour % 12 == 0) 12 else hour % 12
+        val period = if (hour < 12) "a. m." else "p. m."
+        return String.format(java.util.Locale.US, "%d:%02d %s", hour12, minute, period)
     }
 
     fun cancel(context: Context) {
