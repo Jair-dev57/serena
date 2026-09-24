@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +93,7 @@ fun ProfileScreen(
     }
 
     var photoError by remember { mutableStateOf<String?>(null) }
+    var showPhotoMenu by remember { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -188,7 +191,10 @@ fun ProfileScreen(
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.clickable { pickPhoto() }) {
+                Box(modifier = Modifier.clickable {
+                    // Sin foto abre la galeria; con foto muestra Cambiar / Quitar
+                    if (user.photoPath == null) pickPhoto() else showPhotoMenu = true
+                }) {
                     UserAvatar(user = user, size = 64.dp)
                     Box(
                         modifier = Modifier
@@ -198,6 +204,28 @@ fun ProfileScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Filled.CameraAlt, contentDescription = "Cambiar foto", tint = BlueAccent, modifier = Modifier.size(13.dp))
+                    }
+                    DropdownMenu(
+                        expanded = showPhotoMenu,
+                        onDismissRequest = { showPhotoMenu = false },
+                        containerColor = BgCard
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Cambiar foto", color = TextPrimary, fontSize = 14.sp) },
+                            leadingIcon = { Icon(Icons.Filled.CameraAlt, contentDescription = null, tint = BlueAccent) },
+                            onClick = {
+                                showPhotoMenu = false
+                                pickPhoto()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Quitar foto", color = RedChallenging, fontSize = 14.sp) },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = RedChallenging) },
+                            onClick = {
+                                showPhotoMenu = false
+                                removePhoto()
+                            }
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -272,17 +300,6 @@ fun ProfileScreen(
 
         SectionTitle("Cuenta")
         SectionCard {
-            InfoRow("Edad", "${user.age} años")
-            InfoRow("Correo", user.email)
-            InfoRow("Telefono", user.phone)
-            InfoRow("Ciudad", "${user.city}, ${user.country}")
-            Spacer(modifier = Modifier.height(10.dp))
-            ActionRow(Icons.Filled.CameraAlt, "Foto de perfil", if (user.photoPath == null) "Agregar una foto" else "Cambiar la foto") { pickPhoto() }
-            if (user.photoPath != null) {
-                RowSpacer()
-                ActionRow(Icons.Filled.Delete, "Quitar foto", "Volver a mostrar tus iniciales") { removePhoto() }
-            }
-            RowSpacer()
             ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
             RowSpacer()
             ActionRow(Icons.Filled.Lock, "Cambiar contrasena", "Actualiza tu clave de acceso") { onChangePassword() }
@@ -474,19 +491,6 @@ private fun ToggleRow(
                 uncheckedTrackColor = BgCardIcon
             )
         )
-    }
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.width(80.dp))
-        Text(value, color = TextPrimary, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
     }
 }
 

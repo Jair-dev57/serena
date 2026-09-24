@@ -19,8 +19,10 @@ object ProfilePhotoStore {
         val resolver = context.contentResolver
 
         // 1. Leer solo las dimensiones para calcular cuanto reducir
+        // (con inJustDecodeBounds, decodeStream siempre devuelve null; lo que importa es 'bounds')
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+        val stream = resolver.openInputStream(uri) ?: return null
+        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         var sample = 1
