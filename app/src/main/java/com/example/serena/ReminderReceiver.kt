@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.serena.data.AppDatabase
-import com.example.serena.data.DailyTips
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,8 +20,7 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 val prefs = AppDatabase.getInstance(context).userPreferencesDao().get()
                 if (prefs?.remindersEnabled == false) return@launch
-
-                showNotification(context, includeTip = prefs?.dailyTipsEnabled ?: true)
+                showNotification(context)
                 // Deja programado el recordatorio del dia siguiente
                 ReminderScheduler.scheduleNext(context)
             } finally {
@@ -31,7 +29,7 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun showNotification(context: Context, includeTip: Boolean) {
+    private fun showNotification(context: Context) {
         val channelId = "serena_reminders"
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -44,26 +42,17 @@ class ReminderReceiver : BroadcastReceiver() {
             notificationManager.createNotificationChannel(channel)
         }
 
-        val openAppIntent = Intent(context, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             context,
             0,
-            openAppIntent,
+            Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-
-        val baseText = "Unos minutos de practica hoy te acercan a hablar con mas calma."
-        val bigText = if (includeTip) {
-            "$baseText\n\nConsejo del dia: ${DailyTips.forToday().text}"
-        } else {
-            baseText
-        }
 
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("Hora de practicar")
-            .setContentText(baseText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+            .setContentText("Unos minutos de practica hoy te acercan a hablar con mas calma.")
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)

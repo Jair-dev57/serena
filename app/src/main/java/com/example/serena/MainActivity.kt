@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 reload()
                 val prefs = db.userPreferencesDao().get()
                 applyTheme(prefs?.darkModeEnabled ?: true)
+                com.example.serena.AlarmHelper.rescheduleAll(applicationContext)
                 currentUser = session.currentUserId()?.let { db.userDao().getById(it) }
                 if (currentUser == null) session.logout()
                 sessionChecked = true

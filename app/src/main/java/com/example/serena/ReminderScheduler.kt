@@ -1,6 +1,5 @@
 package com.example.serena
 
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -24,7 +23,14 @@ object ReminderScheduler {
         return sessions.any { it.completedAt in todayStart until todayEnd }
     }
 
-    /** Si no se pasa hora, usa la que el usuario guardo en Perfil. */
+    private fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        REQUEST_CODE,
+        Intent(context, ReminderReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    /** Si no se pasa hora, usa la que el usuario guardo en Perfil. Si ya practico hoy, avisa manana. */
     suspend fun scheduleNext(context: Context, hour: Int? = null, minute: Int? = null) {
         val db = AppDatabase.getInstance(context)
         val sessions = db.practiceSessionDao().getAll()
@@ -32,38 +38,8 @@ object ReminderScheduler {
         val targetHour = hour ?: prefs?.reminderHour ?: 20
         val targetMinute = minute ?: prefs?.reminderMinute ?: 0
 
-        val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, targetHour)
-            set(Calendar.MINUTE, targetMinute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-
-        val now = Calendar.getInstance()
-        val practicedToday = hasPracticedToday(sessions)
-
-        if (practicedToday || target.before(now)) {
-            target.add(Calendar.DAY_OF_YEAR, 1)
-        }
-
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, ReminderReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-
-        try {
-            alarmManager.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                pendingIntent
-            )
-        } catch (e: SecurityException) {
-            // El usuario no otorgo permiso de alarmas exactas, no hacemos nada
-        }
+        val triggerAt = AlarmHelper.nextTime(targetHour, targetMinute, skipToday = hasPracticedToday(sessions))
+        AlarmHelper.set(context, triggerAt, pendingIntent(context))
     }
 
     /** Formato 12 h en espanol, ej. "8:00 p. m." */
@@ -74,14 +50,6 @@ object ReminderScheduler {
     }
 
     fun cancel(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, ReminderReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        alarmManager.cancel(pendingIntent)
+        AlarmHelper.cancel(context, pendingIntent(context))
     }
 }

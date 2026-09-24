@@ -14,5 +14,7 @@ data class UserPreferencesEntity(
     val darkModeEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "1") val dailyTipsEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "20") val reminderHour: Int = 20,
-    @ColumnInfo(defaultValue = "0") val reminderMinute: Int = 0
+    @ColumnInfo(defaultValue = "0") val reminderMinute: Int = 0,
+    @ColumnInfo(defaultValue = "8") val tipHour: Int = 8,
+    @ColumnInfo(defaultValue = "0") val tipMinute: Int = 0
 )

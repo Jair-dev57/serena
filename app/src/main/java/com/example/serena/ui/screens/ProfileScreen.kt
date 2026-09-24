@@ -49,8 +49,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import com.example.serena.ReminderScheduler
+import com.example.serena.TipScheduler
 import com.example.serena.data.AppDatabase
-import com.example.serena.data.DailyTips
 import com.example.serena.data.ProfilePhotoStore
 import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.UserEntity
@@ -82,13 +82,25 @@ fun ProfileScreen(
     var streakDays by remember { mutableStateOf(0) }
     var totalMinutes by remember { mutableStateOf(0) }
     var totalSessions by remember { mutableStateOf(0) }
-    var showTimePicker by remember { mutableStateOf(false) }
+    var timePickerFor by remember { mutableStateOf<String?>(null) } // "reminder" | "tip"
+    var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) {
-            scope.launch { ReminderScheduler.scheduleNext(context, prefs.reminderHour, prefs.reminderMinute) }
+        if (granted) afterPermission?.invoke()
+        afterPermission = null
+    }
+
+    /** Pide permiso de notificaciones (Android 13+) solo si hace falta y luego ejecuta la accion. */
+    fun withNotificationPermission(action: () -> Unit) {
+        val hasPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (hasPermission) {
+            action()
+        } else {
+            afterPermission = action
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -145,18 +157,22 @@ fun ProfileScreen(
     fun onRemindersToggle(enabled: Boolean) {
         update { it.copy(remindersEnabled = enabled) }
         if (enabled) {
-            val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
-            if (hasPermission) {
+            withNotificationPermission {
                 scope.launch { ReminderScheduler.scheduleNext(context, prefs.reminderHour, prefs.reminderMinute) }
-            } else {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
             ReminderScheduler.cancel(context)
+        }
+    }
+
+    fun onTipsToggle(enabled: Boolean) {
+        update { it.copy(dailyTipsEnabled = enabled) }
+        if (enabled) {
+            withNotificationPermission {
+                scope.launch { TipScheduler.scheduleNext(context, prefs.tipHour, prefs.tipMinute) }
+            }
+        } else {
+            TipScheduler.cancel(context)
         }
     }
 
@@ -164,6 +180,13 @@ fun ProfileScreen(
         update { it.copy(reminderHour = hour, reminderMinute = minute) }
         if (prefs.remindersEnabled) {
             scope.launch { ReminderScheduler.scheduleNext(context, hour, minute) }
+        }
+    }
+
+    fun onTipTimeChange(hour: Int, minute: Int) {
+        update { it.copy(tipHour = hour, tipMinute = minute) }
+        if (prefs.dailyTipsEnabled) {
+            scope.launch { TipScheduler.scheduleNext(context, hour, minute) }
         }
     }
 
@@ -246,11 +269,6 @@ fun ProfileScreen(
             }
         }
 
-        if (prefs.dailyTipsEnabled) {
-            Spacer(modifier = Modifier.height(12.dp))
-            DailyTipCard()
-        }
-
         SectionTitle("Mi practica")
         SectionCard {
             Row(
@@ -272,22 +290,34 @@ fun ProfileScreen(
                 }
             }
             RowSpacer()
-            ToggleRow(Icons.Filled.Notifications, "Recordatorios diarios", "Aviso para practicar cada dia", prefs.remindersEnabled) { onRemindersToggle(it) }
+            ToggleRow(Icons.Filled.MusicNote, "Sonidos suaves", "Guia auditiva en ejercicios", prefs.soundsEnabled) { enabled ->
+                update { it.copy(soundsEnabled = enabled) }
+            }
+        }
+
+        SectionTitle("Recordatorios")
+        SectionCard {
+            ToggleRow(Icons.Filled.Notifications, "Recordatorio de practica", "Aviso diario para practicar", prefs.remindersEnabled) { onRemindersToggle(it) }
             if (prefs.remindersEnabled) {
                 RowSpacer()
                 ActionRow(
                     Icons.Filled.Schedule,
                     "Hora del recordatorio",
                     ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)
-                ) { showTimePicker = true }
+                ) { timePickerFor = "reminder" }
             }
-            RowSpacer()
-            ToggleRow(Icons.Filled.Lightbulb, "Consejo del dia", "Un consejo de motivacion cada dia", prefs.dailyTipsEnabled) { enabled ->
-                update { it.copy(dailyTipsEnabled = enabled) }
-            }
-            RowSpacer()
-            ToggleRow(Icons.Filled.MusicNote, "Sonidos suaves", "Guia auditiva en ejercicios", prefs.soundsEnabled) { enabled ->
-                update { it.copy(soundsEnabled = enabled) }
+        }
+
+        SectionTitle("Consejo del dia")
+        SectionCard {
+            ToggleRow(Icons.Filled.Lightbulb, "Consejo del dia", "Notificacion con un consejo de motivacion", prefs.dailyTipsEnabled) { onTipsToggle(it) }
+            if (prefs.dailyTipsEnabled) {
+                RowSpacer()
+                ActionRow(
+                    Icons.Filled.Schedule,
+                    "Hora del consejo",
+                    ReminderScheduler.formatTime(prefs.tipHour, prefs.tipMinute)
+                ) { timePickerFor = "tip" }
             }
         }
 
@@ -326,14 +356,27 @@ fun ProfileScreen(
         Spacer(modifier = Modifier.height(8.dp))
     }
 
-    if (showTimePicker) {
-        ReminderTimeDialog(
+    when (timePickerFor) {
+        "reminder" -> TimeDialog(
+            label = "RECORDATORIO",
+            title = "Hora del recordatorio",
             initialHour = prefs.reminderHour,
             initialMinute = prefs.reminderMinute,
-            onDismiss = { showTimePicker = false },
+            onDismiss = { timePickerFor = null },
             onConfirm = { hour, minute ->
                 onReminderTimeChange(hour, minute)
-                showTimePicker = false
+                timePickerFor = null
+            }
+        )
+        "tip" -> TimeDialog(
+            label = "CONSEJO DEL DIA",
+            title = "Hora del consejo",
+            initialHour = prefs.tipHour,
+            initialMinute = prefs.tipMinute,
+            onDismiss = { timePickerFor = null },
+            onConfirm = { hour, minute ->
+                onTipTimeChange(hour, minute)
+                timePickerFor = null
             }
         )
     }
@@ -341,7 +384,9 @@ fun ProfileScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReminderTimeDialog(
+private fun TimeDialog(
+    label: String,
+    title: String,
     initialHour: Int,
     initialMinute: Int,
     onDismiss: () -> Unit,
@@ -356,8 +401,8 @@ private fun ReminderTimeDialog(
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("RECORDATORIO", color = BlueAccent, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
-            Text("Elige la hora", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text(label, color = BlueAccent, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+            Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(16.dp))
             TimePicker(
                 state = state,
@@ -400,32 +445,6 @@ private fun ReminderTimeDialog(
                     Text("Guardar", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun DailyTipCard() {
-    val tip = remember { DailyTips.forToday() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BgCard, shape = RoundedCornerShape(16.dp))
-            .padding(16.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .background(BgCardIcon, shape = CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(Icons.Filled.Lightbulb, contentDescription = null, tint = AmberMedium, modifier = Modifier.size(20.dp))
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text("CONSEJO DEL DIA · ${tip.category.uppercase()}", color = AmberMedium, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(tip.text, color = TextPrimary, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
 }
