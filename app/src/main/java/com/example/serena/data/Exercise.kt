@@ -11,9 +11,10 @@ enum class Difficulty(val label: String) {
 
 enum class ExerciseCategory(val label: String) {
     RESPIRACION("Respiracion"),
-    LECTURA("Lectura"),
-    HABLA("Habla"),
-    CONCIENCIACION("Concienciacion")
+    CONCIENCIACION("Concienciacion"),
+    MOLDEAMIENTO("Moldeamiento"),
+    MODIFICACION("Modificacion"),
+    DESENSIBILIZACION("Desensibilizacion")
 }
 
 @Entity(tableName = "exercises")
