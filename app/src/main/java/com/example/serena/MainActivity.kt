@@ -358,6 +358,7 @@ class MainActivity : ComponentActivity() {
                                     user = user,
                                     onEditProfile = { profileSubScreen = "edit" },
                                     onChangePassword = { profileSubScreen = "password" },
+                                    onUserUpdated = { updated -> currentUser = updated },
                                     onLogout = {
                                         session.logout()
                                         currentUser = null

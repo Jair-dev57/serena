@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,7 +14,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
@@ -46,11 +49,15 @@ import androidx.core.content.ContextCompat
 import com.example.serena.ReminderScheduler
 import com.example.serena.data.AppDatabase
 import com.example.serena.data.DailyTips
+import com.example.serena.data.ProfilePhotoStore
 import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.UserEntity
 import com.example.serena.data.UserPreferencesEntity
+import com.example.serena.ui.components.UserAvatar
 import com.example.serena.ui.theme.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,6 +67,7 @@ fun ProfileScreen(
     user: UserEntity,
     onEditProfile: () -> Unit,
     onChangePassword: () -> Unit,
+    onUserUpdated: (UserEntity) -> Unit,
     onLogout: () -> Unit
 ) {
     val context = LocalContext.current
@@ -79,6 +87,39 @@ fun ProfileScreen(
     ) { granted ->
         if (granted) {
             scope.launch { ReminderScheduler.scheduleNext(context, prefs.reminderHour, prefs.reminderMinute) }
+        }
+    }
+
+    var photoError by remember { mutableStateOf<String?>(null) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = withContext(Dispatchers.IO) {
+                    runCatching { ProfilePhotoStore.save(context, user.id, uri, user.photoPath) }.getOrNull()
+                }
+                if (path != null) {
+                    db.userDao().updatePhoto(user.id, path)
+                    photoError = null
+                    onUserUpdated(user.copy(photoPath = path))
+                } else {
+                    photoError = "No se pudo cargar la imagen"
+                }
+            }
+        }
+    }
+
+    fun pickPhoto() {
+        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    fun removePhoto() {
+        scope.launch {
+            withContext(Dispatchers.IO) { ProfilePhotoStore.delete(user.photoPath) }
+            db.userDao().updatePhoto(user.id, null)
+            onUserUpdated(user.copy(photoPath = null))
         }
     }
 
@@ -147,19 +188,27 @@ fun ProfileScreen(
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(BlueAccent, shape = CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(initialsOf(user), color = BgPage, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Box(modifier = Modifier.clickable { pickPhoto() }) {
+                    UserAvatar(user = user, size = 64.dp)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(22.dp)
+                            .background(BgCardIcon, shape = CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.CameraAlt, contentDescription = "Cambiar foto", tint = BlueAccent, modifier = Modifier.size(13.dp))
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text("${user.firstName} ${user.lastName}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Miembro desde ${memberSince(user.createdAt)}", color = TextSecondary, fontSize = 11.sp)
                 }
+            }
+            if (photoError != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(photoError ?: "", color = RedChallenging, fontSize = 11.sp)
             }
             Spacer(modifier = Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -228,6 +277,12 @@ fun ProfileScreen(
             InfoRow("Telefono", user.phone)
             InfoRow("Ciudad", "${user.city}, ${user.country}")
             Spacer(modifier = Modifier.height(10.dp))
+            ActionRow(Icons.Filled.CameraAlt, "Foto de perfil", if (user.photoPath == null) "Agregar una foto" else "Cambiar la foto") { pickPhoto() }
+            if (user.photoPath != null) {
+                RowSpacer()
+                ActionRow(Icons.Filled.Delete, "Quitar foto", "Volver a mostrar tus iniciales") { removePhoto() }
+            }
+            RowSpacer()
             ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
             RowSpacer()
             ActionRow(Icons.Filled.Lock, "Cambiar contrasena", "Actualiza tu clave de acceso") { onChangePassword() }
@@ -456,12 +511,6 @@ private fun ActionRow(
         }
         Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
     }
-}
-
-private fun initialsOf(user: UserEntity): String {
-    val first = user.firstName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: ""
-    val last = user.lastName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: ""
-    return "$first$last".ifEmpty { "?" }
 }
 
 private fun memberSince(createdAt: Long): String =

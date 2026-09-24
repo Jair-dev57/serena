@@ -23,7 +23,8 @@ data class UserEntity(
     val country: String,
     val phone: String,
     val passwordHash: String,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val photoPath: String? = null
 )
 
 @Dao
@@ -42,4 +43,7 @@ interface UserDao {
 
     @Query("UPDATE users SET passwordHash = :hash WHERE id = :id")
     suspend fun updatePassword(id: Long, hash: String)
+
+    @Query("UPDATE users SET photoPath = :path WHERE id = :id")
+    suspend fun updatePhoto(id: Long, path: String?)
 }
