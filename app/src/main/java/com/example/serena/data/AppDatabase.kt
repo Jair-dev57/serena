@@ -14,7 +14,7 @@ import androidx.room.TypeConverters
         UserPreferencesEntity::class,
         BlockEntryEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

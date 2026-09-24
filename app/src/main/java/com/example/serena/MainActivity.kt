@@ -33,6 +33,7 @@ import com.example.serena.ui.theme.BgCard
 import com.example.serena.ui.theme.BgPage
 import com.example.serena.ui.theme.BlueAccent
 import com.example.serena.ui.theme.SerenaTheme
+import com.example.serena.ui.theme.applyTheme
 import com.example.serena.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Book
@@ -59,7 +60,11 @@ class MainActivity : ComponentActivity() {
                 exercises = dao.getAllExercises()
             }
 
-            LaunchedEffect(Unit) { reload() }
+            LaunchedEffect(Unit) {
+                reload()
+                val prefs = db.userPreferencesDao().get()
+                applyTheme(prefs?.darkModeEnabled ?: true)
+            }
 
             SerenaTheme {
                 if (showJournal) {

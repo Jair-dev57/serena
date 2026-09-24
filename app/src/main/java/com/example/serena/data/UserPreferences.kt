@@ -9,5 +9,6 @@ data class UserPreferencesEntity(
     val dailyGoal: Int = 15,
     val remindersEnabled: Boolean = true,
     val soundsEnabled: Boolean = true,
-    val shareTherapist: Boolean = false
+    val shareTherapist: Boolean = false,
+    val darkModeEnabled: Boolean = true
 )

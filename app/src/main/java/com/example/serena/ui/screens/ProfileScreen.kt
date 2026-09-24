@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -43,6 +44,7 @@ fun ProfileScreen() {
     var remindersEnabled by remember { mutableStateOf(true) }
     var soundsEnabled by remember { mutableStateOf(true) }
     var shareTherapist by remember { mutableStateOf(false) }
+    var darkModeEnabled by remember { mutableStateOf(true) }
     var loaded by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -60,6 +62,7 @@ fun ProfileScreen() {
             remindersEnabled = saved.remindersEnabled
             soundsEnabled = saved.soundsEnabled
             shareTherapist = saved.shareTherapist
+            darkModeEnabled = saved.darkModeEnabled
         }
         loaded = true
     }
@@ -72,7 +75,8 @@ fun ProfileScreen() {
                     dailyGoal = dailyGoal,
                     remindersEnabled = remindersEnabled,
                     soundsEnabled = soundsEnabled,
-                    shareTherapist = shareTherapist
+                    shareTherapist = shareTherapist,
+                    darkModeEnabled = darkModeEnabled
                 )
             )
         }
@@ -95,6 +99,12 @@ fun ProfileScreen() {
         } else {
             ReminderScheduler.cancel(context)
         }
+    }
+
+    fun onDarkModeToggle(enabled: Boolean) {
+        darkModeEnabled = enabled
+        applyTheme(enabled)
+        persist()
     }
 
     Column(
@@ -169,6 +179,10 @@ fun ProfileScreen() {
             ToggleRow(Icons.Filled.Chat, "Compartir con terapeuta", "Enviar resumen semanal", shareTherapist) {
                 shareTherapist = it
                 persist()
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", darkModeEnabled.not()) {
+                onDarkModeToggle(!it)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
