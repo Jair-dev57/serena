@@ -337,6 +337,7 @@ class MainActivity : ComponentActivity() {
                                         sessions = db.practiceSessionDao().getAll()
                                     }
                                     HomeScreen(
+                                        userName = user.firstName.trim().substringBefore(" "),
                                         exercises = exercises,
                                         streakDays = com.example.serena.data.ProgressCalculator.getStreakDays(sessions),
                                         onStart = { exercise -> runningExercise = exercise },

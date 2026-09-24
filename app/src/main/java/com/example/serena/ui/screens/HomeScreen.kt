@@ -29,6 +29,7 @@ import androidx.compose.foundation.clickable
 
 @Composable
 fun HomeScreen(
+    userName: String,
     exercises: List<ExerciseEntity>,
     streakDays: Int,
     onStart: (ExerciseEntity) -> Unit,
@@ -48,7 +49,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("Hola, Jair!", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Hola, $userName!", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("Sigamos practicando hoy", color = TextSecondary, fontSize = 12.sp)
             }
             Box(

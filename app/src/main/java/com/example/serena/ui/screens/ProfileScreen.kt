@@ -9,13 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -28,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.serena.ReminderScheduler
 import com.example.serena.data.AppDatabase
+import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.UserEntity
 import com.example.serena.data.UserPreferencesEntity
 import com.example.serena.ui.theme.*
@@ -54,12 +58,12 @@ fun ProfileScreen(
     val db = remember { AppDatabase.getInstance(context) }
     val scope = rememberCoroutineScope()
 
-    var dailyGoal by remember { mutableStateOf(15) }
-    var remindersEnabled by remember { mutableStateOf(true) }
-    var soundsEnabled by remember { mutableStateOf(true) }
-    var shareTherapist by remember { mutableStateOf(false) }
-    var darkModeEnabled by remember { mutableStateOf(true) }
+    // Se guarda la entidad completa y se modifica con copy(), asi los campos nuevos nunca se pierden.
+    var prefs by remember { mutableStateOf(UserPreferencesEntity()) }
     var loaded by remember { mutableStateOf(false) }
+    var streakDays by remember { mutableStateOf(0) }
+    var totalMinutes by remember { mutableStateOf(0) }
+    var totalSessions by remember { mutableStateOf(0) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -70,35 +74,23 @@ fun ProfileScreen(
     }
 
     LaunchedEffect(Unit) {
-        val saved = db.userPreferencesDao().get()
-        if (saved != null) {
-            dailyGoal = saved.dailyGoal
-            remindersEnabled = saved.remindersEnabled
-            soundsEnabled = saved.soundsEnabled
-            shareTherapist = saved.shareTherapist
-            darkModeEnabled = saved.darkModeEnabled
-        }
+        db.userPreferencesDao().get()?.let { prefs = it }
+        val sessions = db.practiceSessionDao().getAll()
+        streakDays = ProgressCalculator.getStreakDays(sessions)
+        totalMinutes = sessions.sumOf { it.durationMinutes }
+        totalSessions = sessions.size
         loaded = true
     }
 
-    fun persist() {
+    fun update(change: (UserPreferencesEntity) -> UserPreferencesEntity) {
         if (!loaded) return
-        scope.launch {
-            db.userPreferencesDao().save(
-                UserPreferencesEntity(
-                    dailyGoal = dailyGoal,
-                    remindersEnabled = remindersEnabled,
-                    soundsEnabled = soundsEnabled,
-                    shareTherapist = shareTherapist,
-                    darkModeEnabled = darkModeEnabled
-                )
-            )
-        }
+        val updated = change(prefs)
+        prefs = updated
+        scope.launch { db.userPreferencesDao().save(updated) }
     }
 
     fun onRemindersToggle(enabled: Boolean) {
-        remindersEnabled = enabled
-        persist()
+        update { it.copy(remindersEnabled = enabled) }
         if (enabled) {
             val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -116,9 +108,8 @@ fun ProfileScreen(
     }
 
     fun onDarkModeToggle(enabled: Boolean) {
-        darkModeEnabled = enabled
         applyTheme(enabled)
-        persist()
+        update { it.copy(darkModeEnabled = enabled) }
     }
 
     Column(
@@ -132,112 +123,144 @@ fun ProfileScreen(
         Text("Perfil", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(BlueAccent, shape = CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(initialsOf(user), color = BgPage, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text("${user.firstName} ${user.lastName}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Miembro desde ${memberSince(user.createdAt)}", color = TextSecondary, fontSize = 11.sp)
-            }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-
+        // Encabezado: avatar, nombre y estadisticas
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(BgCard, shape = RoundedCornerShape(16.dp))
                 .padding(16.dp)
         ) {
-            Text("Datos personales", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(10.dp))
-            InfoRow("Edad", "${user.age} años")
-            InfoRow("Correo", user.email)
-            InfoRow("Telefono", user.phone)
-            InfoRow("Ciudad", user.city)
-            InfoRow("Pais", user.country)
-            Spacer(modifier = Modifier.height(10.dp))
-            ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .background(BlueAccent, shape = CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(initialsOf(user), color = BgPage, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text("${user.firstName} ${user.lastName}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("Miembro desde ${memberSince(user.createdAt)}", color = TextSecondary, fontSize = 11.sp)
+                }
+            }
             Spacer(modifier = Modifier.height(14.dp))
-            ActionRow(Icons.Filled.Lock, "Cambiar contrasena", "Actualiza tu clave de acceso") { onChangePassword() }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatBox("$streakDays", "dias de racha", OrangeStreak, Modifier.weight(1f))
+                StatBox("$totalMinutes", "minutos", BlueAccent, Modifier.weight(1f))
+                StatBox("$totalSessions", "sesiones", GreenSuccess, Modifier.weight(1f))
+            }
         }
-        Spacer(modifier = Modifier.height(12.dp))
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
+        SectionTitle("Mi practica")
+        SectionCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Icon(Icons.Filled.Flag, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(22.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Meta diaria", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Minutos de practica", color = TextSecondary, fontSize = 11.sp)
                 }
-                IconButton(onClick = {
-                    dailyGoal = (dailyGoal - 5).coerceAtLeast(5)
-                    persist()
-                }) {
+                IconButton(onClick = { update { it.copy(dailyGoal = (it.dailyGoal - 5).coerceAtLeast(5)) } }) {
                     Text("-", color = TextSecondary, fontSize = 18.sp)
                 }
-                Text("$dailyGoal min", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                IconButton(onClick = {
-                    dailyGoal = (dailyGoal + 5).coerceAtMost(60)
-                    persist()
-                }) {
+                Text("${prefs.dailyGoal} min", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { update { it.copy(dailyGoal = (it.dailyGoal + 5).coerceAtMost(60)) } }) {
                     Text("+", color = TextSecondary, fontSize = 18.sp)
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            ToggleRow(Icons.Filled.Notifications, "Recordatorios diarios", "8:00 p. m.", remindersEnabled) { onRemindersToggle(it) }
-            Spacer(modifier = Modifier.height(14.dp))
-            ToggleRow(Icons.Filled.MusicNote, "Sonidos suaves", "Guia auditiva en ejercicios", soundsEnabled) {
-                soundsEnabled = it
-                persist()
+            RowSpacer()
+            ToggleRow(Icons.Filled.Notifications, "Recordatorios diarios", "8:00 p. m.", prefs.remindersEnabled) { onRemindersToggle(it) }
+            RowSpacer()
+            ToggleRow(Icons.Filled.MusicNote, "Sonidos suaves", "Guia auditiva en ejercicios", prefs.soundsEnabled) { enabled ->
+                update { it.copy(soundsEnabled = enabled) }
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            ToggleRow(Icons.Filled.Chat, "Compartir con terapeuta", "Enviar resumen semanal", shareTherapist) {
-                shareTherapist = it
-                persist()
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", darkModeEnabled.not()) {
+        }
+
+        SectionTitle("Apariencia")
+        SectionCard {
+            ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", !prefs.darkModeEnabled) {
                 onDarkModeToggle(!it)
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
+
+        SectionTitle("Cuenta")
+        SectionCard {
+            InfoRow("Edad", "${user.age} años")
+            InfoRow("Correo", user.email)
+            InfoRow("Telefono", user.phone)
+            InfoRow("Ciudad", "${user.city}, ${user.country}")
+            Spacer(modifier = Modifier.height(10.dp))
+            ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
+            RowSpacer()
+            ActionRow(Icons.Filled.Lock, "Cambiar contrasena", "Actualiza tu clave de acceso") { onChangePassword() }
+        }
+
+        SectionTitle("Mis datos")
+        SectionCard {
+            ToggleRow(Icons.Filled.Chat, "Compartir con terapeuta", "Enviar resumen semanal", prefs.shareTherapist) { enabled ->
+                update { it.copy(shareTherapist = enabled) }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgPage, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(14.dp))
                 .clickable { onLogout() }
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("Cerrar sesion", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Cerrar sesion", color = RedChallenging, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Spacer(modifier = Modifier.height(18.dp))
+    Text(text.uppercase(), color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    Spacer(modifier = Modifier.height(6.dp))
+}
+
+@Composable
+private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BgCard, shape = RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun RowSpacer() {
+    Spacer(modifier = Modifier.height(14.dp))
+}
+
+@Composable
+private fun StatBox(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(BgCardIcon, shape = RoundedCornerShape(12.dp))
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = TextSecondary, fontSize = 10.sp)
     }
 }
 
 @Composable
 private fun ToggleRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -278,7 +301,7 @@ private fun InfoRow(label: String, value: String) {
 
 @Composable
 private fun ActionRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
