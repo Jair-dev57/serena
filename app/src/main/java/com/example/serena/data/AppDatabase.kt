@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BlockEntryEntity::class,
         UserEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -83,6 +83,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Cambia el puntaje de "fluidez" (que era un numero al azar) por la
+         * autoevaluacion: gravedad 0-9, ansiedad 0-10 y una nota opcional.
+         * Se conservan las practicas viejas (fecha y minutos, para la racha);
+         * su autoevaluacion queda vacia porque el numero anterior no era real.
+         */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `practice_sessions_new` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`exerciseId` INTEGER NOT NULL, " +
+                        "`completedAt` INTEGER NOT NULL, " +
+                        "`durationMinutes` INTEGER NOT NULL, " +
+                        "`severity` INTEGER, " +
+                        "`anxiety` INTEGER, " +
+                        "`note` TEXT)"
+                )
+                db.execSQL(
+                    "INSERT INTO `practice_sessions_new` (`id`, `exerciseId`, `completedAt`, `durationMinutes`) " +
+                        "SELECT `id`, `exerciseId`, `completedAt`, `durationMinutes` FROM `practice_sessions`"
+                )
+                db.execSQL("DROP TABLE `practice_sessions`")
+                db.execSQL("ALTER TABLE `practice_sessions_new` RENAME TO `practice_sessions`")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -90,7 +117,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "serena.db"
                 )
-                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .fallbackToDestructiveMigration(false)
                     .build()
                 INSTANCE = instance

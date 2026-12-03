@@ -1,7 +1,6 @@
 package com.example.serena.data
 
 import java.util.Calendar
-import kotlin.random.Random
 
 object ProgressCalculator {
 
@@ -58,15 +57,15 @@ object ProgressCalculator {
         return result
     }
 
-    fun getRecentFluencyScores(sessions: List<PracticeSessionEntity>, n: Int = 6): List<Int> {
-        val scores = sessions.takeLast(n).map { it.fluencyScore }
-        return if (scores.isEmpty()) listOf(60) else scores
-    }
+    /** Practicas con autoevaluacion, las [n] mas recientes, de la mas vieja a la mas nueva. */
+    fun getRecentAssessments(sessions: List<PracticeSessionEntity>, n: Int = 12): List<PracticeSessionEntity> =
+        sessions.filter { it.severity != null && it.anxiety != null }
+            .sortedBy { it.completedAt }
+            .takeLast(n)
 
-    fun getAverageFluency(sessions: List<PracticeSessionEntity>): Int {
-        val scores = getRecentFluencyScores(sessions, 10)
-        return scores.average().toInt()
+    /** Promedio de gravedad (0 a 9) de las ultimas [n] autoevaluaciones, o null si no hay. */
+    fun getAverageSeverity(sessions: List<PracticeSessionEntity>, n: Int = 7): Double? {
+        val values = getRecentAssessments(sessions, n).mapNotNull { it.severity }
+        return if (values.isEmpty()) null else values.average()
     }
-
-    fun randomFluencyScore(): Int = Random.nextInt(65, 93)
 }

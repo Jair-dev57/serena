@@ -20,6 +20,7 @@ import com.example.serena.data.AppDatabase
 import com.example.serena.data.Difficulty
 import com.example.serena.data.ExerciseCategory
 import com.example.serena.data.ExerciseEntity
+import com.example.serena.data.PracticeSessionEntity
 import com.example.serena.data.SessionManager
 import com.example.serena.data.UserEntity
 import com.example.serena.ui.screens.ChangePasswordScreen
@@ -33,6 +34,8 @@ import com.example.serena.ui.screens.HomeScreen
 import com.example.serena.ui.screens.ProfileScreen
 import com.example.serena.ui.screens.ProgressScreen
 import com.example.serena.ui.screens.ReadingScreen
+import com.example.serena.ui.screens.SelfAssessment
+import com.example.serena.ui.screens.SelfAssessmentScreen
 import com.example.serena.ui.screens.TalkScreen
 import com.example.serena.ui.screens.PullOutScreen
 import com.example.serena.ui.screens.VideoScanScreen
@@ -56,6 +59,8 @@ class MainActivity : ComponentActivity() {
             var exercises by remember { mutableStateOf(listOf<ExerciseEntity>()) }
             var selectedTab by remember { mutableStateOf(0) }
             var runningExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
+            // Ejercicio recien terminado que espera su autoevaluacion
+            var pendingAssessment by remember { mutableStateOf<ExerciseEntity?>(null) }
             var showJournal by remember { mutableStateOf(false) }
             var showWarmup by remember { mutableStateOf(false) }
             var currentUser by remember { mutableStateOf<UserEntity?>(null) }
@@ -70,6 +75,36 @@ class MainActivity : ComponentActivity() {
                     dao.insertAll(seedExercises())
                 }
                 exercises = dao.getAllExercises()
+            }
+
+            // Al terminar un ejercicio (finished != null) se pasa a la autoevaluacion;
+            // si el usuario salio antes (null) se vuelve al inicio sin guardar nada.
+            val onExerciseFinish: (ExerciseEntity?) -> Unit = { finished ->
+                runningExercise = null
+                pendingAssessment = finished
+            }
+
+            // Guarda la practica terminada, con o sin autoevaluacion.
+            fun saveFinishedExercise(finished: ExerciseEntity, answer: SelfAssessment?) {
+                pendingAssessment = null
+                scope.launch {
+                    dao.setCompleted(finished.id, true)
+                    db.practiceSessionDao().insert(
+                        PracticeSessionEntity(
+                            exerciseId = finished.id,
+                            completedAt = System.currentTimeMillis(),
+                            durationMinutes = finished.durationMinutes,
+                            severity = answer?.severity,
+                            anxiety = answer?.anxiety,
+                            note = answer?.note
+                        )
+                    )
+                    val prefs = db.userPreferencesDao().get()
+                    if (prefs?.remindersEnabled == true) {
+                        ReminderScheduler.scheduleNext(applicationContext)
+                    }
+                    reload()
+                }
             }
 
             LaunchedEffect(Unit) {
@@ -124,137 +159,41 @@ class MainActivity : ComponentActivity() {
                     BlockJournalScreen()
                 } else if (showWarmup) {
                     WarmupScreen(onFinish = { showWarmup = false })
+                } else if (pendingAssessment != null) {
+                    val finished = pendingAssessment!!
+                    SelfAssessmentScreen(
+                        exercise = finished,
+                        onSave = { answer -> saveFinishedExercise(finished, answer) },
+                        onSkip = { saveFinishedExercise(finished, null) }
+                    )
                 } else if (runningExercise != null) {
                     val exercise = runningExercise!!
                     when (exercise.category) {
                         ExerciseCategory.RESPIRACION -> BreathingScreen(
                             exercise = exercise,
-                            onFinish = { finished ->
-                                if (finished != null) {
-                                    scope.launch {
-                                        dao.setCompleted(finished.id, true)
-                                        db.practiceSessionDao().insert(
-                                            com.example.serena.data.PracticeSessionEntity(
-                                                exerciseId = finished.id,
-                                                completedAt = System.currentTimeMillis(),
-                                                durationMinutes = finished.durationMinutes,
-                                                fluencyScore = com.example.serena.data.ProgressCalculator.randomFluencyScore()
-                                            )
-                                        )
-                                        val prefs = db.userPreferencesDao().get()
-                                        if (prefs?.remindersEnabled == true) {
-                                            com.example.serena.ReminderScheduler.scheduleNext(applicationContext)
-                                        }
-                                        reload()
-                                    }
-                                }
-                                runningExercise = null
-                            }
+                            onFinish = onExerciseFinish
                         )
-                        ExerciseCategory.MOLDEAMIENTO -> {
-                            val onExerciseFinish: (ExerciseEntity?) -> Unit = { finished ->
-                                if (finished != null) {
-                                    scope.launch {
-                                        dao.setCompleted(finished.id, true)
-                                        db.practiceSessionDao().insert(
-                                            com.example.serena.data.PracticeSessionEntity(
-                                                exerciseId = finished.id,
-                                                completedAt = System.currentTimeMillis(),
-                                                durationMinutes = finished.durationMinutes,
-                                                fluencyScore = com.example.serena.data.ProgressCalculator.randomFluencyScore()
-                                            )
-                                        )
-                                        val prefs = db.userPreferencesDao().get()
-                                        if (prefs?.remindersEnabled == true) {
-                                            com.example.serena.ReminderScheduler.scheduleNext(applicationContext)
-                                        }
-                                        reload()
-                                    }
-                                }
-                                runningExercise = null
-                            }
-                            when (exercise.shortName) {
-                                "Lectura", "Metronomo" -> ReadingScreen(
-                                    exercise = exercise,
-                                    onFinish = onExerciseFinish
-                                )
-                                else -> TalkScreen(
-                                    exercise = exercise,
-                                    onFinish = onExerciseFinish
-                                )
-                            }
+                        ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {
+                            "Lectura", "Metronomo" -> ReadingScreen(
+                                exercise = exercise,
+                                onFinish = onExerciseFinish
+                            )
+                            else -> TalkScreen(
+                                exercise = exercise,
+                                onFinish = onExerciseFinish
+                            )
                         }
                         ExerciseCategory.MODIFICACION -> PullOutScreen(
                             exercise = exercise,
-                            onFinish = { finished ->
-                                if (finished != null) {
-                                    scope.launch {
-                                        dao.setCompleted(finished.id, true)
-                                        db.practiceSessionDao().insert(
-                                            com.example.serena.data.PracticeSessionEntity(
-                                                exerciseId = finished.id,
-                                                completedAt = System.currentTimeMillis(),
-                                                durationMinutes = finished.durationMinutes,
-                                                fluencyScore = com.example.serena.data.ProgressCalculator.randomFluencyScore()
-                                            )
-                                        )
-                                        val prefs = db.userPreferencesDao().get()
-                                        if (prefs?.remindersEnabled == true) {
-                                            com.example.serena.ReminderScheduler.scheduleNext(applicationContext)
-                                        }
-                                        reload()
-                                    }
-                                }
-                                runningExercise = null
-                            }
+                            onFinish = onExerciseFinish
                         )
                         ExerciseCategory.DESENSIBILIZACION -> TalkScreen(
                             exercise = exercise,
-                            onFinish = { finished ->
-                                if (finished != null) {
-                                    scope.launch {
-                                        dao.setCompleted(finished.id, true)
-                                        db.practiceSessionDao().insert(
-                                            com.example.serena.data.PracticeSessionEntity(
-                                                exerciseId = finished.id,
-                                                completedAt = System.currentTimeMillis(),
-                                                durationMinutes = finished.durationMinutes,
-                                                fluencyScore = com.example.serena.data.ProgressCalculator.randomFluencyScore()
-                                            )
-                                        )
-                                        val prefs = db.userPreferencesDao().get()
-                                        if (prefs?.remindersEnabled == true) {
-                                            com.example.serena.ReminderScheduler.scheduleNext(applicationContext)
-                                        }
-                                        reload()
-                                    }
-                                }
-                                runningExercise = null
-                            }
+                            onFinish = onExerciseFinish
                         )
                         ExerciseCategory.CONCIENCIACION -> VideoScanScreen(
                             exercise = exercise,
-                            onFinish = { finished ->
-                                if (finished != null) {
-                                    scope.launch {
-                                        dao.setCompleted(finished.id, true)
-                                        db.practiceSessionDao().insert(
-                                            com.example.serena.data.PracticeSessionEntity(
-                                                exerciseId = finished.id,
-                                                completedAt = System.currentTimeMillis(),
-                                                durationMinutes = finished.durationMinutes,
-                                                fluencyScore = com.example.serena.data.ProgressCalculator.randomFluencyScore()
-                                            )
-                                        )
-                                        val prefs = db.userPreferencesDao().get()
-                                        if (prefs?.remindersEnabled == true) {
-                                            com.example.serena.ReminderScheduler.scheduleNext(applicationContext)
-                                        }
-                                        reload()
-                                    }
-                                }
-                                runningExercise = null
-                            }
+                            onFinish = onExerciseFinish
                         )
                     }
                 } else {

@@ -38,9 +38,9 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
 
     val streakDays = ProgressCalculator.getStreakDays(sessions)
     val minutesThisWeek = ProgressCalculator.getMinutesThisWeek(sessions)
-    val averageFluency = ProgressCalculator.getAverageFluency(sessions)
+    val averageSeverity = ProgressCalculator.getAverageSeverity(sessions)
     val minutesPerDay = ProgressCalculator.getMinutesPerDayLast7(sessions)
-    val fluencyScores = ProgressCalculator.getRecentFluencyScores(sessions)
+    val assessments = ProgressCalculator.getRecentAssessments(sessions)
 
     val achievements = listOf(
         Achievement(Icons.Filled.WaterDrop, "3 dias seguidos", "Constancia inicial desbloqueada", streakDays >= 3),
@@ -61,7 +61,11 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard(streakDays.toString(), "DIAS SEGUIDOS", Modifier.weight(1f))
             StatCard(minutesThisWeek.toString(), "MIN. ESTA SEMANA", Modifier.weight(1f))
-            StatCard("$averageFluency%", "FLUIDEZ", Modifier.weight(1f))
+            StatCard(
+                averageSeverity?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "-",
+                "TARTAMUDEZ (0-9)\nULTIMAS 7",
+                Modifier.weight(1f)
+            )
         }
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -97,9 +101,29 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
                 .background(BgCard, shape = RoundedCornerShape(14.dp))
                 .padding(14.dp)
         ) {
-            Text("Puntaje de fluidez - ultimas sesiones", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Tu autoevaluacion - ultimas practicas", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(10.dp))
-            LineChart(scores = fluencyScores, modifier = Modifier.fillMaxWidth().weight(1f))
+            if (assessments.size < 2) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Cuando termines dos practicas con autoevaluacion, aqui veras tu tartamudez y tu ansiedad.",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                AssessmentChart(
+                    severity = assessments.map { it.severity ?: 0 },
+                    anxiety = assessments.map { it.anxiety ?: 0 },
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LegendItem(BlueAccent, "Tartamudez 0 a 9")
+                LegendItem(OrangeStreak, "Ansiedad 0 a 10")
+            }
         }
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -186,48 +210,57 @@ private fun BarChart(data: List<Pair<String, Int>>, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun LineChart(scores: List<Int>, modifier: Modifier = Modifier) {
-    val minScore = (scores.minOrNull() ?: 0).toFloat()
-    val maxScore = (scores.maxOrNull() ?: 100).toFloat()
-    val range = (maxScore - minScore).coerceAtLeast(1f)
+private fun LegendItem(color: androidx.compose.ui.graphics.Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.width(12.dp).height(3.dp).background(color, shape = RoundedCornerShape(2.dp)))
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(label, color = TextSecondary, fontSize = 10.sp)
+    }
+}
+
+/**
+ * Dos lineas en la misma grafica: tartamudez (escala 0 a 9) y ansiedad (escala 0 a 10).
+ * Cada una usa su escala fija para que un dia malo se vea igual de alto siempre.
+ */
+@Composable
+private fun AssessmentChart(severity: List<Int>, anxiety: List<Int>, modifier: Modifier = Modifier) {
+    val severityColor = BlueAccent
+    val anxietyColor = OrangeStreak
+    val gridColor = BgCardIcon
 
     androidx.compose.foundation.Canvas(modifier = modifier) {
-        if (scores.size < 2) return@Canvas
-        val stepX = size.width / (scores.size - 1)
-        val points = scores.mapIndexed { index, score ->
-            val x = stepX * index
-            val normalized = (score - minScore) / range
-            val y = size.height - (normalized * size.height * 0.85f) - (size.height * 0.05f)
-            androidx.compose.ui.geometry.Offset(x, y)
+        val count = maxOf(severity.size, anxiety.size)
+        if (count < 2) return@Canvas
+        val top = size.height * 0.05f
+        val usable = size.height * 0.9f
+        val stepX = size.width / (count - 1)
+
+        // Lineas guia en 0, la mitad y el maximo
+        listOf(0f, 0.5f, 1f).forEach { f ->
+            val y = top + usable * (1f - f)
+            drawLine(gridColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 1f)
         }
 
-        val linePath = androidx.compose.ui.graphics.Path().apply {
-            points.forEachIndexed { index, point ->
-                if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+        fun drawSeries(values: List<Int>, max: Float, color: androidx.compose.ui.graphics.Color) {
+            val points = values.mapIndexed { index, v ->
+                androidx.compose.ui.geometry.Offset(stepX * index, top + usable * (1f - v / max))
             }
-        }
-
-        val fillPath = androidx.compose.ui.graphics.Path().apply {
-            addPath(linePath)
-            lineTo(points.last().x, size.height)
-            lineTo(points.first().x, size.height)
-            close()
-        }
-
-        drawPath(
-            path = fillPath,
-            brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                colors = listOf(BlueAccent.copy(alpha = 0.35f), BlueAccent.copy(alpha = 0f))
+            val path = androidx.compose.ui.graphics.Path().apply {
+                points.forEachIndexed { index, p -> if (index == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            }
+            drawPath(
+                path = path,
+                color = color,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                    width = 4f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    join = androidx.compose.ui.graphics.StrokeJoin.Round
+                )
             )
-        )
-        drawPath(
-            path = linePath,
-            color = BlueAccent,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        )
-        points.dropLast(1).forEach { point ->
-            drawCircle(color = BlueAccent, radius = 3f, center = point)
+            drawCircle(color = color, radius = 6f, center = points.last())
         }
-        drawCircle(color = OrangeStreak, radius = 5f, center = points.last())
+
+        drawSeries(anxiety, 10f, anxietyColor)
+        drawSeries(severity, 9f, severityColor)
     }
 }
