@@ -4,7 +4,7 @@ import java.util.Calendar
 
 object ProgressCalculator {
 
-    private fun startOfDay(timestamp: Long): Long {
+    fun startOfDay(timestamp: Long = System.currentTimeMillis()): Long {
         val cal = Calendar.getInstance()
         cal.timeInMillis = timestamp
         cal.set(Calendar.HOUR_OF_DAY, 0)

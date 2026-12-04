@@ -11,4 +11,8 @@ interface PracticeSessionDao {
 
     @Query("SELECT * FROM practice_sessions ORDER BY completedAt")
     suspend fun getAll(): List<PracticeSessionEntity>
+
+    /** Ids de los ejercicios practicados desde [since] (por ejemplo, el inicio de hoy). */
+    @Query("SELECT DISTINCT exerciseId FROM practice_sessions WHERE completedAt >= :since")
+    suspend fun exerciseIdsPracticedSince(since: Long): List<Int>
 }

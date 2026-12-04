@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +43,8 @@ fun ReadingScreen(
     var phraseIndex by remember { mutableStateOf(0) }
     var pulse by remember { mutableStateOf(0) }
     var paused by remember { mutableStateOf(false) }
+    // Pulsos por minuto del metronomo (40 a 120, de 5 en 5)
+    var bpm by rememberSaveable { mutableStateOf(60) }
 
     val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }
 
@@ -60,16 +63,25 @@ fun ReadingScreen(
     }
 
     LaunchedEffect(Unit) {
-        var secondsInPhrase = 0
+        // Cada frase dura 6 segundos; luego pasa sola a la siguiente.
+        var msInPhrase = 0L
+        var lastPhrase = phraseIndex
         while (true) {
-            delay(1000)
+            val beatMs = 60_000L / bpm
+            delay(beatMs)
             if (paused) continue
+            if (phraseIndex != lastPhrase) {
+                // Se paso de frase con el boton: empieza a contar de nuevo
+                lastPhrase = phraseIndex
+                msInPhrase = 0L
+            }
             pulse = (pulse + 1) % 3
             toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
-            secondsInPhrase += 1
-            if (secondsInPhrase >= 6) {
-                secondsInPhrase = 0
+            msInPhrase += beatMs
+            if (msInPhrase >= 6_000L) {
+                msInPhrase = 0L
                 advance()
+                lastPhrase = phraseIndex
             }
         }
     }
@@ -139,7 +151,21 @@ fun ReadingScreen(
             }
         }
         Spacer(modifier = Modifier.height(6.dp))
-        Text("60 ppm", color = TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BpmButton("-", enabled = bpm > 40) { bpm = (bpm - 5).coerceAtLeast(40) }
+            Text(
+                "$bpm pulsos por minuto",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(150.dp)
+            )
+            BpmButton("+", enabled = bpm < 120) { bpm = (bpm + 5).coerceAtMost(120) }
+        }
         Spacer(modifier = Modifier.height(20.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -163,5 +189,19 @@ fun ReadingScreen(
                 Text("Siguiente frase", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+/** Boton redondo para subir o bajar la velocidad del metronomo. */
+@Composable
+private fun BpmButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .background(BgCard, shape = CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (enabled) TextPrimary else BgCardIcon, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }

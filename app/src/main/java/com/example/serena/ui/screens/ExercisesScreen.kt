@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExercisesScreen(
     exercises: List<ExerciseEntity>,
-    onToggleCompleted: (ExerciseEntity) -> Unit
+    onStart: (ExerciseEntity) -> Unit
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
@@ -108,6 +108,7 @@ fun ExercisesScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(BgCard, shape = RoundedCornerShape(18.dp))
+                        .clickable { onStart(exercise) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -136,8 +137,7 @@ fun ExercisesScreen(
                     Box(
                         modifier = Modifier
                             .size(28.dp)
-                            .background(if (exercise.completed) BlueAccent else BgCardIcon, shape = CircleShape)
-                            .clickable { onToggleCompleted(exercise) },
+                            .background(if (exercise.completed) BlueAccent else BgCardIcon, shape = CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (exercise.completed) {

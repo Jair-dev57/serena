@@ -76,11 +76,14 @@ fun TalkScreen(
     fun startRecording() {
         if (!hasPermission) return
         try {
-            val outputFile = File(context.filesDir, "serena_recording_${System.currentTimeMillis()}.3gp")
+            val outputFile = File(context.filesDir, "serena_recording_${System.currentTimeMillis()}.m4a")
             val newRecorder = MediaRecorder().apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.THREE_GPP)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AMR_NB)
+                // AAC a 44,1 kHz: se escucha claro tu voz (antes AMR a 8 kHz, calidad de telefono viejo)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioSamplingRate(44100)
+                setAudioEncodingBitRate(96000)
                 setOutputFile(outputFile.absolutePath)
                 prepare()
                 start()

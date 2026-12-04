@@ -27,5 +27,6 @@ data class ExerciseEntity(
     val difficulty: Difficulty,
     val category: ExerciseCategory,
     val icon: String,
+    /** Se calcula al cargar: true si ya se practico hoy. (La columna vieja ya no se usa.) */
     val completed: Boolean = false
 )

@@ -22,6 +22,7 @@ import com.example.serena.data.Difficulty
 import com.example.serena.data.ExerciseCategory
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.PracticeSessionEntity
+import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.SessionManager
 import com.example.serena.data.UserEntity
 import com.example.serena.ui.screens.ChangePasswordScreen
@@ -74,7 +75,12 @@ class MainActivity : ComponentActivity() {
                 if (dao.countExercises() == 0) {
                     dao.insertAll(seedExercises())
                 }
-                exercises = dao.getAllExercises()
+                // "Hecho" significa hecho HOY: se calcula con las practicas de hoy,
+                // asi cada manana todos los ejercicios vuelven a estar pendientes.
+                val doneToday = db.practiceSessionDao()
+                    .exerciseIdsPracticedSince(ProgressCalculator.startOfDay())
+                    .toSet()
+                exercises = dao.getAllExercises().map { it.copy(completed = it.id in doneToday) }
             }
 
             // Al terminar un ejercicio (finished != null) se pasa a la autoevaluacion;
@@ -96,7 +102,6 @@ class MainActivity : ComponentActivity() {
             fun saveFinishedExercise(finished: ExerciseEntity, answer: SelfAssessment?) {
                 goBack()
                 scope.launch {
-                    dao.setCompleted(finished.id, true)
                     db.practiceSessionDao().insert(
                         PracticeSessionEntity(
                             exerciseId = finished.id,
@@ -239,12 +244,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 1 -> ExercisesScreen(
                                     exercises = exercises,
-                                    onToggleCompleted = { exercise ->
-                                        scope.launch {
-                                            dao.setCompleted(exercise.id, !exercise.completed)
-                                            reload()
-                                        }
-                                    }
+                                    onStart = { exercise -> open(Screen.Exercise(exercise)) }
                                 )
                                 2 -> ProgressScreen(onOpenJournal = { open(Screen.Journal) })
                                 3 -> ProfileScreen(
