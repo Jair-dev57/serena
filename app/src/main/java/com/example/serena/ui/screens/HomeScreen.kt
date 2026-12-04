@@ -27,6 +27,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.serena.data.DailySession
+import com.example.serena.data.UserEntity
+import com.example.serena.ui.components.UserAvatar
 import com.example.serena.data.SessionSource
 import com.example.serena.ui.components.SerenaPrimaryButton
 import androidx.compose.ui.Alignment
@@ -43,7 +45,8 @@ import androidx.compose.foundation.clickable
 
 @Composable
 fun HomeScreen(
-    userName: String,
+    user: UserEntity,
+    onOpenProfile: () -> Unit,
     exercises: List<ExerciseEntity>,
     streakDays: Int,
     dailySession: DailySession?,
@@ -82,15 +85,20 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("Hola, $userName!", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Hola, ${user.firstName.trim().substringBefore(" ")}!", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text("Sigamos practicando hoy", color = TextSecondary, fontSize = 12.sp)
             }
-            Box(
-                modifier = Modifier
-                    .background(OrangeStreak, shape = RoundedCornerShape(16.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Text("$streakDays dias", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .background(OrangeStreak, shape = RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text("$streakDays dias", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                // Tu foto: abre el Perfil
+                UserAvatar(user = user, size = 40.dp, modifier = Modifier.clickable { onOpenProfile() })
             }
         }
         Spacer(modifier = Modifier.height(16.dp))

@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-private val prompts = listOf(
+private val defaultPrompts = listOf(
     "Cual fue el mejor momento de tu semana?",
     "Describe un lugar donde te sientas en calma.",
     "Cuentame sobre algo que te gustaria aprender."
@@ -45,8 +45,11 @@ private val prompts = listOf(
 @Composable
 fun TalkScreen(
     exercise: ExerciseEntity,
-    onFinish: (ExerciseEntity?) -> Unit
+    onFinish: (ExerciseEntity?) -> Unit,
+    /** Frases o preguntas de una situacion o de la sesion del dia (vacio = las de siempre). */
+    content: List<String> = emptyList()
 ) {
+    val prompts = remember(content) { content.ifEmpty { defaultPrompts } }
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     val scope = rememberCoroutineScope()

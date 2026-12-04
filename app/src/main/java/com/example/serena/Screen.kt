@@ -13,6 +13,7 @@ sealed interface Screen {
     data object ChangePassword : Screen
     data object Journal : Screen
     data object Warmup : Screen
+    data object Profile : Screen
 
     /** Un ejercicio en curso. */
     data class Exercise(

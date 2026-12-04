@@ -39,6 +39,9 @@ import com.example.serena.ui.screens.HomeScreen
 import com.example.serena.ui.screens.ProfileScreen
 import com.example.serena.ui.screens.ProgressScreen
 import com.example.serena.ui.screens.ReadingScreen
+import com.example.serena.ui.screens.SituationsScreen
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Forum
 import com.example.serena.ui.screens.SelfAssessment
 import com.example.serena.ui.screens.SelfAssessmentScreen
 import com.example.serena.ui.screens.TalkScreen
@@ -235,6 +238,19 @@ class MainActivity : ComponentActivity() {
                             onChanged = { updated -> currentUser = updated }
                         )
                         Screen.Journal -> BlockJournalScreen(onBack = { goBack() })
+                        Screen.Profile -> ProfileScreen(
+                            user = user,
+                            onEditProfile = { open(Screen.EditProfile) },
+                            onChangePassword = { open(Screen.ChangePassword) },
+                            onUserUpdated = { updated -> currentUser = updated },
+                            onLogout = {
+                                session.logout()
+                                currentUser = null
+                                backStack.clear()
+                                selectedTab = 0
+                            },
+                            onBack = { goBack() }
+                        )
                         Screen.Warmup -> WarmupScreen(onFinish = { goBack() })
                         is Screen.Assessment -> SelfAssessmentScreen(
                             exercise = screen.exercise,
@@ -251,41 +267,21 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         bottomBar = {
                             NavigationBar(containerColor = BgPage, tonalElevation = 0.dp) {
-                                NavigationBarItem(
-                                    selected = selectedTab == 0,
-                                    onClick = { selectedTab = 0 },
-                                    icon = { Icon(Icons.Filled.Home, contentDescription = "Inicio") },
-                                    label = { Text("Inicio") },
-                                    colors = navColors()
-                                )
-                                NavigationBarItem(
-                                    selected = selectedTab == 1,
-                                    onClick = { selectedTab = 1 },
-                                    icon = { Icon(Icons.Filled.GraphicEq, contentDescription = "Ejercicios") },
-                                    label = { Text("Ejercicios") },
-                                    colors = navColors()
-                                )
-                                NavigationBarItem(
-                                    selected = selectedTab == 4,
-                                    onClick = { selectedTab = 4 },
-                                    icon = { Icon(Icons.Filled.Book, contentDescription = "Diario") },
-                                    label = { Text("Diario") },
-                                    colors = navColors()
-                                )
-                                NavigationBarItem(
-                                    selected = selectedTab == 2,
-                                    onClick = { selectedTab = 2 },
-                                    icon = { Icon(Icons.Filled.BarChart, contentDescription = "Progreso") },
-                                    label = { Text("Progreso") },
-                                    colors = navColors()
-                                )
-                                NavigationBarItem(
-                                    selected = selectedTab == 3,
-                                    onClick = { selectedTab = 3 },
-                                    icon = { Icon(Icons.Filled.Person, contentDescription = "Perfil") },
-                                    label = { Text("Perfil") },
-                                    colors = navColors()
-                                )
+                                // Pestanas de los mockups: Hoy, Practicar, Situaciones, Progreso
+                                listOf(
+                                    Triple("Hoy", Icons.Filled.WbSunny, 0),
+                                    Triple("Practicar", Icons.Filled.GraphicEq, 1),
+                                    Triple("Situaciones", Icons.Filled.Forum, 2),
+                                    Triple("Progreso", Icons.Filled.BarChart, 3)
+                                ).forEach { (label, icon, index) ->
+                                    NavigationBarItem(
+                                        selected = selectedTab == index,
+                                        onClick = { selectedTab = index },
+                                        icon = { Icon(icon, contentDescription = label) },
+                                        label = { Text(label) },
+                                        colors = navColors()
+                                    )
+                                }
                             }
                         }
                     ) { innerPadding ->
@@ -303,7 +299,8 @@ class MainActivity : ComponentActivity() {
                                         dailySession = dailyRepo.load()
                                     }
                                     HomeScreen(
-                                        userName = user.firstName.trim().substringBefore(" "),
+                                        user = user,
+                                        onOpenProfile = { open(Screen.Profile) },
                                         exercises = exercises,
                                         streakDays = com.example.serena.data.ProgressCalculator.getStreakDays(sessions),
                                         dailySession = dailySession?.first,
@@ -330,20 +327,15 @@ class MainActivity : ComponentActivity() {
                                     exercises = exercises,
                                     onStart = { exercise -> open(Screen.Exercise(exercise)) }
                                 )
-                                2 -> ProgressScreen(onOpenJournal = { open(Screen.Journal) })
-                                3 -> ProfileScreen(
-                                    user = user,
-                                    onEditProfile = { open(Screen.EditProfile) },
-                                    onChangePassword = { open(Screen.ChangePassword) },
-                                    onUserUpdated = { updated -> currentUser = updated },
-                                    onLogout = {
-                                        session.logout()
-                                        currentUser = null
-                                        backStack.clear()
-                                        selectedTab = 0
+                                2 -> SituationsScreen(
+                                    onStart = { situation ->
+                                        // Por ahora se ensaya con la pantalla de Conversacion guiada
+                                        exercises.firstOrNull { it.shortName == "Charla" }?.let {
+                                            open(Screen.Exercise(it, situation.lines))
+                                        }
                                     }
                                 )
-                                else -> BlockJournalScreen()
+                                else -> ProgressScreen(onOpenJournal = { open(Screen.Journal) })
                             }
                         }
                     }
@@ -370,10 +362,10 @@ private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFi
         ExerciseCategory.RESPIRACION -> BreathingScreen(exercise = exercise, onFinish = onFinish)
         ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {
             "Lectura", "Metronomo" -> ReadingScreen(exercise = exercise, onFinish = onFinish, content = content)
-            else -> TalkScreen(exercise = exercise, onFinish = onFinish)
+            else -> TalkScreen(exercise = exercise, onFinish = onFinish, content = content)
         }
         ExerciseCategory.MODIFICACION -> PullOutScreen(exercise = exercise, onFinish = onFinish)
-        ExerciseCategory.DESENSIBILIZACION -> TalkScreen(exercise = exercise, onFinish = onFinish)
+        ExerciseCategory.DESENSIBILIZACION -> TalkScreen(exercise = exercise, onFinish = onFinish, content = content)
         ExerciseCategory.CONCIENCIACION -> VideoScanScreen(exercise = exercise, onFinish = onFinish)
     }
 }
