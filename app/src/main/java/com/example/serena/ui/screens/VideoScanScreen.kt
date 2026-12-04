@@ -259,7 +259,7 @@ fun VideoScanScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (isRecording) Color(0xFFD84343) else BlueAccent, shape = RoundedCornerShape(14.dp))
+                    .background(if (isRecording) OrangeStreak else BlueAccent, shape = RoundedCornerShape(18.dp))
                     .clickable {
                         if (isRecording) stopRecording() else startRecording()
                     }
@@ -277,7 +277,7 @@ fun VideoScanScreen(
                 Box(
                     modifier = Modifier
                         .size(52.dp)
-                        .background(BgCardIcon, shape = RoundedCornerShape(14.dp))
+                        .background(BgCardIcon, shape = RoundedCornerShape(18.dp))
                         .clickable { discardAndRetry() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -286,7 +286,7 @@ fun VideoScanScreen(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                        .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                         .clickable { saveAndFinish() }
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center

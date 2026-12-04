@@ -335,7 +335,7 @@ fun TalkScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(14.dp))
+                    .background(BgCard, shape = RoundedCornerShape(18.dp))
                     .clickable { togglePause() },
                 contentAlignment = Alignment.Center
             ) {
@@ -344,7 +344,7 @@ fun TalkScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(14.dp))
+                    .background(BgCard, shape = RoundedCornerShape(18.dp))
                     .clickable { cancelAndReRecord() },
                 contentAlignment = Alignment.Center
             ) {
@@ -353,7 +353,7 @@ fun TalkScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                     .clickable { saveAndAdvance() }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center

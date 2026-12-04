@@ -107,7 +107,7 @@ fun ExercisesScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(BgCard, shape = RoundedCornerShape(14.dp))
+                        .background(BgCard, shape = RoundedCornerShape(18.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {

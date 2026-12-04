@@ -72,7 +72,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
                 .clickable { onOpenJournal() }
                 .padding(14.dp),
             contentAlignment = Alignment.Center
@@ -85,7 +85,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
                 .padding(14.dp)
         ) {
             Text("Minutos por dia", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -98,7 +98,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
                 .padding(14.dp)
         ) {
             Text("Tu autoevaluacion - ultimas practicas", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -131,7 +131,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(BgCard, shape = RoundedCornerShape(14.dp))
+                    .background(BgCard, shape = RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -148,7 +148,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(14.dp))
+                            .background(BgCard, shape = RoundedCornerShape(18.dp))
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

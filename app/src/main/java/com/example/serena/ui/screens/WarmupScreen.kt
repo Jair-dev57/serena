@@ -168,7 +168,7 @@ fun WarmupScreen(onFinish: () -> Unit) {
                             .scale(scale.value)
                             .background(
                                 brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFA8CDEA), BlueAccent, Color(0xFF5A8FC4))
+                                    colors = listOf(Color(0xFFB4C6F8), BlueAccent, Color(0xFF2346A8))
                                 ),
                                 shape = CircleShape
                             ),
@@ -190,7 +190,7 @@ fun WarmupScreen(onFinish: () -> Unit) {
                                 .size(90.dp)
                                 .background(
                                     brush = Brush.radialGradient(
-                                        colors = listOf(Color(0xFFA8CDEA), BlueAccent, Color(0xFF5A8FC4))
+                                        colors = listOf(Color(0xFFB4C6F8), BlueAccent, Color(0xFF2346A8))
                                     ),
                                     shape = CircleShape
                                 )
@@ -201,7 +201,7 @@ fun WarmupScreen(onFinish: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(14.dp))
+                            .background(BgCard, shape = RoundedCornerShape(18.dp))
                             .padding(18.dp)
                     ) {
                         Text(
@@ -225,7 +225,7 @@ fun WarmupScreen(onFinish: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                 .clickable { advance() }
                 .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center

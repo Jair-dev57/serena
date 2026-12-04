@@ -346,7 +346,7 @@ fun ProfileScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
                 .clickable { onLogout() }
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -11,44 +12,35 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
-
+/**
+ * Tema de Serena. Los colores salen de AppColors (los de los mockups), asi que
+ * los componentes de Material (deslizadores, dialogos, selector de hora) usan
+ * los mismos colores que el resto de la app, y no los del fondo de pantalla.
+ */
 @Composable
-fun SerenaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+fun SerenaTheme(content: @Composable () -> Unit) {
+    val base = if (BgPage.luminance() > 0.5f) lightColorScheme() else darkColorScheme()
+    val colorScheme = base.copy(
+        primary = BlueAccent,
+        onPrimary = BgPage,
+        primaryContainer = BgCardIcon,
+        onPrimaryContainer = TextPrimary,
+        secondary = BlueAccent,
+        onSecondary = BgPage,
+        tertiary = OrangeStreak,
+        background = BgPage,
+        onBackground = TextPrimary,
+        surface = BgPage,
+        onSurface = TextPrimary,
+        surfaceVariant = BgCard,
+        onSurfaceVariant = TextSecondary,
+        surfaceContainer = BgCard,
+        surfaceContainerHigh = BgCard,
+        surfaceContainerHighest = BgCardIcon,
+        outline = TextSecondary,
+        outlineVariant = BgCardIcon,
+        error = RedChallenging
+    )
 
     MaterialTheme(
         colorScheme = colorScheme,

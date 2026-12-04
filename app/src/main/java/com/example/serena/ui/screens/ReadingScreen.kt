@@ -146,7 +146,7 @@ fun ReadingScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(14.dp))
+                    .background(BgCard, shape = RoundedCornerShape(18.dp))
                     .clickable { paused = !paused },
                 contentAlignment = Alignment.Center
             ) {
@@ -155,7 +155,7 @@ fun ReadingScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                     .clickable { advance() }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center

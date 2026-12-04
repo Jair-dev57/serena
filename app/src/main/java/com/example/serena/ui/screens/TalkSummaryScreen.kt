@@ -127,7 +127,7 @@ fun TalkSummaryScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                 .clickable { onDone() }
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center

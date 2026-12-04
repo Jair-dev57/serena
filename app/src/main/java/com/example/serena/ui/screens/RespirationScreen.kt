@@ -149,9 +149,9 @@ fun BreathingScreen(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFA8CDEA),
+                            Color(0xFFB4C6F8),
                             BlueAccent,
-                            Color(0xFF5A8FC4)
+                            Color(0xFF2346A8)
                         ),
                         center = Offset(center.x - currentRadius * 0.3f, center.y - currentRadius * 0.35f),
                         radius = currentRadius * 1.3f
@@ -174,7 +174,7 @@ fun BreathingScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(14.dp))
+                    .background(BgCard, shape = RoundedCornerShape(18.dp))
                     .clickable { paused = !paused },
                 contentAlignment = Alignment.Center
             ) {
@@ -183,7 +183,7 @@ fun BreathingScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                     .clickable { advance() }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center

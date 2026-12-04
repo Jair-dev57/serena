@@ -274,7 +274,7 @@ fun PullOutScreen(
                         .padding(horizontal = 4.dp)
                         .background(
                             if (isActive) phase.color.copy(alpha = 0.15f) else Color.Transparent,
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(18.dp)
                         )
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                 ) {
@@ -328,7 +328,7 @@ fun PullOutScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -360,7 +360,7 @@ fun PullOutScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(14.dp))
+                    .background(BgCard, shape = RoundedCornerShape(18.dp))
                     .clickable { paused = !paused },
                 contentAlignment = Alignment.Center
             ) {
@@ -369,7 +369,7 @@ fun PullOutScreen(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(14.dp))
+                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
                     .clickable { advance() }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center

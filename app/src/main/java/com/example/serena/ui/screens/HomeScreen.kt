@@ -140,8 +140,8 @@ fun HomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
-                .border(1.dp, BlueAccent, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
+                .border(1.dp, BlueAccent, shape = RoundedCornerShape(18.dp))
                 .clickable { onOpenWarmup() }
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -166,7 +166,7 @@ fun HomeScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(14.dp))
+                .background(BgCard, shape = RoundedCornerShape(18.dp))
                 .padding(12.dp),
             contentAlignment = Alignment.Center
         ) {

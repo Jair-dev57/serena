@@ -47,7 +47,7 @@ fun SerenaField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(10.dp))
+                .background(BgCard, shape = RoundedCornerShape(14.dp))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -101,7 +101,7 @@ fun SerenaPrimaryButton(
 ) {
     Box(
         modifier = modifier
-            .background(if (loading) BgCardIcon else BlueAccent, shape = RoundedCornerShape(12.dp))
+            .background(if (loading) BgCardIcon else BlueAccent, shape = RoundedCornerShape(24.dp))
             .clickable(enabled = !loading, onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
@@ -123,7 +123,7 @@ fun SerenaSecondaryButton(
 ) {
     Box(
         modifier = modifier
-            .background(BgCard, shape = RoundedCornerShape(12.dp))
+            .background(BgCard, shape = RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center

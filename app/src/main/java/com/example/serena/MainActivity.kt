@@ -42,6 +42,9 @@ import com.example.serena.ui.screens.PullOutScreen
 import com.example.serena.ui.screens.VideoScanScreen
 import com.example.serena.ui.theme.BgCard
 import com.example.serena.ui.theme.BgPage
+import com.example.serena.ui.theme.BgCardIcon
+import com.example.serena.ui.theme.TextPrimary
+import androidx.compose.ui.unit.dp
 import com.example.serena.ui.theme.BlueAccent
 import com.example.serena.ui.theme.SerenaTheme
 import com.example.serena.ui.theme.applyTheme
@@ -180,71 +183,41 @@ class MainActivity : ComponentActivity() {
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         bottomBar = {
-                            NavigationBar(containerColor = BgCard) {
+                            NavigationBar(containerColor = BgPage, tonalElevation = 0.dp) {
                                 NavigationBarItem(
                                     selected = selectedTab == 0,
                                     onClick = { selectedTab = 0 },
                                     icon = { Icon(Icons.Filled.Home, contentDescription = "Inicio") },
                                     label = { Text("Inicio") },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = BgPage,
-                                        selectedTextColor = BlueAccent,
-                                        indicatorColor = BlueAccent,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextSecondary
-                                    )
+                                    colors = navColors()
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 1,
                                     onClick = { selectedTab = 1 },
                                     icon = { Icon(Icons.Filled.GraphicEq, contentDescription = "Ejercicios") },
                                     label = { Text("Ejercicios") },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = BgPage,
-                                        selectedTextColor = BlueAccent,
-                                        indicatorColor = BlueAccent,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextSecondary
-                                    )
+                                    colors = navColors()
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 4,
                                     onClick = { selectedTab = 4 },
                                     icon = { Icon(Icons.Filled.Book, contentDescription = "Diario") },
                                     label = { Text("Diario") },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = BgPage,
-                                        selectedTextColor = BlueAccent,
-                                        indicatorColor = BlueAccent,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextSecondary
-                                    )
+                                    colors = navColors()
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 2,
                                     onClick = { selectedTab = 2 },
                                     icon = { Icon(Icons.Filled.BarChart, contentDescription = "Progreso") },
                                     label = { Text("Progreso") },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = BgPage,
-                                        selectedTextColor = BlueAccent,
-                                        indicatorColor = BlueAccent,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextSecondary
-                                    )
+                                    colors = navColors()
                                 )
                                 NavigationBarItem(
                                     selected = selectedTab == 3,
                                     onClick = { selectedTab = 3 },
                                     icon = { Icon(Icons.Filled.Person, contentDescription = "Perfil") },
                                     label = { Text("Perfil") },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = BgPage,
-                                        selectedTextColor = BlueAccent,
-                                        indicatorColor = BlueAccent,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextSecondary
-                                    )
+                                    colors = navColors()
                                 )
                             }
                         }
@@ -295,6 +268,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** Colores de la barra de pestanas, como en los mockups: pastilla lavanda y texto oscuro. */
+@Composable
+private fun navColors() = NavigationBarItemDefaults.colors(
+    selectedIconColor = TextPrimary,
+    selectedTextColor = TextPrimary,
+    indicatorColor = BgCardIcon,
+    unselectedIconColor = TextSecondary,
+    unselectedTextColor = TextSecondary
+)
 
 /** Elige la pantalla que corresponde a cada ejercicio. */
 @Composable

@@ -18,28 +18,30 @@ private data class ColorPalette(
     val amberMedium: Color
 )
 
+// Colores de los mockups de Serena: azul tranquilo, superficies lavanda
+// y coral solo para grabar o marcar lo importante.
 private val DarkPalette = ColorPalette(
-    bgPage = Color(0xFF0D1B26),
-    bgCard = Color(0xFF132534),
-    bgCardIcon = Color(0xFF1A3548),
-    blueAccent = Color(0xFF7FB3E0),
-    orangeStreak = Color(0xFFE8825A),
-    greenSuccess = Color(0xFF5DCAA5),
-    textPrimary = Color(0xFFFFFFFF),
-    textSecondary = Color(0xFF8A99A3),
+    bgPage = Color(0xFF141828),
+    bgCard = Color(0xFF1E2338),
+    bgCardIcon = Color(0xFF26315C),
+    blueAccent = Color(0xFF8AA6FF),
+    orangeStreak = Color(0xFFF26B4F),
+    greenSuccess = Color(0xFF5FD39A),
+    textPrimary = Color(0xFFE8EBF6),
+    textSecondary = Color(0xFFA3A9BF),
     redChallenging = Color(0xFFE24B4A),
     amberMedium = Color(0xFFEF9F27)
 )
 
 private val LightPalette = ColorPalette(
-    bgPage = Color(0xFFF5F7FA),
-    bgCard = Color(0xFFFFFFFF),
-    bgCardIcon = Color(0xFFE8F0F7),
-    blueAccent = Color(0xFF4A90D9),
-    orangeStreak = Color(0xFFE8825A),
-    greenSuccess = Color(0xFF3FA383),
-    textPrimary = Color(0xFF1A2B36),
-    textSecondary = Color(0xFF6B7C87),
+    bgPage = Color(0xFFFFFFFF),
+    bgCard = Color(0xFFEEF1FC),
+    bgCardIcon = Color(0xFFDCE5FF),
+    blueAccent = Color(0xFF2F5BD3),
+    orangeStreak = Color(0xFFF26B4F),
+    greenSuccess = Color(0xFF1F8A5B),
+    textPrimary = Color(0xFF151A2C),
+    textSecondary = Color(0xFF5A6178),
     redChallenging = Color(0xFFD03B3A),
     amberMedium = Color(0xFFD98A1F)
 )
