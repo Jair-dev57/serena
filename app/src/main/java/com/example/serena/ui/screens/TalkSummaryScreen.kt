@@ -1,5 +1,6 @@
 package com.example.serena.ui.screens
 
+import androidx.activity.compose.BackHandler
 import android.media.MediaPlayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +29,9 @@ fun TalkSummaryScreen(
     onDone: () -> Unit
 ) {
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    // Atras aqui cuenta como terminar, para no perder el ejercicio ya hecho
+    BackHandler { onDone() }
 
     DisposableEffect(Unit) {
         onDispose { player?.release() }

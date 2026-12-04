@@ -2,6 +2,7 @@ package com.example.serena
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -58,15 +59,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             var exercises by remember { mutableStateOf(listOf<ExerciseEntity>()) }
             var selectedTab by remember { mutableStateOf(0) }
-            var runningExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
-            // Ejercicio recien terminado que espera su autoevaluacion
-            var pendingAssessment by remember { mutableStateOf<ExerciseEntity?>(null) }
-            var showJournal by remember { mutableStateOf(false) }
-            var showWarmup by remember { mutableStateOf(false) }
+            // Pantallas abiertas encima de las pestanas; la ultima es la que se ve
+            val backStack = remember { mutableStateListOf<Screen>() }
             var currentUser by remember { mutableStateOf<UserEntity?>(null) }
             var sessionChecked by remember { mutableStateOf(false) }
             var showRegister by remember { mutableStateOf(false) }
-            var profileSubScreen by remember { mutableStateOf<String?>(null) } // "edit" | "password"
             val scope = rememberCoroutineScope()
             val dao = db.exerciseDao()
 
@@ -79,14 +76,22 @@ class MainActivity : ComponentActivity() {
 
             // Al terminar un ejercicio (finished != null) se pasa a la autoevaluacion;
             // si el usuario salio antes (null) se vuelve al inicio sin guardar nada.
+            fun open(screen: Screen) {
+                backStack.add(screen)
+            }
+
+            fun goBack() {
+                backStack.removeLastOrNull()
+            }
+
             val onExerciseFinish: (ExerciseEntity?) -> Unit = { finished ->
-                runningExercise = null
-                pendingAssessment = finished
+                goBack()
+                if (finished != null) open(Screen.Assessment(finished))
             }
 
             // Guarda la practica terminada, con o sin autoevaluacion.
             fun saveFinishedExercise(finished: ExerciseEntity, answer: SelfAssessment?) {
-                pendingAssessment = null
+                goBack()
                 scope.launch {
                     dao.setCompleted(finished.id, true)
                     db.practiceSessionDao().insert(
@@ -122,10 +127,17 @@ class MainActivity : ComponentActivity() {
                 currentUser = user
                 showRegister = false
                 selectedTab = 0
+                backStack.clear()
             }
 
             SerenaTheme {
                 val user = currentUser
+
+                // Boton Atras del telefono: cierra la pantalla de arriba o vuelve a Inicio.
+                // Las pantallas con su propio BackHandler (formularios, autoevaluacion) lo atienden antes.
+                BackHandler(enabled = user != null && (backStack.isNotEmpty() || selectedTab != 0)) {
+                    if (backStack.isNotEmpty()) goBack() else selectedTab = 0
+                }
                 if (!sessionChecked) {
                     Box(modifier = Modifier.fillMaxSize().background(BgPage))
                 } else if (user == null) {
@@ -140,61 +152,29 @@ class MainActivity : ComponentActivity() {
                             onGoToRegister = { showRegister = true }
                         )
                     }
-                } else if (profileSubScreen == "edit") {
-                    EditProfileScreen(
-                        user = user,
-                        onBack = { profileSubScreen = null },
-                        onSaved = { updated ->
-                            currentUser = updated
-                            profileSubScreen = null
-                        }
-                    )
-                } else if (profileSubScreen == "password") {
-                    ChangePasswordScreen(
-                        user = user,
-                        onBack = { profileSubScreen = null },
-                        onChanged = { updated -> currentUser = updated }
-                    )
-                } else if (showJournal) {
-                    BlockJournalScreen()
-                } else if (showWarmup) {
-                    WarmupScreen(onFinish = { showWarmup = false })
-                } else if (pendingAssessment != null) {
-                    val finished = pendingAssessment!!
-                    SelfAssessmentScreen(
-                        exercise = finished,
-                        onSave = { answer -> saveFinishedExercise(finished, answer) },
-                        onSkip = { saveFinishedExercise(finished, null) }
-                    )
-                } else if (runningExercise != null) {
-                    val exercise = runningExercise!!
-                    when (exercise.category) {
-                        ExerciseCategory.RESPIRACION -> BreathingScreen(
-                            exercise = exercise,
-                            onFinish = onExerciseFinish
+                } else if (backStack.isNotEmpty()) {
+                    when (val screen = backStack.last()) {
+                        Screen.EditProfile -> EditProfileScreen(
+                            user = user,
+                            onBack = { goBack() },
+                            onSaved = { updated ->
+                                currentUser = updated
+                                goBack()
+                            }
                         )
-                        ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {
-                            "Lectura", "Metronomo" -> ReadingScreen(
-                                exercise = exercise,
-                                onFinish = onExerciseFinish
-                            )
-                            else -> TalkScreen(
-                                exercise = exercise,
-                                onFinish = onExerciseFinish
-                            )
-                        }
-                        ExerciseCategory.MODIFICACION -> PullOutScreen(
-                            exercise = exercise,
-                            onFinish = onExerciseFinish
+                        Screen.ChangePassword -> ChangePasswordScreen(
+                            user = user,
+                            onBack = { goBack() },
+                            onChanged = { updated -> currentUser = updated }
                         )
-                        ExerciseCategory.DESENSIBILIZACION -> TalkScreen(
-                            exercise = exercise,
-                            onFinish = onExerciseFinish
+                        Screen.Journal -> BlockJournalScreen(onBack = { goBack() })
+                        Screen.Warmup -> WarmupScreen(onFinish = { goBack() })
+                        is Screen.Assessment -> SelfAssessmentScreen(
+                            exercise = screen.exercise,
+                            onSave = { answer -> saveFinishedExercise(screen.exercise, answer) },
+                            onSkip = { saveFinishedExercise(screen.exercise, null) }
                         )
-                        ExerciseCategory.CONCIENCIACION -> VideoScanScreen(
-                            exercise = exercise,
-                            onFinish = onExerciseFinish
-                        )
+                        is Screen.Exercise -> ExerciseScreen(screen.exercise, onExerciseFinish)
                     }
                 } else {
                     Scaffold(
@@ -280,8 +260,8 @@ class MainActivity : ComponentActivity() {
                                         userName = user.firstName.trim().substringBefore(" "),
                                         exercises = exercises,
                                         streakDays = com.example.serena.data.ProgressCalculator.getStreakDays(sessions),
-                                        onStart = { exercise -> runningExercise = exercise },
-                                        onOpenWarmup = { showWarmup = true }
+                                        onStart = { exercise -> open(Screen.Exercise(exercise)) },
+                                        onOpenWarmup = { open(Screen.Warmup) }
                                     )
                                 }
                                 1 -> ExercisesScreen(
@@ -293,16 +273,16 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 )
-                                2 -> ProgressScreen(onOpenJournal = { showJournal = true })
+                                2 -> ProgressScreen(onOpenJournal = { open(Screen.Journal) })
                                 3 -> ProfileScreen(
                                     user = user,
-                                    onEditProfile = { profileSubScreen = "edit" },
-                                    onChangePassword = { profileSubScreen = "password" },
+                                    onEditProfile = { open(Screen.EditProfile) },
+                                    onChangePassword = { open(Screen.ChangePassword) },
                                     onUserUpdated = { updated -> currentUser = updated },
                                     onLogout = {
                                         session.logout()
                                         currentUser = null
-                                        profileSubScreen = null
+                                        backStack.clear()
                                         selectedTab = 0
                                     }
                                 )
@@ -313,6 +293,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+/** Elige la pantalla que corresponde a cada ejercicio. */
+@Composable
+private fun ExerciseScreen(exercise: ExerciseEntity, onFinish: (ExerciseEntity?) -> Unit) {
+    when (exercise.category) {
+        ExerciseCategory.RESPIRACION -> BreathingScreen(exercise = exercise, onFinish = onFinish)
+        ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {
+            "Lectura", "Metronomo" -> ReadingScreen(exercise = exercise, onFinish = onFinish)
+            else -> TalkScreen(exercise = exercise, onFinish = onFinish)
+        }
+        ExerciseCategory.MODIFICACION -> PullOutScreen(exercise = exercise, onFinish = onFinish)
+        ExerciseCategory.DESENSIBILIZACION -> TalkScreen(exercise = exercise, onFinish = onFinish)
+        ExerciseCategory.CONCIENCIACION -> VideoScanScreen(exercise = exercise, onFinish = onFinish)
     }
 }
 

@@ -43,7 +43,7 @@ private fun intensityColor(intensity: BlockIntensity) = when (intensity) {
 }
 
 @Composable
-fun BlockJournalScreen() {
+fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     val scope = rememberCoroutineScope()
@@ -87,6 +87,16 @@ fun BlockJournalScreen() {
             .background(BgPage)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
+        if (onBack != null) {
+            Text(
+                "< Volver",
+                color = TextSecondary,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .clickable { onBack() }
+                    .padding(bottom = 8.dp)
+            )
+        }
         Text("MI DIARIO", color = BlueAccent, fontSize = 11.sp)
         Text("Bloqueos", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(14.dp))

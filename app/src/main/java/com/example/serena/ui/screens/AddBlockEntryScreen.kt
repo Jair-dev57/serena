@@ -1,5 +1,6 @@
 package com.example.serena.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,8 @@ fun AddBlockEntryScreen(
     var word by remember { mutableStateOf("") }
     var situation by remember { mutableStateOf("") }
     var intensity by remember { mutableStateOf(BlockIntensity.LEVE) }
+
+    BackHandler { onCancel() }
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
