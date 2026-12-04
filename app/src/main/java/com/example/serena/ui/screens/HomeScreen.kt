@@ -15,6 +15,18 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.serena.data.DailySession
+import com.example.serena.data.SessionSource
+import com.example.serena.ui.components.SerenaPrimaryButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
@@ -32,11 +44,28 @@ fun HomeScreen(
     userName: String,
     exercises: List<ExerciseEntity>,
     streakDays: Int,
+    dailySession: DailySession?,
+    sessionSource: SessionSource?,
+    serverUrl: String,
+    onStartDaily: () -> Unit,
+    onChangeServer: (String) -> Unit,
     onStart: (ExerciseEntity) -> Unit,
     onOpenWarmup: () -> Unit
 ) {
-    val featured = exercises.firstOrNull { !it.completed } ?: exercises.firstOrNull()
-    val others = exercises.filter { it.id != featured?.id }.take(4)
+    // Atajos: primero los que faltan hoy
+    val others = (exercises.filter { !it.completed } + exercises.filter { it.completed }).take(4)
+    var showServerDialog by remember { mutableStateOf(false) }
+
+    if (showServerDialog) {
+        ServerDialog(
+            current = serverUrl,
+            onDismiss = { showServerDialog = false },
+            onSave = { url ->
+                showServerDialog = false
+                onChangeServer(url)
+            }
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -62,38 +91,13 @@ fun HomeScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        featured?.let { exercise ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
-                    .padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("EJERCICIO DESTACADO", color = BlueAccent, fontSize = 11.sp)
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .size(110.dp)
-                        .background(BlueAccent, shape = CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(exercise.shortName, color = BgPage, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(exercise.name, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("${exercise.description} - ${exercise.durationMinutes} min", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
-                Spacer(modifier = Modifier.height(18.dp))
-                Button(
-                    onClick = { onStart(exercise) },
-                    colors = ButtonDefaults.buttonColors(containerColor = BlueAccent),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Comenzar", color = BgPage, fontSize = 15.sp)
-                }
-            }
-        }
+        DailySessionCard(
+            session = dailySession,
+            source = sessionSource,
+            serverUrl = serverUrl,
+            onStart = onStartDaily,
+            onChangeServer = { showServerDialog = true }
+        )
         Spacer(modifier = Modifier.height(14.dp))
 
         Column(
@@ -111,6 +115,7 @@ fun HomeScreen(
                                 .weight(1f)
                                 .fillMaxHeight()
                                 .background(BgCard, shape = RoundedCornerShape(12.dp))
+                                .clickable { onStart(exercise) }
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -161,23 +166,6 @@ fun HomeScreen(
             }
             Text("\u203A", color = BlueAccent, fontSize = 16.sp)
         }
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
-                .padding(12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "\"Cada palabra practicada con calma es una victoria\"",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                fontStyle = FontStyle.Italic,
-                textAlign = TextAlign.Center
-            )
-        }
     }
 }
 
@@ -188,4 +176,98 @@ private fun iconForExercise(icon: String) = when (icon) {
     "chat_bubble" -> Icons.Filled.Chat
     "graphic_eq" -> Icons.Filled.GraphicEq
     else -> Icons.Filled.Air
+}
+
+/** Tarjeta "Sesion de hoy": los pasos que mando el servidor y el boton para empezar. */
+@Composable
+private fun DailySessionCard(
+    session: DailySession?,
+    source: SessionSource?,
+    serverUrl: String,
+    onStart: () -> Unit,
+    onChangeServer: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BgCard, shape = RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text("Sesion de hoy", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (session != null) Text("${session.totalMinutes} min", color = TextSecondary, fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (session == null) {
+            Text("Buscando tu sesion...", color = TextSecondary, fontSize = 12.sp)
+        } else {
+            session.steps.forEachIndexed { index, step ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .border(1.5.dp, BgCardIcon, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${index + 1}", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(step.title, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("${step.minutes} min", color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            SerenaPrimaryButton("Empezar sesion", modifier = Modifier.fillMaxWidth(), onClick = onStart)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    serverUrl.isBlank() -> "Sin servidor configurado"
+                    source != null -> source.label
+                    else -> serverUrl
+                },
+                color = TextSecondary,
+                fontSize = 10.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                if (serverUrl.isBlank()) "Configurar" else "Cambiar",
+                color = BlueAccent,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { onChangeServer() }.padding(4.dp)
+            )
+        }
+    }
+}
+
+/** Dialogo para escribir la direccion (IP) del computador donde corre el servidor. */
+@Composable
+private fun ServerDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(current.removePrefix("http://")) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Direccion del servidor") },
+        text = {
+            Column {
+                Text("Escribe la IP de tu computador, por ejemplo 192.168.100.20", fontSize = 13.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    placeholder = { Text("192.168.100.20") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
 }

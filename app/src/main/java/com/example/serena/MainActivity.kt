@@ -22,6 +22,9 @@ import com.example.serena.data.Difficulty
 import com.example.serena.data.ExerciseCategory
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.PracticeSessionEntity
+import com.example.serena.data.DailySession
+import com.example.serena.data.DailySessionRepository
+import com.example.serena.data.SessionSource
 import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.SessionManager
 import com.example.serena.data.UserEntity
@@ -93,14 +96,70 @@ class MainActivity : ComponentActivity() {
                 backStack.removeLastOrNull()
             }
 
+            // Sesion de hoy en curso: ejercicios que faltan y los ya hechos
+            val dailyRepo = remember { DailySessionRepository(applicationContext) }
+            var serverUrl by remember { mutableStateOf(dailyRepo.serverUrl) }
+            var dailySession by remember { mutableStateOf<Pair<DailySession, SessionSource>?>(null) }
+            var dailyQueue by remember { mutableStateOf<List<Screen.Exercise>>(emptyList()) }
+            val dailyDone = remember { mutableStateListOf<ExerciseEntity>() }
+            var inDailySession by remember { mutableStateOf(false) }
+
+            // Guarda practicas sin autoevaluacion (ejercicios intermedios de la sesion)
+            fun savePractices(list: List<ExerciseEntity>) {
+                if (list.isEmpty()) return
+                scope.launch {
+                    list.forEach { ex ->
+                        db.practiceSessionDao().insert(
+                            PracticeSessionEntity(
+                                exerciseId = ex.id,
+                                completedAt = System.currentTimeMillis(),
+                                durationMinutes = ex.durationMinutes
+                            )
+                        )
+                    }
+                    reload()
+                }
+            }
+
+            fun startDailySession(steps: List<Screen.Exercise>) {
+                if (steps.isEmpty()) return
+                dailyDone.clear()
+                inDailySession = true
+                dailyQueue = steps.drop(1)
+                open(steps.first())
+            }
+
             val onExerciseFinish: (ExerciseEntity?) -> Unit = { finished ->
                 goBack()
-                if (finished != null) open(Screen.Assessment(finished))
+                if (!inDailySession) {
+                    if (finished != null) open(Screen.Assessment(finished))
+                } else if (finished == null) {
+                    // Sali a mitad de la sesion: lo ya hecho cuenta, sin autoevaluacion
+                    savePractices(dailyDone.toList())
+                    dailyDone.clear()
+                    dailyQueue = emptyList()
+                    inDailySession = false
+                } else if (dailyQueue.isNotEmpty()) {
+                    dailyDone.add(finished)
+                    val next = dailyQueue.first()
+                    dailyQueue = dailyQueue.drop(1)
+                    open(next)
+                } else {
+                    // Ultimo ejercicio: una sola autoevaluacion para toda la sesion
+                    open(Screen.Assessment(finished))
+                }
             }
 
             // Guarda la practica terminada, con o sin autoevaluacion.
             fun saveFinishedExercise(finished: ExerciseEntity, answer: SelfAssessment?) {
                 goBack()
+                if (inDailySession) {
+                    // Los ejercicios anteriores de la sesion se guardan sin autoevaluacion;
+                    // la respuesta queda en el ultimo.
+                    savePractices(dailyDone.toList())
+                    dailyDone.clear()
+                    inDailySession = false
+                }
                 scope.launch {
                     db.practiceSessionDao().insert(
                         PracticeSessionEntity(
@@ -182,7 +241,10 @@ class MainActivity : ComponentActivity() {
                             onSave = { answer -> saveFinishedExercise(screen.exercise, answer) },
                             onSkip = { saveFinishedExercise(screen.exercise, null) }
                         )
-                        is Screen.Exercise -> ExerciseScreen(screen.exercise, onExerciseFinish)
+                        // key: si dos ejercicios de la sesion usan la misma pantalla, empieza de cero
+                        is Screen.Exercise -> key(screen, dailyQueue.size) {
+                            ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
+                        }
                     }
                 } else {
                     Scaffold(
@@ -234,10 +296,32 @@ class MainActivity : ComponentActivity() {
                                     LaunchedEffect(exercises) {
                                         sessions = db.practiceSessionDao().getAll()
                                     }
+                                    // Pide la sesion de hoy al servidor al abrir Inicio
+                                    var reloadDaily by remember { mutableStateOf(0) }
+                                    LaunchedEffect(reloadDaily) {
+                                        dailySession = null
+                                        dailySession = dailyRepo.load()
+                                    }
                                     HomeScreen(
                                         userName = user.firstName.trim().substringBefore(" "),
                                         exercises = exercises,
                                         streakDays = com.example.serena.data.ProgressCalculator.getStreakDays(sessions),
+                                        dailySession = dailySession?.first,
+                                        sessionSource = dailySession?.second,
+                                        serverUrl = serverUrl,
+                                        onStartDaily = {
+                                            val steps = dailySession?.first?.steps.orEmpty().mapNotNull { step ->
+                                                val shortName = DailySessionRepository.exerciseShortNameFor(step.type)
+                                                exercises.firstOrNull { it.shortName == shortName }
+                                                    ?.let { Screen.Exercise(it, step.content) }
+                                            }
+                                            startDailySession(steps)
+                                        },
+                                        onChangeServer = { url ->
+                                            dailyRepo.serverUrl = url
+                                            serverUrl = dailyRepo.serverUrl
+                                            reloadDaily++
+                                        },
                                         onStart = { exercise -> open(Screen.Exercise(exercise)) },
                                         onOpenWarmup = { open(Screen.Warmup) }
                                     )
@@ -281,11 +365,11 @@ private fun navColors() = NavigationBarItemDefaults.colors(
 
 /** Elige la pantalla que corresponde a cada ejercicio. */
 @Composable
-private fun ExerciseScreen(exercise: ExerciseEntity, onFinish: (ExerciseEntity?) -> Unit) {
+private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFinish: (ExerciseEntity?) -> Unit) {
     when (exercise.category) {
         ExerciseCategory.RESPIRACION -> BreathingScreen(exercise = exercise, onFinish = onFinish)
         ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {
-            "Lectura", "Metronomo" -> ReadingScreen(exercise = exercise, onFinish = onFinish)
+            "Lectura", "Metronomo" -> ReadingScreen(exercise = exercise, onFinish = onFinish, content = content)
             else -> TalkScreen(exercise = exercise, onFinish = onFinish)
         }
         ExerciseCategory.MODIFICACION -> PullOutScreen(exercise = exercise, onFinish = onFinish)

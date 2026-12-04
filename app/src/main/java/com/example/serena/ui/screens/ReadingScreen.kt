@@ -26,7 +26,7 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.runtime.DisposableEffect
 
-private val phrases = listOf(
+private val defaultPhrases = listOf(
     "El cielo se pintaba de naranja mientras el sol se escondia despacio.",
     "Camine tranquilo por el parque, sintiendo el aire fresco en mi cara.",
     "Cada palabra que digo la practico con calma y sin apuro.",
@@ -38,8 +38,11 @@ private val phrases = listOf(
 @Composable
 fun ReadingScreen(
     exercise: ExerciseEntity,
-    onFinish: (ExerciseEntity?) -> Unit
+    onFinish: (ExerciseEntity?) -> Unit,
+    /** Frases de la sesion del dia; si viene vacia se usan las de siempre. */
+    content: List<String> = emptyList()
 ) {
+    val phrases = remember(content) { content.ifEmpty { defaultPhrases } }
     var phraseIndex by remember { mutableStateOf(0) }
     var pulse by remember { mutableStateOf(0) }
     var paused by remember { mutableStateOf(false) }

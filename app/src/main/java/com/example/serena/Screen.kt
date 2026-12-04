@@ -15,7 +15,11 @@ sealed interface Screen {
     data object Warmup : Screen
 
     /** Un ejercicio en curso. */
-    data class Exercise(val exercise: ExerciseEntity) : Screen
+    data class Exercise(
+        val exercise: ExerciseEntity,
+        /** Frases o temas de la sesion del dia (vacio = los de siempre). */
+        val content: List<String> = emptyList()
+    ) : Screen
 
     /** Autoevaluacion de un ejercicio recien terminado. */
     data class Assessment(val exercise: ExerciseEntity) : Screen

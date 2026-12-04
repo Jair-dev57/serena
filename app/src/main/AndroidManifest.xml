@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Para pedir la sesion de hoy al servidor de Serena -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -16,7 +18,10 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Serena">
+        android:theme="@style/Theme.Serena"
+        android:usesCleartextTraffic="true">
+        <!-- usesCleartextTraffic: el servidor corre en tu computador por http (sin https).
+             Antes de publicar se cambia a https. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
