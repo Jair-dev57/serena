@@ -2,6 +2,8 @@ package com.example.serena.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,6 +73,8 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgPage)
+            // Se puede deslizar hacia abajo: asi nada queda aplastado en pantallas pequenas
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         Row(
@@ -100,13 +104,11 @@ fun HomeScreen(
         )
         Spacer(modifier = Modifier.height(14.dp))
 
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             others.chunked(2).forEach { pair ->
                 Row(
-                    modifier = Modifier.weight(1f),
+                    // Las dos tarjetas de la fila miden lo mismo, segun la mas alta
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     pair.forEach { exercise ->
@@ -128,7 +130,7 @@ fun HomeScreen(
                                 Icon(iconForExercise(exercise.icon), contentDescription = null, tint = BlueAccent, modifier = Modifier.size(16.dp))
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(exercise.name, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(exercise.name, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                             Spacer(modifier = Modifier.height(3.dp))
                             Text("${exercise.durationMinutes} min - ${exercise.difficulty.label}", color = TextSecondary, fontSize = 11.sp)
                         }
