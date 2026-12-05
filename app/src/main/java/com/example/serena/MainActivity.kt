@@ -44,6 +44,7 @@ import com.example.serena.ui.screens.SituationsScreen
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Forum
 import com.example.serena.ui.screens.SelfAssessment
+import com.example.serena.ui.screens.CelebrationScreen
 import com.example.serena.ui.screens.SelfAssessmentScreen
 import com.example.serena.ui.screens.TalkScreen
 import com.example.serena.ui.screens.PullOutScreen
@@ -109,6 +110,8 @@ class MainActivity : ComponentActivity() {
             var inDailySession by remember { mutableStateOf(false) }
             // La sesion que se esta haciendo, para mandar la autoevaluacion al servidor al final
             var dailyInProgress by remember { mutableStateOf<DailySession?>(null) }
+            // Mensaje del servidor sobre tus niveles, para la pantalla de fiesta
+            var celebrationMessage by remember { mutableStateOf<String?>(null) }
 
             // Guarda practicas sin autoevaluacion (ejercicios intermedios de la sesion)
             fun savePractices(list: List<ExerciseEntity>) {
@@ -167,14 +170,13 @@ class MainActivity : ComponentActivity() {
                     inDailySession = false
                     // El servidor recibe la autoevaluacion y ajusta tus niveles
                     val doneSession = dailyInProgress
+                    // Seri celebra que terminaste la sesión
+                    celebrationMessage = null
+                    open(Screen.Celebration)
                     if (doneSession != null && answer != null) {
                         scope.launch {
                             val message = dailyRepo.sendResult(doneSession, answer.severity, answer.anxiety, answer.note)
-                            Toast.makeText(
-                                applicationContext,
-                                message ?: "Sin conexion al servidor: tu resultado se enviara despues",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            celebrationMessage = message ?: "Sin conexión al servidor: tu resultado se enviará después"
                         }
                     }
                 }
@@ -267,6 +269,7 @@ class MainActivity : ComponentActivity() {
                             onBack = { goBack() }
                         )
                         Screen.Warmup -> WarmupScreen(onFinish = { goBack() })
+                        Screen.Celebration -> CelebrationScreen(serverMessage = celebrationMessage, onDone = { goBack() })
                         is Screen.Assessment -> SelfAssessmentScreen(
                             exercise = screen.exercise,
                             onSave = { answer -> saveFinishedExercise(screen.exercise, answer) },

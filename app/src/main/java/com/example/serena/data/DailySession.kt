@@ -219,17 +219,17 @@ class DailySessionRepository(context: Context) {
             date = date,
             totalMinutes = 15,
             steps = listOf(
-                DailyStep("RESPIRACION", "Respiracion", 2, 1, emptyList()),
+                DailyStep("RESPIRACION", "Respiración", 2, 1, emptyList()),
                 DailyStep(
                     "SILABAS_PROLONGADAS", "Habla prolongada", 8, 1,
                     listOf(
-                        "Me gusta caminar por la manana temprano.",
+                        "Me gusta caminar por la mañana temprano.",
                         "Hoy quiero hablar con calma.",
-                        "El cafe de la esquina abre a las siete."
+                        "El café de la esquina abre a las siete."
                     )
                 ),
-                DailyStep("PENSAMIENTO_TCC", "Pensamiento y ensayo: llamar al medico", 4, 1, emptyList()),
-                DailyStep("AUTOEVALUACION", "Autoevaluacion", 1, 1, emptyList())
+                DailyStep("PENSAMIENTO_TCC", "Pensamiento y ensayo: llamar al médico", 4, 1, emptyList()),
+                DailyStep("AUTOEVALUACION", "Autoevaluación", 1, 1, emptyList())
             )
         )
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.theme.*
+import com.example.serena.ui.components.friendlyName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -126,7 +127,7 @@ fun BreathingScreen(
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(exercise.name.uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(6.dp))
         Text(currentPhase.name, color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(20.dp))

@@ -32,6 +32,7 @@ import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
 import com.example.serena.ui.theme.*
+import com.example.serena.ui.components.friendlyName
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.seriPoseFor
 import kotlinx.coroutines.delay
@@ -264,7 +265,7 @@ fun TalkScreen(
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(exercise.name.uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(16.dp))
 
         Box(

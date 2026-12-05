@@ -15,6 +15,9 @@ sealed interface Screen {
     data object Warmup : Screen
     data object Profile : Screen
 
+    /** Fiesta de Seri al terminar la sesión del día. */
+    data object Celebration : Screen
+
     /** Un ejercicio en curso. */
     data class Exercise(
         val exercise: ExerciseEntity,

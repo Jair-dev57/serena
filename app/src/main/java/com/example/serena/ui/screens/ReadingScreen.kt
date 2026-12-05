@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.theme.*
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.friendlyName
 import kotlinx.coroutines.delay
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -120,8 +123,10 @@ fun ReadingScreen(
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(exercise.name.uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(20.dp))
+        Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        // Seri lee contigo
+        Seri(SeriPose.LEE, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Box(
             modifier = Modifier

@@ -78,7 +78,7 @@ class NivelesTest {
 class ArmadorTest {
     private val bueno = ContenidoDelDia(
         frasesHablaProlongada = listOf("Hola, buenos dias.", "Me gusta el sol.", "Hoy es un buen dia.", "Ella mira la luna."),
-        situacion = "Comprar en la panaderia",
+        situacion = "Comprar en la panadería",
         frasesSituacion = listOf("Buenos dias.", "Me regala dos panes, por favor.", "Gracias.")
     )
 
@@ -93,7 +93,7 @@ class ArmadorTest {
         assertEquals("claude", sesion.escritaPor)
         assertEquals(15, sesion.minutosTotales)
         assertEquals(bueno.frasesHablaProlongada, sesion.pasos.first { it.tipo == TipoEjercicio.SILABAS_PROLONGADAS }.contenido)
-        assertEquals("Pensamiento y ensayo: comprar en la panaderia", sesion.pasos.first { it.tipo == TipoEjercicio.PENSAMIENTO_TCC }.titulo)
+        assertEquals("Pensamiento y ensayo: comprar en la panadería", sesion.pasos.first { it.tipo == TipoEjercicio.PENSAMIENTO_TCC }.titulo)
 
         armador.sesionDeHoy(hoy.plusDays(1))
         assertEquals(2, llamadas)

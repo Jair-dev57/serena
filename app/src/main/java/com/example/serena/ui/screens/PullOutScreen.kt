@@ -34,6 +34,8 @@ import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
 import com.example.serena.ui.theme.*
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -308,6 +310,9 @@ fun PullOutScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                // Seri desliza el sonido: le sale una cinta larga y suave
+                Seri(SeriPose.ALARGA, size = 170.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

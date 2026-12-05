@@ -188,7 +188,7 @@ fun HomeScreen(
         if (dailySession != null) {
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                dailySession.steps.joinToString("  ·  ") { it.title },
+                dailySession.steps.joinToString("  ·  ") { stepLabel(it.type) },
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -241,6 +241,20 @@ fun HomeScreen(
             )
         }
     }
+}
+
+/** Nombre de una palabra para cada paso de la sesión: menos texto en Hoy. */
+private fun stepLabel(type: String) = when (type) {
+    "RESPIRACION" -> "Respirar"
+    "SILABAS_PROLONGADAS" -> "Alargar"
+    "PALABRAS_DIFICILES" -> "Palabras"
+    "FRASES_CORTAS" -> "Frases"
+    "LECTURA" -> "Leer"
+    "HABLA_ESPONTANEA" -> "Hablar"
+    "PENSAMIENTO_TCC" -> "Ensayar"
+    "LLAMADA_SIMULADA" -> "Llamada"
+    "AUTOEVALUACION" -> "¿Cómo te fue?"
+    else -> "Practicar"
 }
 
 /** Dialogo para escribir la direccion (IP) del computador donde corre el servidor. */

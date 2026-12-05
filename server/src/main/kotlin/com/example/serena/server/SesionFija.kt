@@ -12,7 +12,7 @@ object SesionFija {
         val pasos = listOf(
             Paso(
                 tipo = TipoEjercicio.RESPIRACION,
-                titulo = "Respiracion",
+                titulo = "Respiración",
                 minutos = 2,
                 nivel = 1
             ),
@@ -22,21 +22,21 @@ object SesionFija {
                 minutos = 8,
                 nivel = 1,
                 contenido = listOf(
-                    "Me gusta caminar por la manana temprano.",
+                    "Me gusta caminar por la mañana temprano.",
                     "Hoy quiero hablar con calma.",
-                    "El cafe de la esquina abre a las siete."
+                    "El café de la esquina abre a las siete."
                 )
             ),
             Paso(
                 tipo = TipoEjercicio.PENSAMIENTO_TCC,
-                titulo = "Pensamiento y ensayo: llamar al medico",
+                titulo = "Pensamiento y ensayo: llamar al médico",
                 minutos = 4,
                 nivel = 1,
-                contenido = listOf("Llamar al medico para pedir una cita")
+                contenido = listOf("Llamar al médico para pedir una cita")
             ),
             Paso(
                 tipo = TipoEjercicio.AUTOEVALUACION,
-                titulo = "Autoevaluacion",
+                titulo = "Autoevaluación",
                 minutos = 1,
                 nivel = 1
             )

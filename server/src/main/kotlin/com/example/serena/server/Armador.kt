@@ -99,7 +99,7 @@ class Armador(
         val TEMAS = listOf(
             "Restaurantes y comida",
             "Trabajo y entrevistas",
-            "Llamadas por telefono",
+            "Llamadas por teléfono",
             "Familia y amigos",
             "Compras y tramites",
             "Viajes y transporte",
@@ -114,13 +114,13 @@ class Armador(
 
         /** Las situaciones de la app, de menor a mayor miedo (luego las ordenaras tu). */
         val SITUACIONES = listOf(
-            "Preguntar una direccion",
-            "Comprar en la panaderia",
+            "Preguntar una dirección",
+            "Comprar en la panadería",
             "Pedir en un restaurante",
             "Presentarte a alguien",
-            "Llamar al medico",
-            "Llamar a atencion al cliente",
-            "Dar tu opinion en una reunion",
+            "Llamar al médico",
+            "Llamar a atención al cliente",
+            "Dar tu opinión en una reunión",
             "Entrevista de trabajo"
         )
 
