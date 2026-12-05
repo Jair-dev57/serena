@@ -1,10 +1,6 @@
 package com.example.serena.ui.screens
 
-import android.hardware.biometrics.BiometricPrompt
-import android.os.Build
-import android.os.CancellationSignal
 import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.components.Seri
@@ -206,7 +201,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Seri(SeriPose.SUAVE, size = 120.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("¿Cómo armamos tu plan?", 24)
                         Spacer(Modifier.height(14.dp))
-                        PlanOption("Con IA", "Seri crea un plan con lo que me contaste y lo ajusta según cómo te va.", a.aiPlan, "RECOMENDADO") {
+                        PlanOption("Plan de Seri", "Seri arma tu plan con lo que me contaste y lo ajusta según cómo te va.", a.aiPlan, "RECOMENDADO") {
                             view.hapticTick(); a = a.copy(aiPlan = true)
                         }
                         Spacer(Modifier.height(8.dp))
@@ -364,61 +359,29 @@ private fun AgreementPage(userName: String, a: OnboardingAnswers, onSigned: () -
 
 @Composable
 private fun SealPage(onSealed: () -> Unit) {
-    val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    var hint by remember { mutableStateOf<String?>(null) }
-    var holdProgress by remember { mutableStateOf(0f) }
+    var progress by remember { mutableStateOf(0f) }
+    var pressing by remember { mutableStateOf(false) }
     val date = remember { SimpleDateFormat("d 'de' MMMM 'de' yyyy", Locale("es")).format(Date()) }
 
-    fun tryFingerprint() {
-        if (Build.VERSION.SDK_INT < 28) { hint = "Tu teléfono no tiene huella disponible. Mantén presionado el botón de abajo."; return }
-        askFingerprint(context, onOk = onSealed, onProblem = { hint = it })
-    }
-
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Filled.Fingerprint, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(120.dp).clickable { tryFingerprint() })
-        Spacer(Modifier.height(10.dp))
         Title("Pon tu huella para sellarlo", 24)
         Spacer(Modifier.height(8.dp))
-        Sub("Es tu promesa contigo. Usa el sensor de huella del teléfono.", 14)
-        Spacer(Modifier.height(14.dp))
-        Column(
-            Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Acuerdo firmado", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(date, color = TextSecondary, fontSize = 13.sp)
-        }
-        if (hint != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(hint!!, color = OrangeStreak, fontSize = 13.sp, textAlign = TextAlign.Center)
-        }
-        Spacer(Modifier.height(18.dp))
+        Sub("Es tu promesa contigo. Mantén el dedo sobre la huella hasta que se llene.", 14)
+        Spacer(Modifier.height(24.dp))
+        // Huella simulada: no usa el sensor del teléfono, así funciona en cualquier celular
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .background(BlueAccent, RoundedCornerShape(30.dp))
-                .clickable { view.hapticTick(); tryFingerprint() },
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Sellar con mi huella", color = BgPage, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        Spacer(Modifier.height(12.dp))
-        // Plan B si el teléfono no tiene huella: mantener presionado, con vibración que sube
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .background(BgCard, RoundedCornerShape(24.dp))
+                .size(190.dp)
                 .pointerInput(Unit) {
                     detectTapGestures(onPress = {
+                        pressing = true
                         val job = scope.launch {
-                            val steps = 8
+                            val steps = 14
                             for (i in 1..steps) {
-                                delay(150)
-                                holdProgress = i / steps.toFloat()
+                                delay(120)
+                                progress = i / steps.toFloat()
                                 view.hapticTick()
                             }
                             view.hapticConfirm()
@@ -426,35 +389,45 @@ private fun SealPage(onSealed: () -> Unit) {
                         }
                         tryAwaitRelease()
                         job.cancel()
-                        holdProgress = 0f
+                        pressing = false
+                        progress = 0f
                     })
                 },
-            contentAlignment = Alignment.CenterStart
+            contentAlignment = Alignment.Center
         ) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(holdProgress).background(BlueAccent.copy(alpha = 0.35f), RoundedCornerShape(24.dp)))
-            Text("o mantén presionado aquí", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        }
-    }
-}
-
-@RequiresApi(28)
-private fun askFingerprint(context: android.content.Context, onOk: () -> Unit, onProblem: (String) -> Unit) {
-    val executor = ContextCompat.getMainExecutor(context)
-    try {
-        val prompt = BiometricPrompt.Builder(context)
-            .setTitle("Sella tu acuerdo")
-            .setSubtitle("Pon tu huella")
-            .setNegativeButton("Ahora no", executor) { _, _ -> }
-            .build()
-        prompt.authenticate(CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { onOk() }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-                // 10 = el usuario canceló, 13 = tocó "Ahora no"
-                if (errorCode != 10 && errorCode != 13) onProblem("No pude leer la huella. Mantén presionado el botón de abajo.")
+            Canvas(Modifier.fillMaxSize()) {
+                drawCircle(Color(0xFF1B1E1D))
+                drawCircle(BgCardIcon, style = Stroke(width = 8f))
+                drawArc(
+                    color = BlueAccent,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = 8f, cap = StrokeCap.Round)
+                )
             }
-        })
-    } catch (e: Exception) {
-        onProblem("No pude abrir la huella. Mantén presionado el botón de abajo.")
+            Icon(
+                Icons.Filled.Fingerprint,
+                contentDescription = "Mantén presionado",
+                tint = if (pressing) BlueAccent else TextSecondary,
+                modifier = Modifier.size(104.dp)
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(
+            if (pressing) "Sigue así…" else "Mantén presionado",
+            color = if (pressing) BlueAccent else TextSecondary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(18.dp))
+        Column(
+            Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Acuerdo firmado", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(date, color = TextSecondary, fontSize = 13.sp)
+        }
     }
 }
 
