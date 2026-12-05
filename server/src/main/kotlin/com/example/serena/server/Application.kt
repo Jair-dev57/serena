@@ -7,9 +7,14 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 
@@ -22,8 +27,17 @@ fun main() {
         .start(wait = true)
 }
 
-/** Todo lo que hace el servidor. Los tests usan esta misma funcion. */
-fun Application.serena() {
+/**
+ * Todo lo que hace el servidor. Los tests pasan un almacen en memoria y SinClaude;
+ * de verdad se usa el archivo datos/serena.json y Claude.
+ */
+fun Application.serena(
+    almacen: Almacen = Almacen.enArchivo(),
+    escritor: EscritorDeContenido = EscritorClaude(),
+    prepararAlEncender: Boolean = true
+) {
+    val armador = Armador(almacen, escritor)
+
     install(CallLogging)
     install(ContentNegotiation) {
         json(Json {
@@ -40,7 +54,27 @@ fun Application.serena() {
 
         // La app pide aqui la sesion del dia
         get("/api/sesion-de-hoy") {
-            call.respond(SesionFija.para())
+            call.respond(armador.sesionDeHoy())
         }
+
+        // La app manda aqui la autoevaluacion al terminar la sesion; las reglas ajustan el nivel
+        post("/api/resultados") {
+            val resultado = runCatching { call.receive<ResultadoDeSesion>() }.getOrNull()
+            if (resultado == null) {
+                call.respond(HttpStatusCode.BadRequest, "Resultado con formato incorrecto")
+                return@post
+            }
+            call.respond(Niveles.registrar(almacen, resultado))
+        }
+
+        // Para ver tus niveles en el navegador
+        get("/api/niveles") {
+            call.respond(Niveles.conNivel.associateWith { almacen.nivel(it) })
+        }
+    }
+
+    // Escribe la sesion de hoy apenas enciende, asi el telefono no espera a Claude
+    if (prepararAlEncender) {
+        launch(Dispatchers.IO) { armador.sesionDeHoy() }
     }
 }

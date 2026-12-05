@@ -3,6 +3,7 @@ package com.example.serena.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,7 +18,9 @@ import java.util.Locale
 data class DailySession(
     val date: String,
     val totalMinutes: Int,
-    val steps: List<DailyStep>
+    val steps: List<DailyStep>,
+    /** "claude" si Claude escribio las frases para tu nivel; "respaldo" si son las fijas. */
+    val writtenBy: String = "respaldo"
 )
 
 data class DailyStep(
@@ -50,6 +53,8 @@ class DailySessionRepository(context: Context) {
         set(value) = prefs.edit().putString(KEY_URL, normalizeUrl(value)).apply()
 
     suspend fun load(): Pair<DailySession, SessionSource> = withContext(Dispatchers.IO) {
+        // Si quedaron resultados sin enviar (servidor apagado), se mandan primero
+        runCatching { sendPending() }
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         val fromServer = runCatching { fetch() }.getOrNull()
         if (fromServer != null) {
@@ -69,8 +74,75 @@ class DailySessionRepository(context: Context) {
         val connection = URL("$base/api/sesion-de-hoy").openConnection() as HttpURLConnection
         return try {
             connection.connectTimeout = 3000
-            connection.readTimeout = 5000
+            // Si Claude aun esta escribiendo la sesion, puede tardar unos segundos
+            connection.readTimeout = 60000
             if (connection.responseCode != 200) null
+            else connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /**
+     * Manda la autoevaluacion de la sesion al servidor, que sube o baja tus niveles.
+     * Devuelve el mensaje del servidor (por ejemplo "Subiste a nivel 2...") o null si no hubo conexion;
+     * en ese caso se guarda y se envia la proxima vez que abras Inicio.
+     */
+    suspend fun sendResult(session: DailySession, severity: Int, anxiety: Int, note: String?): String? =
+        withContext(Dispatchers.IO) {
+            val pasos = JSONArray()
+            session.steps.forEach { step ->
+                pasos.put(JSONObject().put("tipo", step.type).put("nivel", step.level))
+            }
+            val body = JSONObject()
+                .put("fecha", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
+                .put("gravedad", severity)
+                .put("ansiedad", anxiety)
+                .put("pasos", pasos)
+            if (note != null) body.put("nota", note)
+
+            val answer = runCatching { post(body.toString()) }.getOrNull()
+            if (answer == null) {
+                val old = JSONArray(prefs.getString(KEY_PENDING, "[]"))
+                val pending = JSONArray()
+                // Como mucho los ultimos 30, por si el servidor lleva mucho apagado
+                for (i in maxOf(0, old.length() - 29) until old.length()) pending.put(old.getJSONObject(i))
+                pending.put(body)
+                prefs.edit().putString(KEY_PENDING, pending.toString()).apply()
+                return@withContext null
+            }
+            runCatching { JSONObject(answer).optString("mensaje") }.getOrNull()?.ifBlank { null }
+                ?: "Resultado guardado"
+        }
+
+    private fun sendPending() {
+        val pending = JSONArray(prefs.getString(KEY_PENDING, "[]"))
+        if (pending.length() == 0) return
+        for (i in 0 until pending.length()) {
+            if (post(pending.getJSONObject(i).toString()) == null) {
+                // Sigue sin conexion: se guardan los que faltan y se intenta luego
+                val rest = JSONArray()
+                for (j in i until pending.length()) rest.put(pending.getJSONObject(j))
+                prefs.edit().putString(KEY_PENDING, rest.toString()).apply()
+                return
+            }
+        }
+        prefs.edit().remove(KEY_PENDING).apply()
+    }
+
+    private fun post(json: String): String? {
+        val base = serverUrl
+        if (base.isBlank()) return null
+        val connection = URL("$base/api/resultados").openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = 3000
+            connection.readTimeout = 5000
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            connection.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            // Si el servidor lo rechaza no tiene sentido reintentarlo: se da por enviado
+            if (connection.responseCode != 200) ""
             else connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
@@ -80,6 +152,7 @@ class DailySessionRepository(context: Context) {
     companion object {
         private const val KEY_URL = "url"
         private const val KEY_CACHE = "last_session_json"
+        private const val KEY_PENDING = "pending_results"
 
         /** Acepta "192.168.100.20", "192.168.100.20:8080" o la direccion completa. */
         fun normalizeUrl(input: String): String {
@@ -109,7 +182,8 @@ class DailySessionRepository(context: Context) {
             return DailySession(
                 date = root.getString("fecha"),
                 totalMinutes = root.getInt("minutosTotales"),
-                steps = steps
+                steps = steps,
+                writtenBy = root.optString("escritaPor", "respaldo")
             )
         }
 

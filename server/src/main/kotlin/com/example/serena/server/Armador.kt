@@ -1,0 +1,111 @@
+package com.example.serena.server
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
+
+/**
+ * Arma la sesion del dia: la forma (pasos y minutos) es fija y la deciden las reglas;
+ * Claude solo escribe las frases. Si Claude falla o escribe algo raro, se usa el respaldo.
+ */
+class Armador(
+    private val almacen: Almacen,
+    private val escritor: EscritorDeContenido
+) {
+    private val mutex = Mutex()
+
+    suspend fun sesionDeHoy(hoy: LocalDate = LocalDate.now()): SesionDeHoy = mutex.withLock {
+        // Si Claude ya la escribio hoy, se reutiliza: una sola llamada (un solo cobro) por dia
+        val guardada = almacen.datos().sesionGuardada
+        if (guardada != null && guardada.fecha == hoy.toString() && guardada.escritaPor == "claude") {
+            return guardada.conNiveles()
+        }
+
+        val nivelHabla = almacen.nivel(TipoEjercicio.SILABAS_PROLONGADAS)
+        val nivelSituaciones = almacen.nivel(TipoEjercicio.PENSAMIENTO_TCC)
+        val ultimo = almacen.datos().resultados.lastOrNull()
+        val pedido = PedidoDeContenido(
+            nivelHablaProlongada = nivelHabla,
+            nivelSituaciones = nivelSituaciones,
+            situacionesPosibles = SITUACIONES,
+            situacionesRecientes = almacen.datos().situacionesRecientes,
+            ultimoDiaDificil = ultimo != null && Niveles.fueDificil(ultimo.gravedad, ultimo.ansiedad)
+        )
+        // La llamada a Claude tarda unos segundos: se hace aparte para no trabar el servidor
+        val contenido = withContext(Dispatchers.IO) { escritor.escribir(pedido) }?.let { validar(it) }
+        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido)
+
+        if (contenido != null) {
+            almacen.cambiar { datos ->
+                datos.copy(
+                    sesionGuardada = sesion,
+                    situacionesRecientes = (datos.situacionesRecientes + contenido.situacion).takeLast(3)
+                )
+            }
+        }
+        sesion
+    }
+
+    /** Si el nivel cambio despues de escribirla, se muestra el nivel actual. */
+    private fun SesionDeHoy.conNiveles() = copy(
+        pasos = pasos.map { paso ->
+            if (paso.tipo in Niveles.conNivel) paso.copy(nivel = almacen.nivel(paso.tipo)) else paso
+        }
+    )
+
+    private fun armar(hoy: LocalDate, nivelHabla: Int, nivelSituaciones: Int, contenido: ContenidoDelDia?): SesionDeHoy {
+        val respaldo = SesionFija.para(hoy)
+        if (contenido == null) {
+            // Contenido fijo, pero con tus niveles de verdad
+            return respaldo.copy(
+                pasos = respaldo.pasos.map { paso ->
+                    when (paso.tipo) {
+                        TipoEjercicio.SILABAS_PROLONGADAS -> paso.copy(nivel = nivelHabla)
+                        TipoEjercicio.PENSAMIENTO_TCC -> paso.copy(nivel = nivelSituaciones)
+                        else -> paso
+                    }
+                }
+            )
+        }
+        val pasos = respaldo.pasos.map { paso ->
+            when (paso.tipo) {
+                TipoEjercicio.SILABAS_PROLONGADAS ->
+                    paso.copy(nivel = nivelHabla, contenido = contenido.frasesHablaProlongada)
+                TipoEjercicio.PENSAMIENTO_TCC -> paso.copy(
+                    titulo = "Pensamiento y ensayo: ${contenido.situacion.replaceFirstChar { it.lowercase() }}",
+                    nivel = nivelSituaciones,
+                    contenido = contenido.frasesSituacion
+                )
+                else -> paso
+            }
+        }
+        return respaldo.copy(pasos = pasos, escritaPor = "claude")
+    }
+
+    companion object {
+        /** Las situaciones de la app, de menor a mayor miedo (luego las ordenaras tu). */
+        val SITUACIONES = listOf(
+            "Preguntar una direccion",
+            "Comprar en la panaderia",
+            "Pedir en un restaurante",
+            "Presentarte a alguien",
+            "Llamar al medico",
+            "Llamar a atencion al cliente",
+            "Dar tu opinion en una reunion",
+            "Entrevista de trabajo"
+        )
+
+        /** Revisa lo que escribio Claude. Si algo no cuadra, null (se usa el respaldo). */
+        fun validar(c: ContenidoDelDia): ContenidoDelDia? {
+            val frases = c.frasesHablaProlongada.map { it.trim() }.filter { it.isNotEmpty() }
+            val dialogo = c.frasesSituacion.map { it.trim() }.filter { it.isNotEmpty() }
+            val situacion = SITUACIONES.firstOrNull { it.equals(c.situacion.trim(), ignoreCase = true) }
+            val ok = frases.size in 3..6 && frases.all { it.length <= 220 } &&
+                dialogo.size in 2..4 && dialogo.all { it.length <= 220 } &&
+                situacion != null
+            return if (ok) ContenidoDelDia(frases, situacion!!, dialogo) else null
+        }
+    }
+}

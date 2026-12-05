@@ -1,0 +1,121 @@
+package com.example.serena.server
+
+import com.anthropic.client.AnthropicClient
+import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.models.messages.MessageCreateParams
+import com.anthropic.models.messages.OutputConfig
+import com.anthropic.models.messages.StructuredOutputConfig
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
+import org.slf4j.LoggerFactory
+
+/** Lo que Claude escribe para la sesion de un dia. */
+data class ContenidoDelDia(
+    @field:JsonPropertyDescription("Entre 4 y 5 frases en espanol para practicar habla prolongada, segun el nivel pedido.")
+    val frasesHablaProlongada: List<String> = emptyList(),
+    @field:JsonPropertyDescription("El titulo exacto de una situacion de la lista dada.")
+    val situacion: String = "",
+    @field:JsonPropertyDescription("3 frases que la persona dice en esa situacion, en orden, en primera persona.")
+    val frasesSituacion: List<String> = emptyList()
+)
+
+/** Lo que se le pide a quien escriba el contenido (Claude o nadie). */
+data class PedidoDeContenido(
+    val nivelHablaProlongada: Int,
+    val nivelSituaciones: Int,
+    val situacionesPosibles: List<String>,
+    val situacionesRecientes: List<String>,
+    val ultimoDiaDificil: Boolean
+)
+
+/** Quien escribe el contenido del dia. Devuelve null si no pudo (se usa el de respaldo). */
+fun interface EscritorDeContenido {
+    fun escribir(pedido: PedidoDeContenido): ContenidoDelDia?
+}
+
+/**
+ * Pide el contenido a Claude.
+ *
+ * Credenciales: en el computador donde corre el servidor, `ant auth login`
+ * (o la variable ANTHROPIC_API_KEY). Si no hay, devuelve null y la sesion usa el respaldo.
+ * Modelo: variable SERENA_MODELO (por defecto claude-opus-5-5).
+ */
+class EscritorClaude(
+    private val modelo: String = System.getenv("SERENA_MODELO")?.takeIf { it.isNotBlank() } ?: "claude-opus-5-5"
+) : EscritorDeContenido {
+    private val log = LoggerFactory.getLogger("Claude")
+    private val cliente: AnthropicClient? by lazy {
+        runCatching { AnthropicOkHttpClient.fromEnv() }
+            .onFailure { log.warn("Sin credenciales de Claude: se usara el contenido de respaldo ({})", it.message) }
+            .getOrNull()
+    }
+
+    override fun escribir(pedido: PedidoDeContenido): ContenidoDelDia? {
+        val cliente = cliente ?: return null
+        return try {
+            val params = parametros(pedido)
+            val respuesta = cliente.messages().create(params)
+            val contenido = respuesta.content().firstNotNullOfOrNull { it.text().orElse(null)?.text() }
+            log.info("Claude escribio la sesion ({}): {}", modelo, contenido)
+            contenido
+        } catch (e: Exception) {
+            log.warn("Claude no respondio: se usara el contenido de respaldo ({})", e.message)
+            null
+        }
+    }
+
+    /** La peticion a Claude (se separa para poder probarla sin conexion). */
+    fun parametros(pedido: PedidoDeContenido) = MessageCreateParams.builder()
+        .model(modelo)
+        .maxTokens(4000L)
+        .system(INSTRUCCIONES)
+        .outputConfig(ContenidoDelDia::class.java)
+        // Esfuerzo bajo: frases cortas no necesitan pensar mucho, y cuesta menos
+        .outputConfig(
+            StructuredOutputConfig.builder<ContenidoDelDia>()
+                .format(ContenidoDelDia::class.java)
+                .effort(OutputConfig.Effort.LOW)
+                .build()
+        )
+        .addUserMessage(mensaje(pedido))
+        .build()
+
+    private fun mensaje(p: PedidoDeContenido) = buildString {
+        appendLine("Nivel de habla prolongada: ${p.nivelHablaProlongada} de 10.")
+        appendLine("Nivel de situaciones: ${p.nivelSituaciones} de 10.")
+        appendLine("Situaciones posibles, de menor a mayor miedo:")
+        p.situacionesPosibles.forEach { appendLine("- $it") }
+        if (p.situacionesRecientes.isNotEmpty()) {
+            appendLine("Ya ensayo hace poco (elige otra si puedes): ${p.situacionesRecientes.joinToString(", ")}.")
+        }
+        if (p.ultimoDiaDificil) {
+            appendLine("Su ultima sesion fue dificil (mucha tartamudez o ansiedad): hoy elige una situacion facil y frases tranquilas.")
+        }
+    }
+
+    companion object {
+        val INSTRUCCIONES = """
+            Escribes el contenido diario de Serena, una app de ejercicios de habla para un adulto
+            con tartamudez que vive en Bogota, Colombia. Escribe en espanol de Colombia, con frases
+            de la vida diaria (trabajo, familia, compras, transporte, comida). Usa tildes normales.
+
+            Habla prolongada (nivel 1 a 10). La persona lee cada frase despacio, alargando las
+            silabas con un metronomo:
+            - Nivel 1-2: 3 a 5 palabras, que empiecen con vocal o con m, l, s, n.
+            - Nivel 3-4: 6 a 8 palabras, sonidos suaves.
+            - Nivel 5-6: 8 a 12 palabras, algunas palabras empiezan con p, t, k, b, d, g.
+            - Nivel 7-8: 12 a 16 palabras, varias empiezan con p, t, k, b, d, g.
+            - Nivel 9-10: dos oraciones seguidas, palabras largas y sonidos dificiles al inicio.
+
+            Situaciones (nivel 1 a 10): elige una situacion de la lista. En niveles bajos elige de
+            las primeras; en niveles altos, de las ultimas. Escribe 3 frases que la persona dice en
+            esa situacion, en orden, cortas en niveles bajos y mas largas en niveles altos.
+
+            No incluyas consejos medicos ni nombres de personas reales.
+        """.trimIndent()
+    }
+}
+
+/** Para las pruebas o si no se quiere usar Claude: nunca escribe nada. */
+object SinClaude : EscritorDeContenido {
+    override fun escribir(pedido: PedidoDeContenido): ContenidoDelDia? = null
+}

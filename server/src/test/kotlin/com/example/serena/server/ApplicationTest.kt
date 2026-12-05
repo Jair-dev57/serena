@@ -13,7 +13,7 @@ class ApplicationTest {
 
     @Test
     fun `responde que esta encendido`() = testApplication {
-        application { serena() }
+        application { serena(Almacen.enMemoria(), SinClaude, prepararAlEncender = false) }
         val respuesta = client.get("/")
         assertEquals(HttpStatusCode.OK, respuesta.status)
         assertEquals("Serena: servidor encendido", respuesta.bodyAsText())
@@ -21,7 +21,7 @@ class ApplicationTest {
 
     @Test
     fun `la sesion de hoy dura 15 minutos y termina con la autoevaluacion`() = testApplication {
-        application { serena() }
+        application { serena(Almacen.enMemoria(), SinClaude, prepararAlEncender = false) }
         val respuesta = client.get("/api/sesion-de-hoy")
         assertEquals(HttpStatusCode.OK, respuesta.status)
 

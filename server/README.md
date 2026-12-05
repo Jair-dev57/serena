@@ -1,8 +1,28 @@
 # Servidor de Serena
 
 El "cerebro" de Serena: arma la sesión de cada día. Es un proyecto aparte de la app
-Android, escrito en Kotlin con Ktor. Por ahora devuelve siempre la misma sesión de
-15 minutos; más adelante Claude escribirá el contenido según tu nivel.
+Android, escrito en Kotlin con Ktor.
+
+- Guarda tus autoevaluaciones y sube o baja tu nivel (1 a 10) con reglas fijas (`Niveles.kt`).
+- Claude escribe las frases del día según tu nivel, una sola vez al día (`Escritor.kt`).
+- Si Claude no está configurado o falla, usa las frases de respaldo (`SesionFija.kt`).
+
+## Conectar Claude (una sola vez)
+
+Claude se cobra aparte de tu plan de claude.ai, en la consola de Anthropic
+(platform.claude.com, con saldo prepago). Opción recomendada, sin clave que copiar:
+
+```bash
+ant auth login
+```
+
+Abre el navegador, entras o creas tu cuenta de la consola y apruebas. Alternativa: crea una
+clave en https://platform.claude.com/settings/keys y antes de `./gradlew run` escribe
+`export ANTHROPIC_API_KEY=tu-clave` (nunca la subas a GitHub ni la pegues en un chat).
+
+Modelo: por defecto `claude-opus-5-5`. Para gastar menos: `export SERENA_MODELO=claude-haiku-5-5`.
+
+Tus niveles y resultados se guardan en `server/datos/serena.json` (no se sube a GitHub).
 
 ## Encenderlo
 
@@ -21,7 +41,9 @@ La primera vez tarda unos minutos porque descarga librerías. Cuando veas
 En el navegador del computador:
 
 - http://localhost:8080 debe decir "Serena: servidor encendido".
-- http://localhost:8080/api/sesion-de-hoy muestra la sesión del día en JSON.
+- http://localhost:8080/api/sesion-de-hoy muestra la sesión del día en JSON
+  (`"escritaPor": "claude"` si la escribió Claude).
+- http://localhost:8080/api/niveles muestra tu nivel en cada tipo de ejercicio.
 
 ## Pruebas automáticas
 
@@ -34,7 +56,11 @@ cd server
 
 | Archivo | Para qué sirve |
 | --- | --- |
-| `Application.kt` | Enciende el servidor y define las direcciones (`/` y `/api/sesion-de-hoy`) |
+| `Application.kt` | Enciende el servidor y define las direcciones (`/api/sesion-de-hoy`, `/api/resultados`, `/api/niveles`) |
+| `Armador.kt` | Arma la sesión del día con tus niveles y lo que escribe Claude |
+| `Niveles.kt` | Las reglas que suben o bajan el nivel |
+| `Escritor.kt` | La llamada a Claude |
+| `Almacen.kt` | Guarda niveles y resultados en `datos/serena.json` |
 | `Modelos.kt` | Cómo es una sesión: pasos, tipo de ejercicio, minutos, nivel, contenido |
 | `SesionFija.kt` | La sesión de respaldo, siempre igual |
 | `ApplicationTest.kt` | Pruebas que comprueban que todo responde bien |

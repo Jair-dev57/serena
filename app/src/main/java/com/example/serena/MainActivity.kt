@@ -1,6 +1,7 @@
 package com.example.serena
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -106,6 +107,8 @@ class MainActivity : ComponentActivity() {
             var dailyQueue by remember { mutableStateOf<List<Screen.Exercise>>(emptyList()) }
             val dailyDone = remember { mutableStateListOf<ExerciseEntity>() }
             var inDailySession by remember { mutableStateOf(false) }
+            // La sesion que se esta haciendo, para mandar la autoevaluacion al servidor al final
+            var dailyInProgress by remember { mutableStateOf<DailySession?>(null) }
 
             // Guarda practicas sin autoevaluacion (ejercicios intermedios de la sesion)
             fun savePractices(list: List<ExerciseEntity>) {
@@ -162,6 +165,18 @@ class MainActivity : ComponentActivity() {
                     savePractices(dailyDone.toList())
                     dailyDone.clear()
                     inDailySession = false
+                    // El servidor recibe la autoevaluacion y ajusta tus niveles
+                    val doneSession = dailyInProgress
+                    if (doneSession != null && answer != null) {
+                        scope.launch {
+                            val message = dailyRepo.sendResult(doneSession, answer.severity, answer.anxiety, answer.note)
+                            Toast.makeText(
+                                applicationContext,
+                                message ?: "Sin conexion al servidor: tu resultado se enviara despues",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
                 }
                 scope.launch {
                     db.practiceSessionDao().insert(
@@ -312,6 +327,7 @@ class MainActivity : ComponentActivity() {
                                                 exercises.firstOrNull { it.shortName == shortName }
                                                     ?.let { Screen.Exercise(it, step.content) }
                                             }
+                                            dailyInProgress = dailySession?.first
                                             startDailySession(steps)
                                         },
                                         onChangeServer = { url ->

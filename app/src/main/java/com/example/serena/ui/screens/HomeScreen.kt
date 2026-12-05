@@ -227,6 +227,16 @@ private fun DailySessionCard(
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(step.title, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    // Nivel de 1 a 10 (respiracion y autoevaluacion no tienen nivel)
+                    if (step.type != "RESPIRACION" && step.type != "AUTOEVALUACION") {
+                        Text(
+                            "Nv ${step.level}",
+                            color = BlueAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                    }
                     Text("${step.minutes} min", color = TextSecondary, fontSize = 12.sp)
                 }
             }
@@ -239,6 +249,7 @@ private fun DailySessionCard(
             Text(
                 when {
                     serverUrl.isBlank() -> "Sin servidor configurado"
+                    source == SessionSource.SERVER && session?.writtenBy == "claude" -> "Escrita por Claude para tu nivel"
                     source != null -> source.label
                     else -> serverUrl
                 },

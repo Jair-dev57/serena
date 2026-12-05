@@ -19,6 +19,8 @@ dependencies {
     implementation("io.ktor:ktor-serialization-kotlinx-json")
     implementation("io.ktor:ktor-server-call-logging")
     implementation("ch.qos.logback:logback-classic:1.5.18")
+    // Cliente oficial de Claude (Anthropic)
+    implementation("com.anthropic:anthropic-java:3.16.0")
 
     testImplementation("io.ktor:ktor-server-test-host")
     testImplementation(kotlin("test"))
