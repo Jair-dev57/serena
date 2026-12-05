@@ -33,6 +33,7 @@ import com.example.serena.data.SessionSource
 import com.example.serena.ui.components.SerenaPrimaryButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,7 +95,8 @@ fun HomeScreen(
                         .background(OrangeStreak, shape = RoundedCornerShape(16.dp))
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    Text("$streakDays dias", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    // Texto oscuro: se lee bien sobre el dorado y sobre el coral del modo claro
+                    Text("$streakDays dias", color = Color(0xFF1A1A1A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 // Tu foto: abre el Perfil

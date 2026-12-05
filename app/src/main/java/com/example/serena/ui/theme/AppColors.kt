@@ -22,13 +22,13 @@ private data class ColorPalette(
 // y coral solo para grabar o marcar lo importante.
 private val DarkPalette = ColorPalette(
     bgPage = Color(0xFF000000),
-    bgCard = Color(0xFF161616),
-    bgCardIcon = Color(0xFF262626),
-    blueAccent = Color(0xFF8AA6FF),
-    orangeStreak = Color(0xFFF26B4F),
+    bgCard = Color(0xFF141615),
+    bgCardIcon = Color(0xFF232826),
+    blueAccent = Color(0xFF7FD1AE),
+    orangeStreak = Color(0xFFE9C46A),
     greenSuccess = Color(0xFF5FD39A),
     textPrimary = Color(0xFFEDEDED),
-    textSecondary = Color(0xFFA0A0A0),
+    textSecondary = Color(0xFF9DA29F),
     redChallenging = Color(0xFFE24B4A),
     amberMedium = Color(0xFFEF9F27)
 )
