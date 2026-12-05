@@ -158,9 +158,13 @@ fun Seri(
 
     Canvas(modifier = modifier.size(width = size, height = size * (140f / 160f))) {
         val s = this.size.width / 160f
+        // El Guardián (Legendario) tiene alas y corona: se dibuja un poco más pequeño para que quepa
+        val fit = if (stage == SeriStage.LEGENDARIO && mood == SeriMood.NORMAL) 0.84f else 1f
         scale(scale = s, pivot = Offset.Zero) {
-            translate(top = bob) {
-                drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame)
+            scale(fit, pivot = Offset(80f, 84f)) {
+                translate(top = bob) {
+                    drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame)
+                }
             }
         }
     }
@@ -205,7 +209,7 @@ private fun DrawScope.drawSeri(
         SeriStage.BROTE -> 44f; SeriStage.CRECIENDO -> 39f; SeriStage.FUERTE -> 34f; SeriStage.SUPER -> 30f; SeriStage.LEGENDARIO -> 28f
     }
     val dx = (w - 60f) / 2f
-    val armWidth = when (stage) { SeriStage.BROTE -> if (mood == SeriMood.NORMAL) 7f else 6f; SeriStage.SUPER -> 11f; SeriStage.LEGENDARIO -> 12f; else -> 9f }
+    val armWidth = when (stage) { SeriStage.BROTE -> if (mood == SeriMood.NORMAL) 7f else 6f; SeriStage.CRECIENDO -> 9f; else -> 12f }
     val sproutScale = when (stage) {
         SeriStage.BROTE -> 0.55f; SeriStage.CRECIENDO -> 0.8f; SeriStage.FUERTE -> 1f; SeriStage.SUPER -> 1.2f; SeriStage.LEGENDARIO -> 1.3f
     }
@@ -218,30 +222,39 @@ private fun DrawScope.drawSeri(
         else -> bodyIn
     }
 
+    // Seri héroe: cada etapa suma una pieza (bufanda, capa, antifaz, armadura)
+    val hero = stage.ordinal >= SeriStage.FUERTE.ordinal
+    val capeColor = Color(0xFF1F5C4A)
     if (legend) {
-        // Llamas de energía doradas que se mueven
-        val flames = Path().apply {
-            moveTo(24f, 118f); cubicTo(10f, 90f, 30f, 70f, 22f, 40f); cubicTo(40f, 60f, 44f, 30f, 50f, 10f)
-            cubicTo(58f, 34f, 70f, 28f, 80f, 2f); cubicTo(90f, 28f, 102f, 34f, 110f, 10f)
-            cubicTo(116f, 30f, 120f, 60f, 138f, 40f); cubicTo(130f, 70f, 150f, 90f, 136f, 118f); close()
+        // Guardián: brillo suave, alas de energía y anillo dorado donde flota
+        drawCircle(SeriDorado.copy(alpha = 0.07f), 80f, Offset(80f, 70f))
+        val wingL = Path().apply {
+            moveTo(56f, 70f); cubicTo(20f, 40f, -6f, 50f, -14f, 20f); cubicTo(10f, 30f, 20f, 20f, 30f, 6f)
+            cubicTo(34f, 30f, 48f, 40f, 60f, 52f); close()
         }
-        drawOval(SeriDorado.copy(alpha = 0.16f), topLeft = Offset(8f, 10f), size = Size(144f, 132f))
-        scale(scaleX = 2f - flame, scaleY = flame, pivot = Offset(80f, 118f)) {
-            drawPath(flames, SeriDorado.copy(alpha = 0.35f))
+        val wingR = Path().apply {
+            moveTo(104f, 70f); cubicTo(140f, 40f, 166f, 50f, 174f, 20f); cubicTo(150f, 30f, 140f, 20f, 130f, 6f)
+            cubicTo(126f, 30f, 112f, 40f, 100f, 52f); close()
         }
-        scale(scaleX = 1f, scaleY = 2f - flame + 0.04f, pivot = Offset(80f, 118f)) {
-            drawPath(flames, Color(0xFFF5D98A).copy(alpha = 0.25f))
+        scale(scaleX = 1f, scaleY = flame, pivot = Offset(56f, 70f)) { drawPath(wingL, SeriMenta.copy(alpha = 0.45f)) }
+        scale(scaleX = 1f, scaleY = flame, pivot = Offset(104f, 70f)) { drawPath(wingR, SeriMenta.copy(alpha = 0.45f)) }
+        drawPath(Path().apply { moveTo(56f, 70f); cubicTo(30f, 50f, 10f, 50f, 0f, 34f) }, Color(0xFFC7F2DF).copy(alpha = 0.7f), style = Stroke(width = 2f))
+        drawPath(Path().apply { moveTo(104f, 70f); cubicTo(130f, 50f, 150f, 50f, 160f, 34f) }, Color(0xFFC7F2DF).copy(alpha = 0.7f), style = Stroke(width = 2f))
+        drawOval(SeriDorado.copy(alpha = 0.25f), topLeft = Offset(46f, 127f), size = Size(68f, 10f))
+        drawOval(SeriDorado, topLeft = Offset(34f, 124f), size = Size(92f, 16f), style = Stroke(width = 3f))
+    } else if (stage == SeriStage.FUERTE || stage == SeriStage.SUPER) {
+        // Capa: corta en Fuerte, completa en Súper Héroe
+        val full = stage == SeriStage.SUPER
+        val bottom = if (full) 122f else 102f
+        val spread = if (full) 1f else 0.75f
+        val l = 80f - 58f * spread
+        val r = 80f + 58f * spread
+        val cape = Path().apply {
+            moveTo(52f, 66f); cubicTo(80f - 50f * spread, 90f, l + 4f, 110f, l, bottom)
+            lineTo(r, bottom); cubicTo(r - 4f, 110f, 80f + 50f * spread, 90f, 108f, 66f); close()
         }
-        listOf(Offset(14f, 30f), Offset(148f, 26f), Offset(150f, 80f), Offset(8f, 74f)).forEach {
-            drawCircle(Color(0xFFFFF8DC), 2.5f, it)
-        }
-    }
-    if (stage == SeriStage.SUPER) {
-        // Brillo dorado y chispas
-        drawCircle(SeriDorado.copy(alpha = 0.12f), 66f, Offset(80f, 74f))
-        drawCircle(SeriDorado.copy(alpha = 0.8f), 2.5f, Offset(28f, 42f))
-        drawCircle(SeriDorado.copy(alpha = 0.8f), 2f, Offset(136f, 100f))
-        drawCircle(SeriDorado.copy(alpha = 0.8f), 2f, Offset(22f, 96f))
+        drawPath(cape, capeColor)
+        drawPath(Path().apply { moveTo(52f, 66f); cubicTo(80f - 40f * spread, 90f, l + 12f, 110f, l + 12f, bottom) }, Color(0xFF2F7A63), style = Stroke(width = 2f))
     }
 
     val bellyColor = if (bodyIn == SeriMenta) Color(0xFFB8EBD5) else Color(0xFFF3DC9E)
@@ -249,7 +262,7 @@ private fun DrawScope.drawSeri(
     val v = (voice ?: 0f).coerceIn(0f, 1f)
 
     // Sombra
-    drawOval(Color.White.copy(alpha = 0.07f), topLeft = Offset(50f, 118f), size = Size(60f, 8f))
+    if (!legend) drawOval(Color.White.copy(alpha = 0.07f), topLeft = Offset(50f, 118f), size = Size(60f, 8f))
 
     // Brote en la cabeza
     val sprout = Path().apply {
@@ -267,19 +280,17 @@ private fun DrawScope.drawSeri(
             drawPath(Path().apply { moveTo(80f, 34f); quadraticTo(82f, 24f, 92f, 26f); quadraticTo(88f, 32f, 80f, 34f); close() }, wilted)
             drawPath(Path().apply { moveTo(80f, 34f); quadraticTo(86f, 30f, 94f, 40f); quadraticTo(86f, 40f, 80f, 34f); close() }, wilted)
         }
+    } else if (legend) {
+        // Corona de hojas de energía dorada
+        val crown = Path().apply {
+            moveTo(80f, 28f); lineTo(66f, 14f); lineTo(72f, 16f); lineTo(62f, -2f); lineTo(76f, 12f); lineTo(80f, -8f)
+            lineTo(84f, 12f); lineTo(98f, -2f); lineTo(88f, 16f); lineTo(94f, 14f); close()
+        }
+        scale(1.25f, pivot = Offset(80f, 28f)) { drawPath(crown, SeriDorado.copy(alpha = 0.35f)) }
+        drawPath(crown, SeriDorado)
     } else translate(top = top - 34f) {
         scale(sproutScale, pivot = Offset(80f, 34f)) {
             drawPath(sprout, Brote)
-            if (legend) {
-                drawPath(Path().apply { moveTo(80f, 22f); quadraticTo(70f, 8f, 78f, -2f); quadraticTo(84f, 6f, 80f, 22f); close() }, SeriDorado)
-            }
-            if (stage == SeriStage.SUPER || legend) {
-                // Flor dorada en el brote
-                listOf(Offset(0f, -5f), Offset(5f, -1.5f), Offset(3f, 4.5f), Offset(-3f, 4.5f), Offset(-5f, -1.5f)).forEach {
-                    drawCircle(SeriDorado, 3.2f, Offset(80f, 12f) + it)
-                }
-                drawCircle(Color(0xFFF2A7A0), 2.6f, Offset(80f, 12f))
-            }
         }
     }
 
@@ -302,6 +313,12 @@ private fun DrawScope.drawSeri(
     if (!armsInFront) {
         translate(left = -dx) { limb(leftArm, body, armWidth) }
         translate(left = dx) { limb(rightArm, body, armWidth) }
+        if (hero) {
+            // Bíceps
+            drawOval(body, topLeft = Offset(39f - dx, 81f), size = Size(14f, 11f))
+            if (pose == SeriPose.HOLA) drawOval(body, topLeft = Offset(111f + dx, 66f), size = Size(13f, 11f))
+            else if (pose == SeriPose.QUIETO || pose == SeriPose.SUAVE || pose == SeriPose.ALARGA) drawOval(body, topLeft = Offset(107f + dx, 81f), size = Size(14f, 11f))
+        }
     }
 
     // Cuerpo, barriga y pies
@@ -309,12 +326,39 @@ private fun DrawScope.drawSeri(
     val bw = 17f * belly * (w / 60f)
     val bh = 12f * belly
     drawOval(bellyColor, topLeft = Offset(80f - bw, 96f - bh), size = Size(bw * 2, bh * 2))
-    if (legend) {
-        val star = Path().apply {
-            moveTo(80f, 88f); lineTo(83f, 94f); lineTo(89f, 95f); lineTo(84.5f, 99f); lineTo(85.7f, 105f)
-            lineTo(80f, 102f); lineTo(74.3f, 105f); lineTo(75.5f, 99f); lineTo(71f, 95f); lineTo(77f, 94f); close()
+    if (hero && pose != SeriPose.RESPIRA && isMint) {
+        // Six-pack
+        for (row in 0..2) for (side in listOf(-1f, 1f)) {
+            drawRoundRect(
+                SeriMenta.copy(alpha = 0.55f),
+                topLeft = Offset(80f + side * 6.5f - 5.5f, 86f + row * 7f),
+                size = Size(11f, 5.5f),
+                cornerRadius = CornerRadius(2.5f, 2.5f)
+            )
         }
-        drawPath(star, SeriDorado)
+    }
+    if (isMint && (stage == SeriStage.CRECIENDO || stage == SeriStage.FUERTE)) {
+        // Bufanda verde (en Creciendo ondea; en Fuerte ya es parte de la capa)
+        drawRoundRect(capeColor, topLeft = Offset(80f - w / 2f, 70f), size = Size(w, 8f), cornerRadius = CornerRadius(4f, 4f))
+        if (stage == SeriStage.CRECIENDO) {
+            drawPath(Path().apply { moveTo(80f + w / 2f - 6f, 74f); quadraticTo(96f + w / 2f, 76f, 104f + w / 2f, 86f); quadraticTo(92f + w / 2f, 84f, 84f + w / 2f, 82f); close() }, capeColor)
+        }
+    }
+    if (isMint && stage == SeriStage.SUPER) {
+        // Emblema dorado en el pecho
+        drawPath(Path().apply { moveTo(80f, 74f); lineTo(88f, 79f); lineTo(85f, 89f); lineTo(75f, 89f); lineTo(72f, 79f); close() }, SeriDorado)
+        drawPath(Path().apply { moveTo(80f, 77f); quadraticTo(76.5f, 82f, 80f, 87f); quadraticTo(83.5f, 82f, 80f, 77f); close() }, capeColor)
+    }
+    if (isMint && legend) {
+        // Armadura del Guardián: hombreras puntiagudas y peto con un cristal
+        drawPath(Path().apply { moveTo(36f, 76f); lineTo(50f, 62f); lineTo(64f, 72f); lineTo(56f, 86f); close() }, SeriDorado)
+        drawPath(Path().apply { moveTo(124f, 76f); lineTo(110f, 62f); lineTo(96f, 72f); lineTo(104f, 86f); close() }, SeriDorado)
+        drawLine(SeriDorado, Offset(40f, 70f), Offset(32f, 60f), strokeWidth = 4f, cap = StrokeCap.Round)
+        drawLine(SeriDorado, Offset(120f, 70f), Offset(128f, 60f), strokeWidth = 4f, cap = StrokeCap.Round)
+        val plate = Path().apply { moveTo(62f, 76f); lineTo(98f, 76f); lineTo(95f, 86f); quadraticTo(80f, 90f, 65f, 86f); close() }
+        drawPath(plate, Color(0xFF1F3A30))
+        drawPath(plate, SeriDorado, style = Stroke(width = 2.2f))
+        drawPath(Path().apply { moveTo(80f, 77f); lineTo(84f, 82f); lineTo(80f, 87f); lineTo(76f, 82f); close() }, Color(0xFF8FE3FF))
     }
     drawOval(feet, topLeft = Offset(59f, 112f), size = Size(18f, 8f))
     drawOval(feet, topLeft = Offset(83f, 112f), size = Size(18f, 8f))
@@ -348,15 +392,44 @@ private fun DrawScope.drawSeri(
         drawLine(body, Offset(84f, 58.5f), Offset(96f, 58.5f), strokeWidth = 4f)
         drawPath(Path().apply { moveTo(104f, 50f); quadraticTo(108f, 57f, 104f, 59f); quadraticTo(100f, 57f, 104f, 50f); close() }, Color(0xFF9FD3F0))
     }
-    if (legend && mood == SeriMood.NORMAL) {
+    if (mood == SeriMood.NORMAL && isMint && (stage == SeriStage.SUPER || legend)) {
+        val eyeY = when (pose) { SeriPose.LEE -> 66f; SeriPose.PIENSA -> 59f; else -> 62f }
+        val eyeDx = if (pose == SeriPose.PIENSA) 3f else 0f
+        val closed = pose == SeriPose.RESPIRA
+        if (stage == SeriStage.SUPER) {
+            // Antifaz de héroe
+            drawPath(Path().apply {
+                moveTo(56f, 56f); quadraticTo(80f, 50f, 104f, 56f); lineTo(104f, 68f)
+                quadraticTo(92f, 72f, 80f, 66f); quadraticTo(68f, 72f, 56f, 68f); close()
+            }, Color(0xFF0F2E25))
+        } else {
+            drawCircle(body, 5.5f, Offset(70f + eyeDx, eyeY))
+            drawCircle(body, 5.5f, Offset(90f + eyeDx, eyeY))
+        }
+        val eyeColor = if (legend) Color(0xFF8FE3FF) else Color.White
+        if (closed) {
+            limb(quad(66f, eyeY, 70f, eyeY + 3f, 74f, eyeY), eyeColor, 2.5f)
+            limb(quad(86f, eyeY, 90f, eyeY + 3f, 94f, eyeY), eyeColor, 2.5f)
+        } else {
+            if (legend) {
+                drawCircle(eyeColor.copy(alpha = 0.35f), 7f, Offset(70f + eyeDx, eyeY))
+                drawCircle(eyeColor.copy(alpha = 0.35f), 7f, Offset(90f + eyeDx, eyeY))
+            }
+            drawOval(eyeColor, topLeft = Offset(65f + eyeDx, eyeY - 3.6f), size = Size(10f, 7.2f))
+            drawOval(eyeColor, topLeft = Offset(85f + eyeDx, eyeY - 3.6f), size = Size(10f, 7.2f))
+        }
+    }
+    if (hero && mood == SeriMood.NORMAL && isMint && pose != SeriPose.RESPIRA) {
         // Cejas de decidido
-        drawLine(Oscuro, Offset(63f, 53f), Offset(75f, 57f), strokeWidth = 2.8f, cap = StrokeCap.Round)
-        drawLine(Oscuro, Offset(97f, 53f), Offset(85f, 57f), strokeWidth = 2.8f, cap = StrokeCap.Round)
+        drawLine(Oscuro, Offset(62f, 53f), Offset(75f, 57.5f), strokeWidth = 3f, cap = StrokeCap.Round)
+        drawLine(Oscuro, Offset(98f, 53f), Offset(85f, 57.5f), strokeWidth = 3f, cap = StrokeCap.Round)
     }
 
-    // Mejillas
-    drawCircle(Mejillas.copy(alpha = 0.55f), 4.5f, Offset(63f, 72f))
-    drawCircle(Mejillas.copy(alpha = 0.55f), 4.5f, Offset(97f, 72f))
+    // Mejillas: solo de pequeño
+    if (!hero) {
+        drawCircle(Mejillas.copy(alpha = 0.55f), 4.5f, Offset(63f, 72f))
+        drawCircle(Mejillas.copy(alpha = 0.55f), 4.5f, Offset(97f, 72f))
+    }
 
     // Boca: si hablas, se abre más
     val talking = voice != null && v > 0.2f
@@ -367,6 +440,7 @@ private fun DrawScope.drawSeri(
             val ry = 3.5f + 3f * v
             drawOval(Oscuro, topLeft = Offset(80f - rx, 76f - ry), size = Size(rx * 2, ry * 2))
         }
+        hero -> limb(quad(73f, 76f, 80f, 80f, 87f, 73f), Oscuro, 2.8f)
         else -> limb(quad(74f, 74f, 80f, 79f, 86f, 74f), Oscuro, 2.5f)
     }
 
