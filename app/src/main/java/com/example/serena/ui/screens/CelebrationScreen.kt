@@ -94,7 +94,6 @@ fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
                 SeriPose.HOLA,
                 size = 230.dp,
                 stage = grewTo ?: LocalSeriStage.current,
-                animate = false,
                 modifier = Modifier.graphicsLayer { translationY = -jump * 28.dp.toPx() }
             )
             Spacer(modifier = Modifier.height(16.dp))

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
@@ -153,6 +155,23 @@ fun Seri(
         label = "ribbon"
     )
 
+    // Vaivén suave (capa, bufanda, brote, saludo) y parpadeo de vez en cuando
+    val sway by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "sway"
+    )
+    val blink by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(keyframes {
+            durationMillis = 4200
+            1f at 0; 1f at 3900; 0f at 3980; 1f at 4100
+        }),
+        label = "blink"
+    )
+
     val belly = bellyScale ?: if (pose == SeriPose.RESPIRA) breath else 1f
     val ribbonProgress = if (animate) ribbon else 1f
 
@@ -163,7 +182,7 @@ fun Seri(
         scale(scale = s, pivot = Offset.Zero) {
             scale(fit, pivot = Offset(80f, 84f)) {
                 translate(top = bob) {
-                    drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame)
+                    drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame, if (animate) sway else 0f, animate && blink < 0.5f)
                 }
             }
         }
@@ -195,7 +214,9 @@ private fun DrawScope.drawSeri(
     ribbon: Float,
     stageIn: SeriStage,
     mood: SeriMood,
-    flame: Float
+    flame: Float,
+    sway: Float = 0f,
+    blinking: Boolean = false
 ) {
     // Débil o dormido: se ve flaco aunque haya crecido; las llamas y la flor se apagan
     val stage = if (mood == SeriMood.NORMAL) stageIn else SeriStage.BROTE
@@ -247,8 +268,8 @@ private fun DrawScope.drawSeri(
         val full = stage == SeriStage.SUPER
         val bottom = if (full) 122f else 102f
         val spread = if (full) 1f else 0.75f
-        val l = 80f - 58f * spread
-        val r = 80f + 58f * spread
+        val l = 80f - 58f * spread + sway * 4f
+        val r = 80f + 58f * spread + sway * 4f
         val cape = Path().apply {
             moveTo(52f, 66f); cubicTo(80f - 50f * spread, 90f, l + 4f, 110f, l, bottom)
             lineTo(r, bottom); cubicTo(r - 4f, 110f, 80f + 50f * spread, 90f, 108f, 66f); close()
@@ -289,8 +310,10 @@ private fun DrawScope.drawSeri(
         scale(1.25f, pivot = Offset(80f, 28f)) { drawPath(crown, SeriDorado.copy(alpha = 0.35f)) }
         drawPath(crown, SeriDorado)
     } else translate(top = top - 34f) {
-        scale(sproutScale, pivot = Offset(80f, 34f)) {
-            drawPath(sprout, Brote)
+        rotate(sway * 7f, pivot = Offset(80f, 34f)) {
+            scale(sproutScale, pivot = Offset(80f, 34f)) {
+                drawPath(sprout, Brote)
+            }
         }
     }
 
@@ -301,7 +324,7 @@ private fun DrawScope.drawSeri(
         else -> quad(52f, 80f, 42f, 88f, 44f, 98f)
     }
     val rightArm = when (pose) {
-        SeriPose.HOLA -> quad(108f, 78f, 122f, 70f, 124f, 50f)
+        SeriPose.HOLA -> quad(108f, 78f, 122f, 70f, 124f + sway * 5f, 50f)
         SeriPose.RESPIRA -> quad(108f, 82f, 104f, 94f, 92f, 94f)
         SeriPose.LEE -> quad(108f, 80f, 106f, 90f, 96f, 92f)
         SeriPose.LLAMA -> quad(108f, 80f, 122f, 76f, 116f, 60f)
@@ -316,7 +339,7 @@ private fun DrawScope.drawSeri(
         if (hero) {
             // Bíceps
             drawOval(body, topLeft = Offset(39f - dx, 81f), size = Size(14f, 11f))
-            if (pose == SeriPose.HOLA) drawOval(body, topLeft = Offset(111f + dx, 66f), size = Size(13f, 11f))
+            if (pose == SeriPose.HOLA) drawOval(body, topLeft = Offset(111f + dx + sway, 66f), size = Size(13f, 11f))
             else if (pose == SeriPose.QUIETO || pose == SeriPose.SUAVE || pose == SeriPose.ALARGA) drawOval(body, topLeft = Offset(107f + dx, 81f), size = Size(14f, 11f))
         }
     }
@@ -341,7 +364,7 @@ private fun DrawScope.drawSeri(
         // Bufanda verde (en Creciendo ondea; en Fuerte ya es parte de la capa)
         drawRoundRect(capeColor, topLeft = Offset(80f - w / 2f, 70f), size = Size(w, 8f), cornerRadius = CornerRadius(4f, 4f))
         if (stage == SeriStage.CRECIENDO) {
-            drawPath(Path().apply { moveTo(80f + w / 2f - 6f, 74f); quadraticTo(96f + w / 2f, 76f, 104f + w / 2f, 86f); quadraticTo(92f + w / 2f, 84f, 84f + w / 2f, 82f); close() }, capeColor)
+            drawPath(Path().apply { moveTo(80f + w / 2f - 6f, 74f); quadraticTo(96f + w / 2f, 76f + sway * 3f, 104f + w / 2f, 86f + sway * 4f); quadraticTo(92f + w / 2f, 84f + sway * 3f, 84f + w / 2f, 82f); close() }, capeColor)
         }
     }
     if (isMint && stage == SeriStage.SUPER) {
@@ -380,7 +403,10 @@ private fun DrawScope.drawSeri(
             drawCircle(Oscuro, 4f, Offset(73f, 59f))
             drawCircle(Oscuro, 4f, Offset(93f, 59f))
         }
-        else -> {
+        else -> if (blinking) {
+            limb(quad(66f, 62f, 70f, 64f, 74f, 62f), Oscuro, 2.5f)
+            limb(quad(86f, 62f, 90f, 64f, 94f, 62f), Oscuro, 2.5f)
+        } else {
             drawCircle(Oscuro, 4f, Offset(70f, 62f))
             drawCircle(Oscuro, 4f, Offset(90f, 62f))
         }
@@ -395,7 +421,7 @@ private fun DrawScope.drawSeri(
     if (mood == SeriMood.NORMAL && isMint && (stage == SeriStage.SUPER || legend)) {
         val eyeY = when (pose) { SeriPose.LEE -> 66f; SeriPose.PIENSA -> 59f; else -> 62f }
         val eyeDx = if (pose == SeriPose.PIENSA) 3f else 0f
-        val closed = pose == SeriPose.RESPIRA
+        val closed = pose == SeriPose.RESPIRA || blinking
         if (stage == SeriStage.SUPER) {
             // Antifaz de héroe
             drawPath(Path().apply {
@@ -502,7 +528,9 @@ private fun DrawScope.drawSeri(
     if (mood == SeriMood.DORMIDO) {
         // "Z z" dibujadas con líneas
         val z = Color(0xFF9DA29F)
+        translate(top = -3f - sway * 3f) {
         drawPath(Path().apply { moveTo(114f, 28f); lineTo(126f, 28f); lineTo(114f, 40f); lineTo(126f, 40f) }, z, style = Stroke(width = 2.5f, cap = StrokeCap.Round))
         drawPath(Path().apply { moveTo(130f, 16f); lineTo(137f, 16f); lineTo(130f, 23f); lineTo(137f, 23f) }, z, style = Stroke(width = 2f, cap = StrokeCap.Round))
+        }
     }
 }
