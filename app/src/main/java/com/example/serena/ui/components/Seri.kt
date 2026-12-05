@@ -349,12 +349,12 @@ private fun DrawScope.drawSeri(
     val bw = 17f * belly * (w / 60f)
     val bh = 12f * belly
     drawOval(bellyColor, topLeft = Offset(80f - bw, 96f - bh), size = Size(bw * 2, bh * 2))
-    if (hero && pose != SeriPose.RESPIRA && isMint) {
+    if (hero && !legend && pose != SeriPose.RESPIRA && isMint) {
         // Six-pack
-        for (row in 0..2) for (side in listOf(-1f, 1f)) {
+        for (row in (if (stage == SeriStage.SUPER) 1 else 0)..2) for (side in listOf(-1f, 1f)) {
             drawRoundRect(
                 SeriMenta.copy(alpha = 0.55f),
-                topLeft = Offset(80f + side * 6.5f - 5.5f, 86f + row * 7f),
+                topLeft = Offset(80f + side * 6.5f - 5.5f, 89f + row * 6.5f),
                 size = Size(11f, 5.5f),
                 cornerRadius = CornerRadius(2.5f, 2.5f)
             )
@@ -362,15 +362,15 @@ private fun DrawScope.drawSeri(
     }
     if (isMint && (stage == SeriStage.CRECIENDO || stage == SeriStage.FUERTE)) {
         // Bufanda verde (en Creciendo ondea; en Fuerte ya es parte de la capa)
-        drawRoundRect(capeColor, topLeft = Offset(80f - w / 2f, 70f), size = Size(w, 8f), cornerRadius = CornerRadius(4f, 4f))
+        drawRoundRect(capeColor, topLeft = Offset(80f - w / 2f, 79f), size = Size(w, 7f), cornerRadius = CornerRadius(4f, 4f))
         if (stage == SeriStage.CRECIENDO) {
-            drawPath(Path().apply { moveTo(80f + w / 2f - 6f, 74f); quadraticTo(96f + w / 2f, 76f + sway * 3f, 104f + w / 2f, 86f + sway * 4f); quadraticTo(92f + w / 2f, 84f + sway * 3f, 84f + w / 2f, 82f); close() }, capeColor)
+            drawPath(Path().apply { moveTo(80f + w / 2f - 6f, 82f); quadraticTo(96f + w / 2f, 84f + sway * 3f, 104f + w / 2f, 94f + sway * 4f); quadraticTo(92f + w / 2f, 92f + sway * 3f, 84f + w / 2f, 90f); close() }, capeColor)
         }
     }
     if (isMint && stage == SeriStage.SUPER) {
         // Emblema dorado en el pecho
-        drawPath(Path().apply { moveTo(80f, 74f); lineTo(88f, 79f); lineTo(85f, 89f); lineTo(75f, 89f); lineTo(72f, 79f); close() }, SeriDorado)
-        drawPath(Path().apply { moveTo(80f, 77f); quadraticTo(76.5f, 82f, 80f, 87f); quadraticTo(83.5f, 82f, 80f, 77f); close() }, capeColor)
+        drawPath(Path().apply { moveTo(80f, 80f); lineTo(86f, 84f); lineTo(84f, 92f); lineTo(76f, 92f); lineTo(74f, 84f); close() }, SeriDorado)
+        drawPath(Path().apply { moveTo(80f, 82.5f); quadraticTo(77.5f, 86.5f, 80f, 90.5f); quadraticTo(82.5f, 86.5f, 80f, 82.5f); close() }, capeColor)
     }
     if (isMint && legend) {
         // Armadura del Guardián: hombreras puntiagudas y peto con un cristal
@@ -378,10 +378,10 @@ private fun DrawScope.drawSeri(
         drawPath(Path().apply { moveTo(124f, 76f); lineTo(110f, 62f); lineTo(96f, 72f); lineTo(104f, 86f); close() }, SeriDorado)
         drawLine(SeriDorado, Offset(40f, 70f), Offset(32f, 60f), strokeWidth = 4f, cap = StrokeCap.Round)
         drawLine(SeriDorado, Offset(120f, 70f), Offset(128f, 60f), strokeWidth = 4f, cap = StrokeCap.Round)
-        val plate = Path().apply { moveTo(62f, 76f); lineTo(98f, 76f); lineTo(95f, 86f); quadraticTo(80f, 90f, 65f, 86f); close() }
+        val plate = Path().apply { moveTo(62f, 81f); lineTo(98f, 81f); lineTo(95f, 93f); quadraticTo(80f, 97f, 65f, 93f); close() }
         drawPath(plate, Color(0xFF1F3A30))
         drawPath(plate, SeriDorado, style = Stroke(width = 2.2f))
-        drawPath(Path().apply { moveTo(80f, 77f); lineTo(84f, 82f); lineTo(80f, 87f); lineTo(76f, 82f); close() }, Color(0xFF8FE3FF))
+        drawPath(Path().apply { moveTo(80f, 83f); lineTo(84f, 88f); lineTo(80f, 93f); lineTo(76f, 88f); close() }, Color(0xFF8FE3FF))
     }
     drawOval(feet, topLeft = Offset(59f, 112f), size = Size(18f, 8f))
     drawOval(feet, topLeft = Offset(83f, 112f), size = Size(18f, 8f))
