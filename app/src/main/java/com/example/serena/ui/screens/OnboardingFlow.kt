@@ -89,7 +89,8 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                 maxSeconds = 120,
                 heading = "TU VOZ HOY",
                 instruction = "Hasta 2 minutos. Habla normal, sin esforzarte:",
-                prompt = Welcome.VIDEO_TEXT
+                prompt = Welcome.VIDEO_TEXT,
+                kind = com.example.serena.data.voice.VoiceStore.KIND_LIBRE
             )
         }
         return
@@ -179,12 +180,26 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Scale("¿Cuánta ansiedad sientes al hablar?", a.anxiety) { view.hapticTick(); a = a.copy(anxiety = it) }
                     }
                     5 -> {
+                        // La medición del video tarda unos segundos: se busca hasta que esté lista
+                        var voice by remember { mutableStateOf<com.example.serena.data.voice.VoiceMetrics?>(null) }
+                        var waited by remember { mutableStateOf(0) }
+                        LaunchedEffect(Unit) {
+                            while (voice == null && waited < 40) {
+                                voice = com.example.serena.data.voice.VoiceStore
+                                    .latest(context, com.example.serena.data.voice.VoiceStore.KIND_LIBRE)?.metrics
+                                if (voice == null) { delay(1000); waited++ }
+                            }
+                        }
                         Seri(SeriPose.HOLA, size = 100.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("Esto fue lo que noté", 22)
                         Spacer(Modifier.height(12.dp))
-                        LevelCard(Welcome.level(a), Welcome.levelPosition(a))
+                        LevelCard(Welcome.level(a, voice), Welcome.levelPosition(a, voice))
                         Spacer(Modifier.height(12.dp))
-                        Welcome.observations(a).forEach {
+                        if (voice == null && waited < 40) {
+                            Text("Midiendo tu voz…", color = BlueAccent, fontSize = 13.sp)
+                        } else voice?.let { VoiceReportBlock(it) }
+                        Spacer(Modifier.height(12.dp))
+                        Welcome.observations(a, voice).forEach {
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 Text("●  ", color = BlueAccent, fontSize = 12.sp)
                                 Text(it, color = TextPrimary, fontSize = 14.sp)

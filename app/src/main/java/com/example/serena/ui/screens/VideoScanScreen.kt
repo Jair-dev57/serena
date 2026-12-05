@@ -59,7 +59,8 @@ fun VideoScanScreen(
     maxSeconds: Int = MAX_SECONDS,
     heading: String = "EVALUACIÓN DEL MES",
     instruction: String = "Graba y lee en voz alta, a tu ritmo normal:",
-    prompt: String = MONTHLY_TEXT
+    prompt: String = MONTHLY_TEXT,
+    kind: String = com.example.serena.data.voice.VoiceStore.KIND_LECTURA
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -142,6 +143,8 @@ fun VideoScanScreen(
             scope.launch {
                 db.recordingDao().insert(entity)
             }
+            // Mide la voz del video en segundo plano (pausas, bloqueos, velocidad)
+            com.example.serena.data.voice.VoiceStore.analyzeAsync(context, file.absolutePath, kind)
         }
         onFinish(exercise)
     }

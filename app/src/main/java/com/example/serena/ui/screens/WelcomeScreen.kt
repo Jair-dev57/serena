@@ -1,6 +1,7 @@
 package com.example.serena.ui.screens
 
 import android.content.Context
+import com.example.serena.data.voice.VoiceMetrics
 
 /** Lo que el usuario contó en el primer uso, y el plan que sale de eso. Todo queda en el teléfono. */
 data class OnboardingAnswers(
@@ -80,10 +81,8 @@ object Welcome {
     // --- El plan ---
 
     /** Estimación con tus respuestas (no es un diagnóstico). */
-    fun level(a: OnboardingAnswers): String {
-        var score = a.impact + a.anxiety
-        if ("Me quedo trabado sin sonido" in a.blocks) score += 1
-        if ("Evito hablar" in a.blocks) score += 1
+    fun level(a: OnboardingAnswers, voice: VoiceMetrics? = null): String {
+        val score = score(a, voice)
         return when {
             score < 8 -> "Leve"
             score < 15 -> "Moderado"
@@ -91,10 +90,30 @@ object Welcome {
         }
     }
 
-    /** 0f (leve) a 1f (severo), para la barra de colores. */
-    fun levelPosition(a: OnboardingAnswers) = ((a.impact + a.anxiety) / 22f).coerceIn(0.03f, 0.97f)
+    private fun score(a: OnboardingAnswers, voice: VoiceMetrics?): Int {
+        var score = a.impact + a.anxiety
+        if ("Me quedo trabado sin sonido" in a.blocks) score += 1
+        if ("Evito hablar" in a.blocks) score += 1
+        // Lo medido en el video suma un poco: más pausas largas por minuto, más peso
+        if (voice != null && voice.usable) {
+            score += when {
+                voice.blocksPerMin >= 10f -> 3
+                voice.blocksPerMin >= 5f -> 2
+                voice.blocksPerMin >= 2f -> 1
+                else -> 0
+            }
+        }
+        return score
+    }
 
-    fun observations(a: OnboardingAnswers): List<String> = buildList {
+    /** 0f (leve) a 1f (severo), para la barra de colores. */
+    fun levelPosition(a: OnboardingAnswers, voice: VoiceMetrics? = null) = (score(a, voice) / 25f).coerceIn(0.03f, 0.97f)
+
+    fun observations(a: OnboardingAnswers, voice: VoiceMetrics? = null): List<String> = buildList {
+        if (voice != null && voice.usable) {
+            add("En tu video marqué ${voice.blocks} posibles bloqueos y ${voice.repetitions} tramos con sonidos repetidos.")
+            if (voice.longestPauseSec >= 1f) add("Tu pausa más larga duró %.1f segundos.".format(voice.longestPauseSec))
+        }
         if (a.hardWhen.isNotEmpty()) add("Te cuesta más en: ${a.hardWhen.take(3).joinToString(", ").lowercase()}.")
         if (a.easyWhen.isNotEmpty()) add("Fluyes mejor ${a.easyWhen.take(2).joinToString(" y ").lowercase()}: ahí está tu base.")
         if (a.blocks.isNotEmpty()) add("Tu bloqueo suele ser: ${a.blocks.first().substringBefore(":").lowercase()}.")

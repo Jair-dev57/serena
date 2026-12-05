@@ -144,6 +144,30 @@ private fun CompareDialog(
                         Text("Ansiedad ${e.anxiety ?: "-"}", color = OrangeStreak, fontSize = 13.sp)
                     }
                 }
+                // Lo medido en la voz de cada video de lectura (mismo texto: se puede comparar)
+                val context = LocalContext.current
+                val measured = remember { com.example.serena.data.voice.VoiceStore.all(context)
+                    .filter { it.kind == com.example.serena.data.voice.VoiceStore.KIND_LECTURA && it.metrics.usable } }
+                measured.forEach { e ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text(shortDate(e.at), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("%.0f bloqueos/min".format(e.metrics.blocksPerMin), color = OrangeStreak, fontSize = 13.sp)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text("pausa %.1f s".format(e.metrics.longestPauseSec), color = BlueAccent, fontSize = 13.sp)
+                    }
+                }
+                if (measured.size >= 2) {
+                    val a = measured.first().metrics; val b = measured.last().metrics
+                    val diff = a.blocksPerMin - b.blocksPerMin
+                    Text(
+                        when {
+                            diff > 1f -> "Bajaste ${"%.0f".format(diff)} posibles bloqueos por minuto desde tu primera lectura."
+                            diff < -1f -> "Subiste ${"%.0f".format(-diff)} posibles bloqueos por minuto. Puede ser un mal día: repite la lectura."
+                            else -> "Estás parecido a tu primera lectura."
+                        },
+                        color = TextPrimary, fontSize = 13.sp
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (firstVideo != null) {
                         VideoChip("Video ${shortDate(firstVideo.createdAt)}", playing == firstVideo.filePath, Modifier.weight(1f)) {
