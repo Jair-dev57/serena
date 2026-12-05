@@ -20,8 +20,28 @@ data class DailySession(
     val totalMinutes: Int,
     val steps: List<DailyStep>,
     /** "claude" si Claude escribio las frases para tu nivel; "respaldo" si son las fijas. */
-    val writtenBy: String = "respaldo"
-)
+    val writtenBy: String = "respaldo",
+    /** Tema de la semana (por ejemplo "Restaurantes y comida"). */
+    val weeklyTheme: String = "",
+    /** Contenido nuevo para Practicar: lectura, preguntas para conversar e inicios suaves. */
+    val reading: List<String> = emptyList(),
+    val questions: List<String> = emptyList(),
+    val softStarts: List<String> = emptyList()
+) {
+    /**
+     * Las frases de hoy para un ejercicio de Practicar (vacio = las de siempre).
+     * Usa el nombre corto del ejercicio (Lectura, Charla, Inicio...).
+     */
+    fun contentForExercise(shortName: String): List<String> = when (shortName) {
+        "Lectura", "Metronomo" -> reading.ifEmpty { prolonged() }
+        "Charla" -> questions
+        "Inicio" -> softStarts.ifEmpty { prolonged() }
+        "Ritmo" -> prolonged()
+        else -> emptyList()
+    }
+
+    private fun prolonged() = steps.firstOrNull { it.type == "SILABAS_PROLONGADAS" }?.content.orEmpty()
+}
 
 data class DailyStep(
     /** Tipo fijo, por ejemplo RESPIRACION o SILABAS_PROLONGADAS. */
@@ -183,9 +203,16 @@ class DailySessionRepository(context: Context) {
                 date = root.getString("fecha"),
                 totalMinutes = root.getInt("minutosTotales"),
                 steps = steps,
-                writtenBy = root.optString("escritaPor", "respaldo")
+                writtenBy = root.optString("escritaPor", "respaldo"),
+                weeklyTheme = root.optString("temaSemana", ""),
+                reading = strings(root.optJSONArray("lectura")),
+                questions = strings(root.optJSONArray("preguntas")),
+                softStarts = strings(root.optJSONArray("iniciosSuaves"))
             )
         }
+
+        private fun strings(array: JSONArray?): List<String> =
+            if (array == null) emptyList() else (0 until array.length()).map { array.getString(it) }
 
         /** La misma sesion fija del servidor, por si no hay conexion ni copia de hoy. */
         fun fallback(date: String) = DailySession(

@@ -339,10 +339,19 @@ class MainActivity : ComponentActivity() {
                                         onOpenWarmup = { open(Screen.Warmup) }
                                     )
                                 }
-                                1 -> ExercisesScreen(
-                                    exercises = exercises,
-                                    onStart = { exercise -> open(Screen.Exercise(exercise)) }
-                                )
+                                1 -> {
+                                    // Si aun no se ha pedido la sesion de hoy, se pide: trae las frases nuevas de Claude
+                                    LaunchedEffect(Unit) {
+                                        if (dailySession == null) dailySession = dailyRepo.load()
+                                    }
+                                    ExercisesScreen(
+                                        exercises = exercises,
+                                        onStart = { exercise ->
+                                            val fresh = dailySession?.first?.contentForExercise(exercise.shortName).orEmpty()
+                                            open(Screen.Exercise(exercise, fresh))
+                                        }
+                                    )
+                                }
                                 2 -> SituationsScreen(
                                     onStart = { situation ->
                                         // Por ahora se ensaya con la pantalla de Conversacion guiada

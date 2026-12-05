@@ -19,7 +19,10 @@ class Armador(
     suspend fun sesionDeHoy(hoy: LocalDate = LocalDate.now()): SesionDeHoy = mutex.withLock {
         // Si Claude ya la escribio hoy, se reutiliza: una sola llamada (un solo cobro) por dia
         val guardada = almacen.datos().sesionGuardada
-        if (guardada != null && guardada.fecha == hoy.toString() && guardada.escritaPor == "claude") {
+        // (si es de antes del tema de la semana, se vuelve a escribir para que traiga todo)
+        if (guardada != null && guardada.fecha == hoy.toString() && guardada.escritaPor == "claude" &&
+            guardada.temaSemana.isNotBlank()
+        ) {
             return guardada.conNiveles()
         }
 
@@ -31,7 +34,8 @@ class Armador(
             nivelSituaciones = nivelSituaciones,
             situacionesPosibles = SITUACIONES,
             situacionesRecientes = almacen.datos().situacionesRecientes,
-            ultimoDiaDificil = ultimo != null && Niveles.fueDificil(ultimo.gravedad, ultimo.ansiedad)
+            ultimoDiaDificil = ultimo != null && Niveles.fueDificil(ultimo.gravedad, ultimo.ansiedad),
+            temaSemana = temaDeLaSemana(hoy)
         )
         // La llamada a Claude tarda unos segundos: se hace aparte para no trabar el servidor
         val contenido = withContext(Dispatchers.IO) { escritor.escribir(pedido) }?.let { validar(it) }
@@ -56,7 +60,7 @@ class Armador(
     )
 
     private fun armar(hoy: LocalDate, nivelHabla: Int, nivelSituaciones: Int, contenido: ContenidoDelDia?): SesionDeHoy {
-        val respaldo = SesionFija.para(hoy)
+        val respaldo = SesionFija.para(hoy).copy(temaSemana = temaDeLaSemana(hoy))
         if (contenido == null) {
             // Contenido fijo, pero con tus niveles de verdad
             return respaldo.copy(
@@ -81,10 +85,33 @@ class Armador(
                 else -> paso
             }
         }
-        return respaldo.copy(pasos = pasos, escritaPor = "claude")
+        return respaldo.copy(
+            pasos = pasos,
+            escritaPor = "claude",
+            lectura = contenido.lectura,
+            preguntas = contenido.preguntas,
+            iniciosSuaves = contenido.iniciosSuaves
+        )
     }
 
     companion object {
+        /** Un tema por semana; se repiten en orden. Asi el contenido cambia y no aburre. */
+        val TEMAS = listOf(
+            "Restaurantes y comida",
+            "Trabajo y entrevistas",
+            "Llamadas por telefono",
+            "Familia y amigos",
+            "Compras y tramites",
+            "Viajes y transporte",
+            "Hablar en grupo",
+            "Tus gustos y planes"
+        )
+
+        fun temaDeLaSemana(dia: LocalDate): String {
+            val semana = dia.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            return TEMAS[semana % TEMAS.size]
+        }
+
         /** Las situaciones de la app, de menor a mayor miedo (luego las ordenaras tu). */
         val SITUACIONES = listOf(
             "Preguntar una direccion",
@@ -105,7 +132,18 @@ class Armador(
             val ok = frases.size in 3..6 && frases.all { it.length <= 220 } &&
                 dialogo.size in 2..4 && dialogo.all { it.length <= 220 } &&
                 situacion != null
-            return if (ok) ContenidoDelDia(frases, situacion!!, dialogo) else null
+            if (!ok) return null
+            // Lo de Practicar es extra: si viene raro, se deja vacio y la app usa sus frases de siempre
+            fun extra(lista: List<String>, cuantas: IntRange) =
+                lista.map { it.trim() }.filter { it.isNotEmpty() && it.length <= 220 }.takeIf { it.size in cuantas }.orEmpty()
+            return ContenidoDelDia(
+                frasesHablaProlongada = frases,
+                situacion = situacion!!,
+                frasesSituacion = dialogo,
+                lectura = extra(c.lectura, 2..6),
+                preguntas = extra(c.preguntas, 2..5),
+                iniciosSuaves = extra(c.iniciosSuaves, 3..8)
+            )
         }
     }
 }

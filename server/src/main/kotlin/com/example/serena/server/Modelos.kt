@@ -14,7 +14,15 @@ data class SesionDeHoy(
     val minutosTotales: Int,
     val pasos: List<Paso>,
     /** "claude" si Claude escribio el contenido; "respaldo" si es el contenido fijo. */
-    val escritaPor: String = "respaldo"
+    val escritaPor: String = "respaldo",
+    /** Tema de la semana: todas las frases giran alrededor de el. */
+    val temaSemana: String = "",
+    /** Para Practicar > Leer: frases de un texto corto sobre el tema. */
+    val lectura: List<String> = emptyList(),
+    /** Para Practicar > Conversar: preguntas abiertas sobre el tema. */
+    val preguntas: List<String> = emptyList(),
+    /** Para Practicar > Inicio suave: frases cortas que empiezan con vocal o sonido suave. */
+    val iniciosSuaves: List<String> = emptyList()
 )
 
 @Serializable

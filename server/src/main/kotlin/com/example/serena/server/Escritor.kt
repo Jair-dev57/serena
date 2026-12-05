@@ -15,7 +15,13 @@ data class ContenidoDelDia(
     @field:JsonPropertyDescription("El titulo exacto de una situacion de la lista dada.")
     val situacion: String = "",
     @field:JsonPropertyDescription("3 frases que la persona dice en esa situacion, en orden, en primera persona.")
-    val frasesSituacion: List<String> = emptyList()
+    val frasesSituacion: List<String> = emptyList(),
+    @field:JsonPropertyDescription("4 frases seguidas que forman un texto corto para leer en voz alta, sobre el tema de la semana.")
+    val lectura: List<String> = emptyList(),
+    @field:JsonPropertyDescription("3 preguntas abiertas y personales sobre el tema de la semana, para responder hablando 1 minuto.")
+    val preguntas: List<String> = emptyList(),
+    @field:JsonPropertyDescription("5 frases cortas sobre el tema de la semana que empiecen con vocal o con m, l, s, n, para practicar inicio suave.")
+    val iniciosSuaves: List<String> = emptyList()
 )
 
 /** Lo que se le pide a quien escriba el contenido (Claude o nadie). */
@@ -24,7 +30,8 @@ data class PedidoDeContenido(
     val nivelSituaciones: Int,
     val situacionesPosibles: List<String>,
     val situacionesRecientes: List<String>,
-    val ultimoDiaDificil: Boolean
+    val ultimoDiaDificil: Boolean,
+    val temaSemana: String = ""
 )
 
 /** Quien escribe el contenido del dia. Devuelve null si no pudo (se usa el de respaldo). */
@@ -80,6 +87,9 @@ class EscritorClaude(
         .build()
 
     private fun mensaje(p: PedidoDeContenido) = buildString {
+        if (p.temaSemana.isNotBlank()) {
+            appendLine("Tema de esta semana: ${p.temaSemana}. Todo el contenido gira alrededor de este tema.")
+        }
         appendLine("Nivel de habla prolongada: ${p.nivelHablaProlongada} de 10.")
         appendLine("Nivel de situaciones: ${p.nivelSituaciones} de 10.")
         appendLine("Situaciones posibles, de menor a mayor miedo:")
@@ -109,6 +119,10 @@ class EscritorClaude(
             Situaciones (nivel 1 a 10): elige una situacion de la lista. En niveles bajos elige de
             las primeras; en niveles altos, de las ultimas. Escribe 3 frases que la persona dice en
             esa situacion, en orden, cortas en niveles bajos y mas largas en niveles altos.
+
+            Tema de la semana: todas las frases, la lectura, las preguntas y los inicios suaves
+            hablan de ese tema, con ideas distintas cada dia para que no se repita. Si alguna
+            situacion de la lista encaja con el tema, prefierela (respetando el nivel).
 
             No incluyas consejos medicos ni nombres de personas reales.
         """.trimIndent()

@@ -119,6 +119,12 @@ fun HomeScreen(
             color = TextPrimary,
             fontSize = 34.sp
         )
+        // Tema de la semana: Claude escribe todas las frases alrededor de el
+        val theme = dailySession?.weeklyTheme.orEmpty()
+        if (theme.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Esta semana: $theme", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
         Spacer(modifier = Modifier.height(24.dp))
 
         // Globo de Seri
