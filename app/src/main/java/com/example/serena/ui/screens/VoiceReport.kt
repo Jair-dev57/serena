@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
@@ -209,14 +210,27 @@ private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBac
         }
         if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
         else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(300.dp),
-            factory = { ctx ->
-                VideoView(ctx).apply {
-                    setVideoURI(Uri.fromFile(File(path)))
-                    setOnPreparedListener { seekTo((start * 1000).toInt()); start() }
+        var replay by remember { mutableStateOf(0) }
+        key(replay) {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(300.dp),
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        // Dentro de una lista que se mueve, el video necesita ir en capa propia o se queda congelado
+                        setZOrderMediaOverlay(true)
+                        setVideoURI(Uri.fromFile(File(path)))
+                        setOnPreparedListener { mp ->
+                            // Primero se va al momento y solo cuando llegó se empieza a reproducir (si no, se congela la imagen)
+                            mp.setOnSeekCompleteListener { start() }
+                            val ms = (start * 1000).toInt()
+                            if (android.os.Build.VERSION.SDK_INT >= 26) mp.seekTo(ms.toLong(), android.media.MediaPlayer.SEEK_PREVIOUS_SYNC)
+                            else mp.seekTo(ms)
+                        }
+                    }
                 }
-            }
-        )
+            )
+        }
+        Text("▶ Ver otra vez", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable { replay++ }.padding(vertical = 4.dp))
     }
 }
