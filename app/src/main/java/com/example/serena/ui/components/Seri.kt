@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +36,27 @@ import com.example.serena.data.ExerciseEntity
  * Se dibuja con código (sin imágenes), en una cuadrícula de 160 x 140.
  */
 enum class SeriPose { HOLA, RESPIRA, SUAVE, ALARGA, LEE, LLAMA, MICROFONO, PIENSA, QUIETO }
+
+/**
+ * Etapas de Seri: crece según los días que practicas en el mes (no tienen que ser seguidos).
+ * Nunca se enferma: si no practicas, solo no crece. Cada mes vuelve a empezar como Brote.
+ */
+enum class SeriStage(val label: String, val fromDays: Int) {
+    BROTE("Brote", 0),
+    CRECIENDO("Creciendo", 5),
+    FUERTE("Fuerte", 12),
+    SUPER("Súper Seri", 20);
+
+    val next: SeriStage? get() = entries.getOrNull(ordinal + 1)
+
+    companion object {
+        fun forDays(days: Int): SeriStage = entries.last { days >= it.fromDays }
+    }
+}
+
+/** La etapa de Seri y los días practicados este mes, para toda la app. */
+val LocalSeriStage = compositionLocalOf { SeriStage.FUERTE }
+val LocalSeriDays = compositionLocalOf { 0 }
 
 val SeriMenta = Color(0xFF7FD1AE)
 val SeriDorado = Color(0xFFE9C46A)
@@ -84,7 +106,8 @@ fun Seri(
     body: Color = SeriMenta,
     animate: Boolean = true,
     bellyScale: Float? = null,
-    voice: Float? = null
+    voice: Float? = null,
+    stage: SeriStage = LocalSeriStage.current
 ) {
     val transition = rememberInfiniteTransition(label = "seri")
     val bob by transition.animateFloat(
@@ -113,7 +136,7 @@ fun Seri(
         val s = this.size.width / 160f
         scale(scale = s, pivot = Offset.Zero) {
             translate(top = bob) {
-                drawSeri(pose, body, belly, voice, ribbonProgress)
+                drawSeri(pose, body, belly, voice, ribbonProgress, stage)
             }
         }
     }
@@ -136,9 +159,25 @@ private fun quad(x0: Float, y0: Float, cx: Float, cy: Float, x1: Float, y1: Floa
 private fun DrawScope.limb(path: Path, color: Color, width: Float = 9f) =
     drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round))
 
-private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice: Float?, ribbon: Float) {
-    val bellyColor = if (body == SeriMenta) Color(0xFFB8EBD5) else Color(0xFFF3DC9E)
-    val feet = if (body == SeriMenta) Color(0xFF4F9C7C) else Color(0xFFB8963F)
+private fun DrawScope.drawSeri(pose: SeriPose, bodyIn: Color, belly: Float, voice: Float?, ribbon: Float, stage: SeriStage) {
+    // Tamaño según la etapa: Brote es delgado y bajito; Súper Seri es grande y robusto
+    val w = when (stage) { SeriStage.BROTE -> 48f; SeriStage.CRECIENDO -> 54f; SeriStage.FUERTE -> 60f; SeriStage.SUPER -> 66f }
+    val top = when (stage) { SeriStage.BROTE -> 44f; SeriStage.CRECIENDO -> 39f; SeriStage.FUERTE -> 34f; SeriStage.SUPER -> 30f }
+    val dx = (w - 60f) / 2f
+    val armWidth = when (stage) { SeriStage.BROTE -> 7f; SeriStage.SUPER -> 11f; else -> 9f }
+    val sproutScale = when (stage) { SeriStage.BROTE -> 0.55f; SeriStage.CRECIENDO -> 0.8f; SeriStage.FUERTE -> 1f; SeriStage.SUPER -> 1.2f }
+    val body = if (bodyIn == SeriMenta && stage == SeriStage.BROTE) Color(0xFFA8DCC5) else bodyIn
+
+    if (stage == SeriStage.SUPER) {
+        // Brillo dorado y chispas
+        drawCircle(SeriDorado.copy(alpha = 0.12f), 66f, Offset(80f, 74f))
+        drawCircle(SeriDorado.copy(alpha = 0.8f), 2.5f, Offset(28f, 42f))
+        drawCircle(SeriDorado.copy(alpha = 0.8f), 2f, Offset(136f, 100f))
+        drawCircle(SeriDorado.copy(alpha = 0.8f), 2f, Offset(22f, 96f))
+    }
+
+    val bellyColor = if (bodyIn == SeriMenta) Color(0xFFB8EBD5) else Color(0xFFF3DC9E)
+    val feet = if (bodyIn == SeriMenta) Color(0xFF4F9C7C) else Color(0xFFB8963F)
     val v = (voice ?: 0f).coerceIn(0f, 1f)
 
     // Sombra
@@ -153,7 +192,18 @@ private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice:
         quadraticTo(84f, 20f, 80f, 34f)
         close()
     }
-    drawPath(sprout, Brote)
+    translate(top = top - 34f) {
+        scale(sproutScale, pivot = Offset(80f, 34f)) {
+            drawPath(sprout, Brote)
+            if (stage == SeriStage.SUPER) {
+                // Flor dorada en el brote
+                listOf(Offset(0f, -5f), Offset(5f, -1.5f), Offset(3f, 4.5f), Offset(-3f, 4.5f), Offset(-5f, -1.5f)).forEach {
+                    drawCircle(SeriDorado, 3.2f, Offset(80f, 12f) + it)
+                }
+                drawCircle(Color(0xFFF2A7A0), 2.6f, Offset(80f, 12f))
+            }
+        }
+    }
 
     // Brazos (detrás del cuerpo)
     val leftArm = when (pose) {
@@ -172,13 +222,13 @@ private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice:
     }
     val armsInFront = pose == SeriPose.RESPIRA || pose == SeriPose.LEE || pose == SeriPose.PIENSA
     if (!armsInFront) {
-        limb(leftArm, body)
-        limb(rightArm, body)
+        translate(left = -dx) { limb(leftArm, body, armWidth) }
+        translate(left = dx) { limb(rightArm, body, armWidth) }
     }
 
     // Cuerpo, barriga y pies
-    drawRoundRect(body, topLeft = Offset(50f, 34f), size = Size(60f, 80f), cornerRadius = CornerRadius(30f, 30f))
-    val bw = 17f * belly
+    drawRoundRect(body, topLeft = Offset(80f - w / 2f, top), size = Size(w, 114f - top), cornerRadius = CornerRadius(w / 2f, w / 2f))
+    val bw = 17f * belly * (w / 60f)
     val bh = 12f * belly
     drawOval(bellyColor, topLeft = Offset(80f - bw, 96f - bh), size = Size(bw * 2, bh * 2))
     drawOval(feet, topLeft = Offset(59f, 112f), size = Size(18f, 8f))
@@ -226,8 +276,8 @@ private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice:
             drawRoundRect(SeriDorado, topLeft = Offset(58f, 84f), size = Size(44f, 26f), cornerRadius = CornerRadius(3f, 3f))
             drawLine(Color(0xFFB8963F), Offset(80f, 84f), Offset(80f, 110f), strokeWidth = 2f)
         }
-        limb(leftArm, body)
-        limb(rightArm, body)
+        translate(left = -dx) { limb(leftArm, body, armWidth) }
+        translate(left = dx) { limb(rightArm, body, armWidth) }
     }
 
     val waveAlpha = if (voice != null) 0.25f + 0.6f * v else 0.55f

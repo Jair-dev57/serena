@@ -52,6 +52,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.LocalSeriDays
+import com.example.serena.ui.components.LocalSeriStage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -163,7 +165,27 @@ fun HomeScreen(
             )
             Seri(SeriPose.ALARGA, size = 200.dp)
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        // Etapa de Seri: crece con los días que practicas este mes
+        val stage = LocalSeriStage.current
+        val monthDays = LocalSeriDays.current
+        Text(
+            "${stage.label}  ·  $monthDays ${if (monthDays == 1) "día" else "días"} este mes",
+            color = TextPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        val next = stage.next
+        Text(
+            if (next != null) "Faltan ${next.fromDays - monthDays} para que Seri sea ${next.label}"
+            else "¡Seri está al máximo este mes!",
+            color = TextSecondary,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         // El único botón grande
         val ready = dailySession != null

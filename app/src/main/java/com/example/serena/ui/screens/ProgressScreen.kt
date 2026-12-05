@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
@@ -45,7 +46,16 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
     val achievements = listOf(
         Achievement(Icons.Filled.WaterDrop, "3 dias seguidos", "Constancia inicial desbloqueada", streakDays >= 3),
         Achievement(Icons.Filled.Mic, "Primera conversacion", "Completaste tu primer ejercicio de habla", sessions.isNotEmpty()),
-        Achievement(Icons.Filled.DarkMode, "10 sesiones totales", "Ya llevas 10 practicas en Serena", sessions.size >= 10)
+        Achievement(Icons.Filled.DarkMode, "10 sesiones totales", "Ya llevas 10 practicas en Serena", sessions.size >= 10),
+        // Trofeo: meses en que Seri llegó a Súper Seri (20 días o más de práctica)
+        ProgressCalculator.superMonths(sessions).let { months ->
+            Achievement(
+                Icons.Filled.EmojiEvents,
+                if (months == 1) "Súper Seri: 1 mes" else "Súper Seri: $months meses",
+                "Meses con 20 días o más de práctica",
+                months > 0
+            )
+        }
     ).filter { it.unlocked }
 
     Column(

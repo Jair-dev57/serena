@@ -31,6 +31,8 @@ import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriDorado
 import com.example.serena.ui.components.SeriMenta
 import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.SeriStage
+import com.example.serena.ui.components.LocalSeriStage
 import com.example.serena.ui.theme.*
 import kotlin.random.Random
 import kotlinx.coroutines.delay
@@ -43,11 +45,16 @@ import kotlinx.coroutines.delay
 fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
     val context = LocalContext.current
     var streak by remember { mutableStateOf<Int?>(null) }
+    var grewTo by remember { mutableStateOf<SeriStage?>(null) }
     LaunchedEffect(Unit) {
         // Espera un momento a que se guarde la práctica de hoy, para contarla en la racha
         delay(600)
         val sessions = AppDatabase.getInstance(context).practiceSessionDao().getAll()
         streak = ProgressCalculator.getStreakDays(sessions)
+        // Si hoy Seri llegó a una etapa nueva, se celebra
+        val monthDays = ProgressCalculator.daysPracticedThisMonth(sessions)
+        val stage = SeriStage.forDays(monthDays)
+        if (stage != SeriStage.BROTE && monthDays == stage.fromDays) grewTo = stage
     }
 
     val transition = rememberInfiniteTransition(label = "fiesta")
@@ -86,11 +93,20 @@ fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
             Seri(
                 SeriPose.HOLA,
                 size = 230.dp,
+                stage = grewTo ?: LocalSeriStage.current,
                 animate = false,
                 modifier = Modifier.graphicsLayer { translationY = -jump * 28.dp.toPx() }
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Text("¡Lo lograste!", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                grewTo?.let { "¡Seri creció!" } ?: "¡Lo lograste!",
+                color = TextPrimary,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            grewTo?.let {
+                Text("Ahora es ${it.label}", color = SeriDorado, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
             Spacer(modifier = Modifier.height(14.dp))
             val days = streak
             if (days != null && days > 0) {

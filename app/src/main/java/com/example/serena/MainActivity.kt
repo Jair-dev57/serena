@@ -45,6 +45,9 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Forum
 import com.example.serena.ui.screens.SelfAssessment
 import com.example.serena.ui.screens.CelebrationScreen
+import com.example.serena.ui.components.LocalSeriDays
+import com.example.serena.ui.components.LocalSeriStage
+import com.example.serena.ui.components.SeriStage
 import com.example.serena.ui.screens.PacerMode
 import com.example.serena.ui.screens.PacerScreen
 import com.example.serena.ui.screens.ThinkScreen
@@ -82,6 +85,9 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val dao = db.exerciseDao()
 
+            // Días practicados este mes: Seri crece con ellos
+            var monthDays by remember { mutableStateOf(0) }
+
             suspend fun reload() {
                 if (dao.countExercises() == 0) {
                     dao.insertAll(seedExercises())
@@ -97,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 val doneThisWeek = db.practiceSessionDao()
                     .exerciseIdsPracticedSince(ProgressCalculator.startOfDay() - 6L * 24 * 60 * 60 * 1000)
                     .toSet()
+                monthDays = ProgressCalculator.daysPracticedThisMonth(db.practiceSessionDao().getAll())
                 exercises = com.example.serena.data.ExerciseCatalog.visible(dao.getAllExercises()).map {
                     val done = if (it.shortName in com.example.serena.data.ExerciseCatalog.weekly) it.id in doneThisWeek else it.id in doneToday
                     it.copy(completed = done)
@@ -230,6 +237,10 @@ class MainActivity : ComponentActivity() {
             }
 
             SerenaTheme {
+                CompositionLocalProvider(
+                    LocalSeriStage provides SeriStage.forDays(monthDays),
+                    LocalSeriDays provides monthDays
+                ) {
                 val user = currentUser
 
                 // Boton Atras del telefono: cierra la pantalla de arriba o vuelve a Inicio.
@@ -390,6 +401,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -68,4 +68,24 @@ object ProgressCalculator {
         val values = getRecentAssessments(sessions, n).mapNotNull { it.severity }
         return if (values.isEmpty()) null else values.average()
     }
+
+    /** Días distintos con práctica en el mes actual (no tienen que ser seguidos). Seri crece con esto. */
+    fun daysPracticedThisMonth(sessions: List<PracticeSessionEntity>, now: Long = System.currentTimeMillis()): Int {
+        val key = monthKey(now)
+        return sessions.map { startOfDay(it.completedAt) }.toSet().count { monthKey(it) == key }
+    }
+
+    /** Meses anteriores al actual en los que se practicó al menos [minDays] días (trofeos de Súper Seri). */
+    fun superMonths(sessions: List<PracticeSessionEntity>, minDays: Int = 20, now: Long = System.currentTimeMillis()): Int {
+        val current = monthKey(now)
+        return sessions.map { startOfDay(it.completedAt) }.toSet()
+            .groupBy { monthKey(it) }
+            .count { (key, days) -> key != current && days.size >= minDays }
+    }
+
+    private fun monthKey(millis: Long): Int {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = millis
+        return cal.get(Calendar.YEAR) * 12 + cal.get(Calendar.MONTH)
+    }
 }
