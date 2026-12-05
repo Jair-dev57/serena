@@ -21,14 +21,14 @@ private data class ColorPalette(
 // Colores de los mockups de Serena: azul tranquilo, superficies lavanda
 // y coral solo para grabar o marcar lo importante.
 private val DarkPalette = ColorPalette(
-    bgPage = Color(0xFF141828),
-    bgCard = Color(0xFF1E2338),
-    bgCardIcon = Color(0xFF26315C),
+    bgPage = Color(0xFF000000),
+    bgCard = Color(0xFF161616),
+    bgCardIcon = Color(0xFF262626),
     blueAccent = Color(0xFF8AA6FF),
     orangeStreak = Color(0xFFF26B4F),
     greenSuccess = Color(0xFF5FD39A),
-    textPrimary = Color(0xFFE8EBF6),
-    textSecondary = Color(0xFFA3A9BF),
+    textPrimary = Color(0xFFEDEDED),
+    textSecondary = Color(0xFFA0A0A0),
     redChallenging = Color(0xFFE24B4A),
     amberMedium = Color(0xFFEF9F27)
 )
