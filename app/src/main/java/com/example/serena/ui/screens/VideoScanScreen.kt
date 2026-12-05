@@ -50,7 +50,7 @@ import java.io.File
 private const val MAX_SECONDS = 60
 
 /** El mismo texto todos los meses: asi se puede comparar un mes con otro. */
-const val MONTHLY_TEXT = "Hola, este es mi video del mes. Todos los días tomo el bus para ir al trabajo. Me gusta pedir un café bien caliente y pan de queso en la panadería de la esquina. Por las tardes camino un rato, llamo a mi familia y les cuento cómo me fue. Hablo con calma y me tomo mi tiempo."
+const val MONTHLY_TEXT = "Hola, este es mi video del mes. Todos los días tomo el bus para ir al trabajo y siempre pido un café bien caliente con pan de queso en la panadería de la esquina. Por la tarde paso por el parque, compro papas, tomates y pollo para la comida, y le pregunto al vendedor cuánto cuesta el kilo. Después llamo a mi familia para contarles cómo me fue, y mi mamá me pregunta qué quiero cenar. Los fines de semana me encuentro con mis amigos, jugamos fútbol y hablamos de las películas que vimos. Hablo con calma, respiro antes de empezar cada frase y me tomo mi tiempo. Poco a poco, con práctica todos los días, cada palabra sale más tranquila y más clara."
 
 @Composable
 fun VideoScanScreen(

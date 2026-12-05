@@ -12,6 +12,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
 import java.io.File
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,6 +85,14 @@ fun VoiceReportBlock(
         }
     }
     val marked = m.events.filter { it.type != VoiceEvent.Type.PAUSA_LARGA }.take(8)
+    if (marked.isEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "No marqué bloqueos en este video. A solas es común que casi no aparezcan: no significa que no tengas tartamudez. " +
+                "Tu plan sigue tus respuestas y Seri te irá poniendo retos con presión (llamadas, preguntas sorpresa) para que se note.",
+            color = TextPrimary, fontSize = 13.sp
+        )
+    }
     if (marked.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         marked.forEach {
@@ -93,7 +111,10 @@ fun VoiceReportBlock(
     if (videoPath != null && marked.isNotEmpty()) {
         Text("Toca un momento para verlo en tu video y comprobar si está bien marcado.", color = BlueAccent, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
     }
-    watching?.let { ev -> MomentPlayer(videoPath!!, ev) { watching = null } }
+    watching?.let { ev ->
+        val tags = gestures?.perEvent?.firstOrNull { g -> g.startSec == ev.startSec }?.tags.orEmpty()
+        MomentPlayer(videoPath!!, ev, tags) { watching = null }
+    }
     if (gestures != null && !gestures.usable && gestures.note != null) {
         Spacer(Modifier.height(6.dp))
         Text(gestures.note, color = OrangeStreak, fontSize = 12.sp)
@@ -148,24 +169,56 @@ private fun Timeline(m: VoiceMetrics) {
     }
 }
 
-/** Reproduce el video desde un momento marcado (un poco antes), para comprobar si la marca es correcta. */
+/** Un momento marcado: la cara con sus zonas, los gestos que se vieron y el video desde un poco antes. */
 @Composable
-private fun MomentPlayer(path: String, ev: VoiceEvent, onClose: () -> Unit) {
+private fun MomentPlayer(path: String, ev: VoiceEvent, tags: List<String>, onClose: () -> Unit) {
     val start = (ev.startSec - 1.5f).coerceAtLeast(0f)
+    var snap by remember { mutableStateOf<com.example.serena.data.voice.FaceFrames.Snapshot?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(path, ev.startSec) {
+        val t = ev.startSec + minOf(ev.lengthSec, 2f) / 2f
+        snap = withContext(Dispatchers.Default) { com.example.serena.data.voice.FaceFrames.snapshot(path, t) }
+        loaded = true
+    }
+    fun marked(vararg words: String) = tags.any { t -> words.any { t.contains(it) } }
+    val gold = Color(0xFFE9C46A)
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = BgCard,
         title = { Text("${clock(ev.startSec)} · ${eventText(ev)}", color = TextPrimary, fontSize = 15.sp) },
         text = {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(340.dp),
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoURI(Uri.fromFile(File(path)))
-                        setOnPreparedListener { seekTo((start * 1000).toInt()); start() }
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val sn = snap
+                if (sn != null) {
+                    val img = remember(sn) { sn.bitmap.asImageBitmap() }
+                    Canvas(Modifier.fillMaxWidth().aspectRatio(sn.bitmap.width / sn.bitmap.height.toFloat()).clip(RoundedCornerShape(14.dp))) {
+                        drawImage(img, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                        val k = size.width / sn.bitmap.width
+                        fun dots(name: String, color: Color, r: Float) =
+                            sn.groups[name].orEmpty().forEach { drawCircle(color, r, Offset(it.x * k, it.y * k)) }
+                        dots("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.6f), 3f)
+                        dots("cejas", if (marked("cejas")) gold else BlueAccent, 4f)
+                        dots("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 4f)
+                        dots("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 4f)
                     }
+                    Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
+                } else if (!loaded) {
+                    Text("Buscando tu cara en ese momento…", color = BlueAccent, fontSize = 12.sp)
+                } else {
+                    Text("No pude ver tu cara en ese momento.", color = TextSecondary, fontSize = 12.sp)
                 }
-            )
+                if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
+                else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                    factory = { ctx ->
+                        VideoView(ctx).apply {
+                            setVideoURI(Uri.fromFile(File(path)))
+                            setOnPreparedListener { seekTo((start * 1000).toInt()); start() }
+                        }
+                    }
+                )
+            }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Cerrar", color = BlueAccent) } }
     )

@@ -46,6 +46,37 @@ object FaceFrames {
         return out
     }
 
+    /** Un fotograma con los puntos de la cara por zonas (cejas, ojos, labios, contorno), para dibujarlos encima. */
+    class Snapshot(val bitmap: Bitmap, val groups: Map<String, List<android.graphics.PointF>>)
+
+    fun snapshot(path: String, tSec: Float): Snapshot? {
+        val retriever = MediaMetadataRetriever()
+        val options = FaceDetectorOptions.Builder()
+            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
+            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
+            .build()
+        val detector = FaceDetection.getClient(options)
+        return try {
+            retriever.setDataSource(path)
+            val raw = retriever.getFrameAtTime((tSec * 1_000_000L).toLong(), MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+            val bmp = shrink(raw)
+            val face = Tasks.await(detector.process(InputImage.fromBitmap(bmp, 0))).maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+            fun pts(vararg types: Int) = types.flatMap { face?.getContour(it)?.points.orEmpty() }
+            val groups = if (face == null) emptyMap() else mapOf(
+                "cejas" to pts(FaceContour.LEFT_EYEBROW_TOP, FaceContour.LEFT_EYEBROW_BOTTOM, FaceContour.RIGHT_EYEBROW_TOP, FaceContour.RIGHT_EYEBROW_BOTTOM),
+                "ojos" to pts(FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE),
+                "labios" to pts(FaceContour.UPPER_LIP_TOP, FaceContour.UPPER_LIP_BOTTOM, FaceContour.LOWER_LIP_TOP, FaceContour.LOWER_LIP_BOTTOM),
+                "cara" to pts(FaceContour.FACE)
+            )
+            Snapshot(bmp, groups)
+        } catch (e: Exception) {
+            null
+        } finally {
+            retriever.release()
+            detector.close()
+        }
+    }
+
     private fun shrink(b: Bitmap): Bitmap {
         val side = maxOf(b.width, b.height)
         if (side <= MAX_SIDE) return b
