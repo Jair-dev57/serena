@@ -68,6 +68,13 @@ fun VoiceReportBlock(
         Text(m.note ?: "No pude medir tu voz.", color = OrangeStreak, fontSize = 13.sp)
         return
     }
+    // El detalle de un momento se muestra aquí mismo (sin abrir otra ventana encima)
+    val open = watching
+    if (open != null && videoPath != null) {
+        val tags = gestures?.perEvent?.firstOrNull { g -> g.startSec == open.startSec }?.tags.orEmpty()
+        MomentDetail(videoPath, open, tags) { watching = null }
+        return
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Stat("%.0f".format(m.blocksPerMin), "posibles bloqueos por minuto", Rojo, Modifier.weight(1f))
         Stat("%.1f s".format(m.longestPauseSec), "pausa más larga", TextPrimary, Modifier.weight(1f))
@@ -110,10 +117,6 @@ fun VoiceReportBlock(
     }
     if (videoPath != null && marked.isNotEmpty()) {
         Text("Toca un momento para verlo en tu video y comprobar si está bien marcado.", color = BlueAccent, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-    }
-    watching?.let { ev ->
-        val tags = gestures?.perEvent?.firstOrNull { g -> g.startSec == ev.startSec }?.tags.orEmpty()
-        MomentPlayer(videoPath!!, ev, tags) { watching = null }
     }
     if (gestures != null && !gestures.usable && gestures.note != null) {
         Spacer(Modifier.height(6.dp))
@@ -171,7 +174,7 @@ private fun Timeline(m: VoiceMetrics) {
 
 /** Un momento marcado: la cara con sus zonas, los gestos que se vieron y el video desde un poco antes. */
 @Composable
-private fun MomentPlayer(path: String, ev: VoiceEvent, tags: List<String>, onClose: () -> Unit) {
+private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBack: () -> Unit) {
     val start = (ev.startSec - 1.5f).coerceAtLeast(0f)
     var snap by remember { mutableStateOf<com.example.serena.data.voice.FaceFrames.Snapshot?>(null) }
     var loaded by remember { mutableStateOf(false) }
@@ -182,44 +185,38 @@ private fun MomentPlayer(path: String, ev: VoiceEvent, tags: List<String>, onClo
     }
     fun marked(vararg words: String) = tags.any { t -> words.any { t.contains(it) } }
     val gold = Color(0xFFE9C46A)
-    AlertDialog(
-        onDismissRequest = onClose,
-        containerColor = BgCard,
-        title = { Text("${clock(ev.startSec)} · ${eventText(ev)}", color = TextPrimary, fontSize = 15.sp) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val sn = snap
-                if (sn != null) {
-                    val img = remember(sn) { sn.bitmap.asImageBitmap() }
-                    Canvas(Modifier.fillMaxWidth().aspectRatio(sn.bitmap.width / sn.bitmap.height.toFloat()).clip(RoundedCornerShape(14.dp))) {
-                        drawImage(img, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
-                        val k = size.width / sn.bitmap.width
-                        fun dots(name: String, color: Color, r: Float) =
-                            sn.groups[name].orEmpty().forEach { drawCircle(color, r, Offset(it.x * k, it.y * k)) }
-                        dots("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.6f), 3f)
-                        dots("cejas", if (marked("cejas")) gold else BlueAccent, 4f)
-                        dots("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 4f)
-                        dots("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 4f)
-                    }
-                    Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
-                } else if (!loaded) {
-                    Text("Buscando tu cara en ese momento…", color = BlueAccent, fontSize = 12.sp)
-                } else {
-                    Text("No pude ver tu cara en ese momento.", color = TextSecondary, fontSize = 12.sp)
-                }
-                if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
-                else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(300.dp),
-                    factory = { ctx ->
-                        VideoView(ctx).apply {
-                            setVideoURI(Uri.fromFile(File(path)))
-                            setOnPreparedListener { seekTo((start * 1000).toInt()); start() }
-                        }
-                    }
-                )
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("← Volver al informe", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() }.padding(vertical = 4.dp))
+        Text("${clock(ev.startSec)} · ${eventText(ev)}", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        val sn = snap
+        if (sn != null) {
+            val img = remember(sn) { sn.bitmap.asImageBitmap() }
+            Canvas(Modifier.fillMaxWidth().aspectRatio(sn.bitmap.width / sn.bitmap.height.toFloat()).clip(RoundedCornerShape(14.dp))) {
+                drawImage(img, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+                val k = size.width / sn.bitmap.width
+                fun dots(name: String, color: Color, r: Float) =
+                    sn.groups[name].orEmpty().forEach { drawCircle(color, r, Offset(it.x * k, it.y * k)) }
+                dots("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.6f), 3f)
+                dots("cejas", if (marked("cejas")) gold else BlueAccent, 4f)
+                dots("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 4f)
+                dots("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 4f)
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text("Cerrar", color = BlueAccent) } }
-    )
+            Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
+        } else if (!loaded) {
+            Text("Buscando tu cara en ese momento…", color = BlueAccent, fontSize = 12.sp)
+        } else {
+            Text("No pude ver tu cara en ese momento.", color = TextSecondary, fontSize = 12.sp)
+        }
+        if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
+        else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().height(300.dp),
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    setVideoURI(Uri.fromFile(File(path)))
+                    setOnPreparedListener { seekTo((start * 1000).toInt()); start() }
+                }
+            }
+        )
+    }
 }
