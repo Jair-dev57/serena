@@ -260,11 +260,6 @@ class MainActivity : ComponentActivity() {
                 }
                 if (!sessionChecked) {
                     Box(modifier = Modifier.fillMaxSize().background(BgPage))
-                } else if (!welcomeSeen) {
-                    com.example.serena.ui.screens.WelcomeScreen(onDone = {
-                        welcomeSeen = true
-                        if (currentUser == null) showRegister = true
-                    })
                 } else if (user == null) {
                     if (showRegister) {
                         RegisterScreen(
@@ -277,6 +272,12 @@ class MainActivity : ComponentActivity() {
                             onGoToRegister = { showRegister = true }
                         )
                     }
+                } else if (!welcomeSeen) {
+                    // Primer uso: Seri te conoce, arma tu plan y firmas tu acuerdo (una sola vez)
+                    com.example.serena.ui.screens.OnboardingFlow(
+                        userName = user.firstName,
+                        onDone = { welcomeSeen = true }
+                    )
                 } else if (backStack.isNotEmpty()) {
                     when (val screen = backStack.last()) {
                         Screen.EditProfile -> EditProfileScreen(

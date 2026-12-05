@@ -1,33 +1,22 @@
 package com.example.serena.ui.screens
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.serena.ui.components.Seri
-import com.example.serena.ui.components.SeriMood
-import com.example.serena.ui.components.SeriPose
-import com.example.serena.ui.components.SeriStage
-import com.example.serena.ui.theme.*
 
-/** Bienvenida de la primera vez: Seri se presenta y pregunta para qué quieres entrenar tu voz. */
+/** Lo que el usuario contó en el primer uso, y el plan que sale de eso. Todo queda en el teléfono. */
+data class OnboardingAnswers(
+    val goal: String? = null,
+    val hardWhen: Set<String> = emptySet(),
+    val easyWhen: Set<String> = emptySet(),
+    val blocks: Set<String> = emptySet(),
+    val impact: Int = 5,
+    val anxiety: Int = 5,
+    val aiPlan: Boolean = true,
+    val minutes: Int = 15,
+    val days: Int = 6
+)
+
+data class PlanRow(val day: String, val text: String)
+
 object Welcome {
     private const val PREFS = "serena_bienvenida"
 
@@ -39,137 +28,96 @@ object Welcome {
         "Llamadas por teléfono",
         "Hablar más claro y con calma"
     )
+    val HARD = listOf(
+        "Llamadas por teléfono", "Pedir comida o pagar", "Presentarme", "Hablar con mi jefe",
+        "Entrevistas", "Con desconocidos", "En grupo", "Leer en voz alta"
+    )
+    val EASY = listOf("A solas", "Con mi familia", "Cantando", "Con mi mascota")
+    val BLOCKS = listOf(
+        "Repito sonidos: pa-pa-papá", "Alargo: mmmmamá", "Me quedo trabado sin sonido",
+        "Cambio palabras", "Evito hablar"
+    )
+    const val VIDEO_TEXT = "Cuéntame de ti: di tu nombre y a qué te dedicas, qué hiciste ayer y qué te gustaría poder decir sin miedo. Habla normal, sin esforzarte."
 
-    fun seen(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("vista", false)
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun goal(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("meta", null)
+    fun seen(c: Context) = prefs(c).getBoolean("vista", false)
+    fun goal(c: Context): String? = prefs(c).getString("meta", null)
 
-    fun save(context: Context, goal: String?) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean("vista", true)
-            .putString("meta", goal)
+    fun answers(c: Context): OnboardingAnswers {
+        val p = prefs(c)
+        return OnboardingAnswers(
+            goal = p.getString("meta", null),
+            hardWhen = p.getStringSet("dificil", emptySet()) ?: emptySet(),
+            easyWhen = p.getStringSet("facil", emptySet()) ?: emptySet(),
+            blocks = p.getStringSet("bloqueos", emptySet()) ?: emptySet(),
+            impact = p.getInt("impacto", 5),
+            anxiety = p.getInt("ansiedad", 5),
+            aiPlan = p.getBoolean("plan_ia", true),
+            minutes = p.getInt("minutos", 15),
+            days = p.getInt("dias", 6)
+        )
+    }
+
+    fun saveAnswers(c: Context, a: OnboardingAnswers) {
+        prefs(c).edit()
+            .putString("meta", a.goal)
+            .putStringSet("dificil", a.hardWhen)
+            .putStringSet("facil", a.easyWhen)
+            .putStringSet("bloqueos", a.blocks)
+            .putInt("impacto", a.impact)
+            .putInt("ansiedad", a.anxiety)
+            .putBoolean("plan_ia", a.aiPlan)
+            .putInt("minutos", a.minutes)
+            .putInt("dias", a.days)
             .apply()
     }
-}
 
-@Composable
-fun WelcomeScreen(onDone: () -> Unit) {
-    val context = LocalContext.current
-    var page by remember { mutableStateOf(0) }
-    var goal by remember { mutableStateOf<String?>(null) }
+    fun finish(c: Context, signedAt: Long) {
+        prefs(c).edit().putBoolean("vista", true).putLong("acuerdo_firmado", signedAt).apply()
+    }
 
-    BackHandler(enabled = page > 0) { page-- }
+    // --- El plan ---
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BgPage)
-            .systemBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // Puntos de avance
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(3) { i ->
-                Box(
-                    Modifier
-                        .size(width = if (i == page) 22.dp else 8.dp, height = 8.dp)
-                        .background(if (i <= page) BlueAccent else BgCardIcon, CircleShape)
-                )
-            }
-        }
-
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            modifier = Modifier.weight(1f),
-            label = "bienvenida"
-        ) { p ->
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                when (p) {
-                    0 -> {
-                        Seri(SeriPose.HOLA, size = 240.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                        Spacer(Modifier.height(20.dp))
-                        Title("Hola, soy Seri")
-                        Spacer(Modifier.height(8.dp))
-                        Sub("Entreno tu voz contigo, unos minutos al día. Sin prisa y a tu ritmo.")
-                    }
-                    1 -> {
-                        Seri(SeriPose.PIENSA, size = 150.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                        Spacer(Modifier.height(12.dp))
-                        Title("¿Para qué quieres entrenar tu voz?")
-                        Spacer(Modifier.height(16.dp))
-                        Welcome.GOALS.forEach { g ->
-                            val selected = goal == g
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .background(if (selected) BlueAccent.copy(alpha = 0.18f) else BgCard, RoundedCornerShape(18.dp))
-                                    .border(1.5.dp, if (selected) BlueAccent else BgCard, RoundedCornerShape(18.dp))
-                                    .clickable { goal = g }
-                                    .padding(horizontal = 18.dp, vertical = 14.dp)
-                            ) {
-                                Text(
-                                    g,
-                                    color = if (selected) BlueAccent else TextPrimary,
-                                    fontSize = 16.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            }
-                        }
-                    }
-                    else -> {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy((-14).dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            Seri(SeriPose.QUIETO, size = 90.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                            Seri(SeriPose.QUIETO, size = 110.dp, stage = SeriStage.FUERTE, mood = SeriMood.NORMAL)
-                            Seri(SeriPose.QUIETO, size = 140.dp, stage = SeriStage.LEGENDARIO, mood = SeriMood.NORMAL)
-                        }
-                        Spacer(Modifier.height(20.dp))
-                        Title("Practica y crezco contigo")
-                        Spacer(Modifier.height(8.dp))
-                        Sub("Cada día que practicas me hago más fuerte. Con 30 días en el mes llego a Guardián.")
-                    }
-                }
-            }
-        }
-
-        // Botón grande
-        val canGo = page != 1 || goal != null
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .background(if (canGo) BlueAccent else BgCardIcon, RoundedCornerShape(30.dp))
-                .clickable(enabled = canGo) {
-                    if (page < 2) page++ else {
-                        Welcome.save(context, goal)
-                        onDone()
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                when (page) { 0 -> "Empezar"; 1 -> "Seguir"; else -> "Vamos" },
-                color = if (canGo) BgPage else TextSecondary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
+    /** Estimación con tus respuestas (no es un diagnóstico). */
+    fun level(a: OnboardingAnswers): String {
+        var score = a.impact + a.anxiety
+        if ("Me quedo trabado sin sonido" in a.blocks) score += 1
+        if ("Evito hablar" in a.blocks) score += 1
+        return when {
+            score < 8 -> "Leve"
+            score < 15 -> "Moderado"
+            else -> "Severo"
         }
     }
+
+    /** 0f (leve) a 1f (severo), para la barra de colores. */
+    fun levelPosition(a: OnboardingAnswers) = ((a.impact + a.anxiety) / 22f).coerceIn(0.03f, 0.97f)
+
+    fun observations(a: OnboardingAnswers): List<String> = buildList {
+        if (a.hardWhen.isNotEmpty()) add("Te cuesta más en: ${a.hardWhen.take(3).joinToString(", ").lowercase()}.")
+        if (a.easyWhen.isNotEmpty()) add("Fluyes mejor ${a.easyWhen.take(2).joinToString(" y ").lowercase()}: ahí está tu base.")
+        if (a.blocks.isNotEmpty()) add("Tu bloqueo suele ser: ${a.blocks.first().substringBefore(":").lowercase()}.")
+        if (a.anxiety >= 7) add("La ansiedad pesa: vamos a trabajarla con calma desde la primera semana.")
+    }
+
+    fun minutesFor(a: OnboardingAnswers) = if (!a.aiPlan) a.minutes else when (level(a)) { "Leve" -> 10; "Moderado" -> 15; else -> 20 }
+    fun daysFor(a: OnboardingAnswers) = if (!a.aiPlan) a.days else if (level(a) == "Leve") 5 else 6
+
+    fun weekRows(a: OnboardingAnswers): List<PlanRow> {
+        val situation = when {
+            "Llamadas por teléfono" in a.hardWhen || a.goal == "Llamadas por teléfono" -> "Práctica de llamadas"
+            "Entrevistas" in a.hardWhen || a.goal == "Entrevistas de trabajo" -> "Práctica de entrevista"
+            else -> "Conversar"
+        }
+        val all = listOf(
+            PlanRow("L", "Respirar · Alargar · Inicio suave"),
+            PlanRow("M", "Contacto suave · Leer"),
+            PlanRow("X", "Pensar distinto · Conversar"),
+            PlanRow("J", "Soltar bloqueo · Leer"),
+            PlanRow("V", situation),
+            PlanRow("S", "Conversar libre")
+        )
+        return all.take(daysFor(a).coerceIn(3, 6))
+    }
 }
-
-@Composable
-private fun Title(text: String) =
-    Text(text, color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-
-@Composable
-private fun Sub(text: String) =
-    Text(text, color = TextSecondary, fontSize = 16.sp, textAlign = TextAlign.Center)

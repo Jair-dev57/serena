@@ -55,7 +55,11 @@ const val MONTHLY_TEXT = "Hola, este es mi video del mes. Todos los días tomo e
 @Composable
 fun VideoScanScreen(
     exercise: ExerciseEntity,
-    onFinish: (ExerciseEntity?) -> Unit
+    onFinish: (ExerciseEntity?) -> Unit,
+    maxSeconds: Int = MAX_SECONDS,
+    heading: String = "EVALUACIÓN DEL MES",
+    instruction: String = "Graba y lee en voz alta, a tu ritmo normal:",
+    prompt: String = MONTHLY_TEXT
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -146,7 +150,7 @@ fun VideoScanScreen(
         while (isRecording) {
             delay(1000)
             secondsElapsed += 1
-            if (secondsElapsed >= MAX_SECONDS) {
+            if (secondsElapsed >= maxSeconds) {
                 stopRecording()
             }
         }
@@ -181,12 +185,12 @@ fun VideoScanScreen(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text("EVALUACIÓN DEL MES", color = BlueAccent, fontSize = 11.sp)
+        Text(heading, color = BlueAccent, fontSize = 11.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        Text("Graba y lee en voz alta, a tu ritmo normal:", color = TextSecondary, fontSize = 13.sp)
+        Text(instruction, color = TextSecondary, fontSize = 13.sp)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            MONTHLY_TEXT,
+            prompt,
             color = TextPrimary,
             fontSize = 17.sp,
             lineHeight = 24.sp,
@@ -260,7 +264,7 @@ fun VideoScanScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        "${secondsElapsed}s / ${MAX_SECONDS}s",
+                        "${secondsElapsed}s / ${maxSeconds}s",
                         color = androidx.compose.ui.graphics.Color.White,
                         fontSize = 12.sp
                     )
