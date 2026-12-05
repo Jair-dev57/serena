@@ -27,7 +27,7 @@ import com.example.serena.ui.theme.*
 private data class Achievement(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val subtitle: String, val unlocked: Boolean)
 
 @Composable
-fun ProgressScreen(onOpenJournal: () -> Unit) {
+fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     var sessions by remember { mutableStateOf(listOf<PracticeSessionEntity>()) }
@@ -56,6 +56,10 @@ fun ProgressScreen(onOpenJournal: () -> Unit) {
     ) {
         Text("TU EVOLUCION", color = BlueAccent, fontSize = 11.sp)
         Text("Progreso", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Evaluación del mes: video leyendo el mismo texto, para ver cuánto mejoraste
+        MonthlyEvaluationCard(sessions = sessions, onStart = onStartMonthly)
         Spacer(modifier = Modifier.height(14.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

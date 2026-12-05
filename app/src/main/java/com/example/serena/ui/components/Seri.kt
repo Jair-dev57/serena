@@ -67,7 +67,7 @@ fun friendlyName(exercise: ExerciseEntity): String = when (exercise.shortName) {
     "Contacto" -> "Contacto suave"
     "Pensar" -> "Pensar distinto"
     "PullOut" -> "Soltar bloqueo"
-    "Escaneo" -> "Mírate"
+    "Escaneo" -> "Evaluación del mes"
     else -> exercise.name
 }
 

@@ -375,7 +375,17 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 )
-                                else -> ProgressScreen(onOpenJournal = { open(Screen.Journal) })
+                                else -> ProgressScreen(
+                                    onOpenJournal = { open(Screen.Journal) },
+                                    onStartMonthly = {
+                                        // La evaluacion del mes ya no sale en Practicar: se busca en la base de datos
+                                        scope.launch {
+                                            dao.getAllExercises()
+                                                .firstOrNull { it.shortName == com.example.serena.data.ExerciseCatalog.MONTHLY }
+                                                ?.let { open(Screen.Exercise(it)) }
+                                        }
+                                    }
+                                )
                             }
                         }
                     }

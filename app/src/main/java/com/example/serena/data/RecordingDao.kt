@@ -11,4 +11,7 @@ interface RecordingDao {
 
     @Query("SELECT * FROM recordings WHERE exerciseId = :exerciseId ORDER BY id DESC LIMIT 1")
     suspend fun getLatestForExercise(exerciseId: Int): RecordingEntity?
+
+    @Query("SELECT * FROM recordings WHERE exerciseId = :exerciseId ORDER BY createdAt")
+    suspend fun getAllForExercise(exerciseId: Int): List<RecordingEntity>
 }

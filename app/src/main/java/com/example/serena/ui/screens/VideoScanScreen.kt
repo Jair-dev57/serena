@@ -47,7 +47,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
-private const val MAX_SECONDS = 20
+private const val MAX_SECONDS = 60
+
+/** El mismo texto todos los meses: asi se puede comparar un mes con otro. */
+const val MONTHLY_TEXT = "Hola, este es mi video del mes. Todos los días tomo el bus para ir al trabajo. Me gusta pedir un café bien caliente y pan de queso en la panadería de la esquina. Por las tardes camino un rato, llamo a mi familia y les cuento cómo me fue. Hablo con calma y me tomo mi tiempo."
 
 @Composable
 fun VideoScanScreen(
@@ -178,10 +181,21 @@ fun VideoScanScreen(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(exercise.name.uppercase(), color = BlueAccent, fontSize = 11.sp)
+        Text("EVALUACIÓN DEL MES", color = BlueAccent, fontSize = 11.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(exercise.description, color = TextSecondary, fontSize = 13.sp)
-        Spacer(modifier = Modifier.height(16.dp))
+        Text("Graba y lee en voz alta, a tu ritmo normal:", color = TextSecondary, fontSize = 13.sp)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            MONTHLY_TEXT,
+            color = TextPrimary,
+            fontSize = 17.sp,
+            lineHeight = 24.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BgCard, RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             modifier = Modifier

@@ -6,14 +6,17 @@ package com.example.serena.data
  * los repetidos solo se esconden, y los nuevos se agregan si faltan.
  */
 object ExerciseCatalog {
-    /** Repetidos: ahora todo eso esta dentro de "Leer". */
-    val hidden = setOf("Ritmo", "Metronomo")
+    /** Repetidos (ahora dentro de "Leer") y Escaneo, que ahora es la evaluacion del mes en Progreso. */
+    val hidden = setOf("Ritmo", "Metronomo", "Escaneo")
 
     /** Orden en Practicar. */
-    val order = listOf("Sosten", "Alargar", "Inicio", "Contacto", "Lectura", "Charla", "PullOut", "Pensar", "Escaneo")
+    val order = listOf("Sosten", "Alargar", "Inicio", "Contacto", "Lectura", "Charla", "PullOut", "Pensar")
 
     /** Ejercicios que se hacen una vez por semana (cuentan como hechos 7 dias). */
-    val weekly = setOf("Escaneo")
+    val weekly = emptySet<String>()
+
+    /** La evaluacion del mes (video + autoevaluacion), se abre desde Progreso. */
+    const val MONTHLY = "Escaneo"
 
     private data class Info(val shortName: String, val name: String, val description: String, val minutes: Int)
 
@@ -23,7 +26,7 @@ object ExerciseCatalog {
         Info("Inicio", "Inicio suave", "Empieza cada palabra con aire, sin golpe", 5),
         Info("Charla", "Conversar", "Responde preguntas hablando con calma", 6),
         Info("PullOut", "Soltar bloqueo", "Si te trabas, suelta la tension y desliza el sonido", 5),
-        Info("Escaneo", "Mirate", "Una vez por semana: grabate y mira tu tension al hablar", 3)
+        Info("Escaneo", "Evaluacion del mes", "Lee el mismo texto cada mes y compara", 2)
     )
 
     private val added = listOf(
