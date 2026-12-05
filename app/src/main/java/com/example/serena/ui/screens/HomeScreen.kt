@@ -43,6 +43,18 @@ import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.theme.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -58,8 +70,6 @@ fun HomeScreen(
     onStart: (ExerciseEntity) -> Unit,
     onOpenWarmup: () -> Unit
 ) {
-    // Atajos: primero los que faltan hoy
-    val others = (exercises.filter { !it.completed } + exercises.filter { it.completed }).take(4)
     var showServerDialog by remember { mutableStateOf(false) }
 
     if (showServerDialog) {
@@ -73,190 +83,147 @@ fun HomeScreen(
         )
     }
 
+    val today = remember {
+        SimpleDateFormat("EEEE d", Locale.forLanguageTag("es")).format(Date())
+            .replaceFirstChar { it.uppercase() }
+    }
+    val firstName = user.firstName.trim().substringBefore(" ")
+
+    // Diseño "Calma con Seri": poco texto, un solo botón grande y Seri que te invita.
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgPage)
-            // Se puede deslizar hacia abajo: asi nada queda aplastado en pantallas pequenas
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text("Hola, ${user.firstName.trim().substringBefore(" ")}!", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Sigamos practicando hoy", color = TextSecondary, fontSize = 12.sp)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .background(OrangeStreak, shape = RoundedCornerShape(16.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    // Texto oscuro: se lee bien sobre el dorado y sobre el coral del modo claro
-                    Text("$streakDays dias", color = Color(0xFF1A1A1A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                // Tu foto: abre el Perfil
-                UserAvatar(user = user, size = 40.dp, modifier = Modifier.clickable { onOpenProfile() })
-            }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(today, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.size(8.dp).background(OrangeStreak, CircleShape))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                if (streakDays == 1) "1 día" else "$streakDays días",
+                color = OrangeStreak,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            UserAvatar(user = user, size = 36.dp, modifier = Modifier.clickable { onOpenProfile() })
         }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        DailySessionCard(
-            session = dailySession,
-            source = sessionSource,
-            serverUrl = serverUrl,
-            onStart = onStartDaily,
-            onChangeServer = { showServerDialog = true }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append("Hola, ") }
+                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(firstName) }
+            },
+            color = TextPrimary,
+            fontSize = 34.sp
         )
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            others.chunked(2).forEach { pair ->
-                Row(
-                    // Las dos tarjetas de la fila miden lo mismo, segun la mas alta
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    pair.forEach { exercise ->
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .background(BgCard, shape = RoundedCornerShape(12.dp))
-                                .clickable { onStart(exercise) }
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(BgCardIcon, shape = RoundedCornerShape(9.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(iconForExercise(exercise.icon), contentDescription = null, tint = BlueAccent, modifier = Modifier.size(16.dp))
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(exercise.name, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text("${exercise.durationMinutes} min - ${exercise.difficulty.label}", color = TextSecondary, fontSize = 11.sp)
-                        }
-                    }
-                    if (pair.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
+        // Globo de Seri
+        Box(
+            modifier = Modifier
+                .align(Alignment.End)
+                .widthIn(max = 230.dp)
+                .background(BgCard, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 6.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Text(
+                when {
+                    dailySession == null && serverUrl.isBlank() -> "Configura el servidor y practicamos juntos."
+                    dailySession == null -> "Estoy preparando tu sesión..."
+                    else -> "¿${dailySession?.totalMinutes ?: 5} minutos conmigo?"
+                },
+                color = TextPrimary,
+                fontSize = 15.sp
+            )
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Row(
+        // Seri dentro de un brillo suave
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
-                .border(1.dp, BlueAccent, shape = RoundedCornerShape(18.dp))
-                .clickable { onOpenWarmup() }
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .height(240.dp),
+            contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .background(BlueAccent, shape = RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("\uD83D\uDD25", fontSize = 14.sp)
-            }
+                    .size(240.dp)
+                    .background(
+                        Brush.radialGradient(listOf(BlueAccent.copy(alpha = 0.18f), BlueAccent.copy(alpha = 0.04f), Color.Transparent)),
+                        CircleShape
+                    )
+            )
+            Seri(SeriPose.ALARGA, size = 200.dp)
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // El único botón grande
+        val ready = dailySession != null
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .background(if (ready) BlueAccent else BgCardIcon, RoundedCornerShape(30.dp))
+                .clickable(enabled = ready) { onStartDaily() },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = if (ready) BgPage else TextSecondary)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                if (ready) "Empezar · ${dailySession!!.totalMinutes} min" else "Empezar",
+                color = if (ready) BgPage else TextSecondary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        if (dailySession != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                dailySession.steps.joinToString("  ·  ") { it.title },
+                color = TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Calentamiento rápido, con Seri respirando
+        HorizontalDivider(color = BgCardIcon)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpenWarmup() }
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Seri(SeriPose.RESPIRA, size = 60.dp)
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Calentamiento rapido", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("3 min - 3 pasos", color = TextSecondary, fontSize = 10.sp)
+                Text("Antes de hablar", color = TextSecondary, fontSize = 12.sp)
+                Text("Calentamiento · 3 min", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
-            Text("\u203A", color = BlueAccent, fontSize = 16.sp)
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
         }
-    }
-}
+        HorizontalDivider(color = BgCardIcon)
 
-private fun iconForExercise(icon: String) = when (icon) {
-    "air" -> Icons.Filled.Air
-    "menu_book" -> Icons.Filled.MenuBook
-    "mic" -> Icons.Filled.Mic
-    "chat_bubble" -> Icons.Filled.Chat
-    "graphic_eq" -> Icons.Filled.GraphicEq
-    else -> Icons.Filled.Air
-}
-
-/** Tarjeta "Sesion de hoy": los pasos que mando el servidor y el boton para empezar. */
-@Composable
-private fun DailySessionCard(
-    session: DailySession?,
-    source: SessionSource?,
-    serverUrl: String,
-    onStart: () -> Unit,
-    onChangeServer: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BgCard, shape = RoundedCornerShape(18.dp))
-            .padding(16.dp)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text("Sesion de hoy", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (session != null) Text("${session.totalMinutes} min", color = TextSecondary, fontSize = 12.sp)
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (session == null) {
-            Text("Buscando tu sesion...", color = TextSecondary, fontSize = 12.sp)
-        } else {
-            session.steps.forEachIndexed { index, step ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .border(1.5.dp, BgCardIcon, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("${index + 1}", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(step.title, color = TextPrimary, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    // Nivel de 1 a 10 (respiracion y autoevaluacion no tienen nivel)
-                    if (step.type != "RESPIRACION" && step.type != "AUTOEVALUACION") {
-                        Text(
-                            "Nv ${step.level}",
-                            color = BlueAccent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                    }
-                    Text("${step.minutes} min", color = TextSecondary, fontSize = 12.sp)
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            SerenaPrimaryButton("Empezar sesion", modifier = Modifier.fillMaxWidth(), onClick = onStart)
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // Servidor: pequeño, al final
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 when {
                     serverUrl.isBlank() -> "Sin servidor configurado"
-                    source == SessionSource.SERVER && session?.writtenBy == "claude" -> "Escrita por Claude para tu nivel"
-                    source != null -> source.label
+                    sessionSource == SessionSource.SERVER && dailySession?.writtenBy == "claude" -> "Sesión escrita por Claude para tu nivel"
+                    sessionSource != null -> sessionSource.label
                     else -> serverUrl
                 },
                 color = TextSecondary,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 modifier = Modifier.weight(1f)
             )
             Text(
@@ -264,7 +231,7 @@ private fun DailySessionCard(
                 color = BlueAccent,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { onChangeServer() }.padding(4.dp)
+                modifier = Modifier.clickable { showServerDialog = true }.padding(4.dp)
             )
         }
     }

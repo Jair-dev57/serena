@@ -32,6 +32,8 @@ import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
 import com.example.serena.ui.theme.*
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.seriPoseFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -300,14 +302,9 @@ fun TalkScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .background(if (isPaused) BgCardIcon else BlueAccent, shape = CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.Mic, contentDescription = null, tint = if (isPaused) TextSecondary else BgPage, modifier = Modifier.size(28.dp))
-                }
+                // Seri habla contigo: abre la boca y hace ondas según tu voz
+                val voiceLevel = if (isPaused || recorder == null) 0f else barHeights.average().toFloat()
+                Seri(seriPoseFor(exercise), size = 190.dp, voice = voiceLevel)
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(
                     verticalAlignment = Alignment.Bottom,

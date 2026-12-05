@@ -6,7 +6,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
@@ -132,37 +135,18 @@ fun BreathingScreen(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(220.dp)) {
-                val maxRadius = size.minDimension / 2f
-                val currentRadius = maxRadius * sizeAnim.value
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(BlueAccent.copy(alpha = 0.15f), Color.Transparent),
-                        center = center,
-                        radius = maxRadius * 1.15f
-                    ),
-                    radius = maxRadius * 1.15f,
-                    center = center
-                )
-
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFB4C6F8),
-                            BlueAccent,
-                            Color(0xFF2346A8)
-                        ),
-                        center = Offset(center.x - currentRadius * 0.3f, center.y - currentRadius * 0.35f),
-                        radius = currentRadius * 1.3f
-                    ),
-                    radius = currentRadius,
-                    center = center
-                )
-            }
+            // Seri respira contigo: su barriga crece al inhalar y baja al exhalar
+            Box(
+                modifier = Modifier
+                    .size(280.dp)
+                    .background(
+                        Brush.radialGradient(listOf(BlueAccent.copy(alpha = 0.10f + 0.10f * sizeAnim.value), Color.Transparent)),
+                        CircleShape
+                    )
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(secondsLeft.toString(), color = BgPage, fontSize = 30.sp, fontWeight = FontWeight.Light)
-                Text("segundos", color = BgPage.copy(alpha = 0.7f), fontSize = 11.sp)
+                Seri(SeriPose.RESPIRA, size = 240.dp, bellyScale = 0.6f + 0.8f * sizeAnim.value)
+                Text(secondsLeft.toString(), color = TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.Light)
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
