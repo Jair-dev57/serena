@@ -34,12 +34,12 @@ import kotlinx.coroutines.launch
 
 private data class Phase(val name: String, val seconds: Int, val instruction: String, val targetSize: Float)
 
+// Respiracion suave de barriga, como antes de hablar (sin aguantar el aire). 7 ciclos, casi 1 minuto.
 private val phases = listOf(
-    Phase("Inhala", 4, "Inhala lento por la nariz", 1f),
-    Phase("Sosten", 7, "Manten el aire, relaja los hombros", 1f),
-    Phase("Exhala", 8, "Suelta el aire despacio por la boca", 0.55f)
+    Phase("Inhala", 3, "Toma aire por la nariz: la barriga se infla", 1f),
+    Phase("Exhala", 5, "Suelta el aire suave, como un suspiro", 0.55f)
 )
-private const val CYCLES = 4
+private const val CYCLES = 7
 
 @Composable
 fun BreathingScreen(

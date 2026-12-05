@@ -36,7 +36,7 @@ data class DailySession(
         "Lectura", "Metronomo" -> reading.ifEmpty { prolonged() }
         "Charla" -> questions
         "Inicio" -> softStarts.ifEmpty { prolonged() }
-        "Ritmo" -> prolonged()
+        "Alargar" -> prolonged()
         else -> emptyList()
     }
 
@@ -239,7 +239,8 @@ class DailySessionRepository(context: Context) {
          */
         fun exerciseShortNameFor(type: String): String? = when (type) {
             "RESPIRACION" -> "Sosten"
-            "SILABAS_PROLONGADAS", "PALABRAS_DIFICILES", "FRASES_CORTAS", "LECTURA" -> "Metronomo"
+            "SILABAS_PROLONGADAS", "PALABRAS_DIFICILES", "FRASES_CORTAS" -> "Alargar"
+            "LECTURA" -> "Lectura"
             // Hasta que existan las pantallas de TCC y llamadas, se practica como conversacion
             "HABLA_ESPONTANEA", "PENSAMIENTO_TCC", "LLAMADA_SIMULADA" -> "Charla"
             else -> null

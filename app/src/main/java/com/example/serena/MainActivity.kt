@@ -45,6 +45,9 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Forum
 import com.example.serena.ui.screens.SelfAssessment
 import com.example.serena.ui.screens.CelebrationScreen
+import com.example.serena.ui.screens.PacerMode
+import com.example.serena.ui.screens.PacerScreen
+import com.example.serena.ui.screens.ThinkScreen
 import com.example.serena.ui.screens.SelfAssessmentScreen
 import com.example.serena.ui.screens.TalkScreen
 import com.example.serena.ui.screens.PullOutScreen
@@ -83,12 +86,21 @@ class MainActivity : ComponentActivity() {
                 if (dao.countExercises() == 0) {
                     dao.insertAll(seedExercises())
                 }
+                // Lista nueva: esconde repetidos, renombra y agrega Alargar, Contacto suave y Pensar distinto
+                com.example.serena.data.ExerciseCatalog.sync(dao)
                 // "Hecho" significa hecho HOY: se calcula con las practicas de hoy,
                 // asi cada manana todos los ejercicios vuelven a estar pendientes.
                 val doneToday = db.practiceSessionDao()
                     .exerciseIdsPracticedSince(ProgressCalculator.startOfDay())
                     .toSet()
-                exercises = dao.getAllExercises().map { it.copy(completed = it.id in doneToday) }
+                // Los semanales (Mirate) cuentan como hechos durante 7 dias
+                val doneThisWeek = db.practiceSessionDao()
+                    .exerciseIdsPracticedSince(ProgressCalculator.startOfDay() - 6L * 24 * 60 * 60 * 1000)
+                    .toSet()
+                exercises = com.example.serena.data.ExerciseCatalog.visible(dao.getAllExercises()).map {
+                    val done = if (it.shortName in com.example.serena.data.ExerciseCatalog.weekly) it.id in doneThisWeek else it.id in doneToday
+                    it.copy(completed = done)
+                }
             }
 
             // Al terminar un ejercicio (finished != null) se pasa a la autoevaluacion;
@@ -386,6 +398,12 @@ private fun navColors() = NavigationBarItemDefaults.colors(
 /** Elige la pantalla que corresponde a cada ejercicio. */
 @Composable
 private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFinish: (ExerciseEntity?) -> Unit) {
+    // Los ejercicios nuevos tienen su propia pantalla
+    when (exercise.shortName) {
+        "Alargar" -> { PacerScreen(exercise = exercise, mode = PacerMode.ALARGAR, onFinish = onFinish, content = content); return }
+        "Contacto" -> { PacerScreen(exercise = exercise, mode = PacerMode.CONTACTO, onFinish = onFinish, content = content); return }
+        "Pensar" -> { ThinkScreen(exercise = exercise, onFinish = onFinish, situation = content.firstOrNull()); return }
+    }
     when (exercise.category) {
         ExerciseCategory.RESPIRACION -> BreathingScreen(exercise = exercise, onFinish = onFinish)
         ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {

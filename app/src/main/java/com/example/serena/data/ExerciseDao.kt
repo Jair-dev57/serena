@@ -14,4 +14,10 @@ interface ExerciseDao {
 
     @Query("SELECT COUNT(*) FROM exercises")
     suspend fun countExercises(): Int
+
+    @Query("SELECT COUNT(*) FROM exercises WHERE shortName = :shortName")
+    suspend fun countByShortName(shortName: String): Int
+
+    @Query("UPDATE exercises SET name = :name, description = :description, durationMinutes = :minutes WHERE shortName = :shortName")
+    suspend fun updateInfo(shortName: String, name: String, description: String, minutes: Int)
 }

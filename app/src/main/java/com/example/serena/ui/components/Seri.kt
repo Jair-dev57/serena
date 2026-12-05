@@ -34,7 +34,7 @@ import com.example.serena.data.ExerciseEntity
  * que muestra con su cuerpo cómo se hace cada ejercicio.
  * Se dibuja con código (sin imágenes), en una cuadrícula de 160 x 140.
  */
-enum class SeriPose { HOLA, RESPIRA, SUAVE, ALARGA, LEE, LLAMA, MICROFONO, QUIETO }
+enum class SeriPose { HOLA, RESPIRA, SUAVE, ALARGA, LEE, LLAMA, MICROFONO, PIENSA, QUIETO }
 
 val SeriMenta = Color(0xFF7FD1AE)
 val SeriDorado = Color(0xFFE9C46A)
@@ -47,7 +47,9 @@ fun seriPoseFor(exercise: ExerciseEntity): SeriPose = when (exercise.shortName) 
     "Sosten" -> SeriPose.RESPIRA
     "Inicio" -> SeriPose.SUAVE
     "Lectura", "Metronomo" -> SeriPose.LEE
-    "Ritmo", "PullOut" -> SeriPose.ALARGA
+    "Ritmo", "PullOut", "Alargar" -> SeriPose.ALARGA
+    "Contacto" -> SeriPose.SUAVE
+    "Pensar" -> SeriPose.PIENSA
     "Charla" -> SeriPose.MICROFONO
     "Escaneo" -> SeriPose.HOLA
     else -> SeriPose.QUIETO
@@ -61,6 +63,9 @@ fun friendlyName(exercise: ExerciseEntity): String = when (exercise.shortName) {
     "Inicio" -> "Inicio suave"
     "Charla" -> "Conversar"
     "Metronomo" -> "Leer con ritmo"
+    "Alargar" -> "Alargar"
+    "Contacto" -> "Contacto suave"
+    "Pensar" -> "Pensar distinto"
     "PullOut" -> "Soltar bloqueo"
     "Escaneo" -> "Mírate"
     else -> exercise.name
@@ -162,9 +167,10 @@ private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice:
         SeriPose.LEE -> quad(108f, 80f, 106f, 90f, 96f, 92f)
         SeriPose.LLAMA -> quad(108f, 80f, 122f, 76f, 116f, 60f)
         SeriPose.MICROFONO -> quad(108f, 82f, 110f, 92f, 102f, 92f)
+        SeriPose.PIENSA -> quad(108f, 84f, 106f, 94f, 90f, 84f)
         else -> quad(108f, 80f, 118f, 88f, 116f, 98f)
     }
-    val armsInFront = pose == SeriPose.RESPIRA || pose == SeriPose.LEE
+    val armsInFront = pose == SeriPose.RESPIRA || pose == SeriPose.LEE || pose == SeriPose.PIENSA
     if (!armsInFront) {
         limb(leftArm, body)
         limb(rightArm, body)
@@ -187,6 +193,10 @@ private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice:
         SeriPose.LEE -> {
             drawCircle(Oscuro, 4f, Offset(70f, 66f))
             drawCircle(Oscuro, 4f, Offset(90f, 66f))
+        }
+        SeriPose.PIENSA -> {
+            drawCircle(Oscuro, 4f, Offset(73f, 59f))
+            drawCircle(Oscuro, 4f, Offset(93f, 59f))
         }
         else -> {
             drawCircle(Oscuro, 4f, Offset(70f, 62f))
@@ -257,6 +267,11 @@ private fun DrawScope.drawSeri(pose: SeriPose, body: Color, belly: Float, voice:
             drawCircle(Color(0xFFEDEDED), 6f, Offset(93f, 77f))
             limb(quad(116f, 60f, 120f, 57f, 124f, 54f), SeriDorado.copy(alpha = waveAlpha), 2.5f)
             limb(quad(118f, 70f, 123f, 70f, 128f, 70f), SeriDorado.copy(alpha = waveAlpha), 2.5f)
+        }
+        SeriPose.PIENSA -> {
+            drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 3f, Offset(118f, 46f))
+            drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 5f, Offset(127f, 35f))
+            drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 9f, Offset(140f, 20f))
         }
         SeriPose.LEE, SeriPose.QUIETO -> Unit
     }
