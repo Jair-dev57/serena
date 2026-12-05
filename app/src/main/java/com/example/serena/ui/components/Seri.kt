@@ -45,7 +45,8 @@ enum class SeriStage(val label: String, val fromDays: Int) {
     BROTE("Brote", 0),
     CRECIENDO("Creciendo", 5),
     FUERTE("Fuerte", 12),
-    SUPER("Súper Seri", 20);
+    SUPER("Súper Seri", 20),
+    LEGENDARIO("Seri Legendario", 30);
 
     val next: SeriStage? get() = entries.getOrNull(ordinal + 1)
 
@@ -54,9 +55,25 @@ enum class SeriStage(val label: String, val fromDays: Int) {
     }
 }
 
-/** La etapa de Seri y los días practicados este mes, para toda la app. */
+/** Cómo se siente Seri: débil tras 5 días sin practicar, dormido tras 10 (y vuelve a Brote). */
+enum class SeriMood {
+    NORMAL, DEBIL, DORMIDO;
+
+    companion object {
+        fun forDaysSince(daysSinceLast: Int?): SeriMood = when {
+            daysSinceLast == null -> NORMAL
+            daysSinceLast >= 10 -> DORMIDO
+            daysSinceLast >= 5 -> DEBIL
+            else -> NORMAL
+        }
+    }
+}
+
+/** La etapa de Seri, cómo se siente y los días que cuentan este mes, para toda la app. */
 val LocalSeriStage = compositionLocalOf { SeriStage.FUERTE }
+val LocalSeriMood = compositionLocalOf { SeriMood.NORMAL }
 val LocalSeriDays = compositionLocalOf { 0 }
+val LocalSeriDaysSince = compositionLocalOf<Int?> { null }
 
 val SeriMenta = Color(0xFF7FD1AE)
 val SeriDorado = Color(0xFFE9C46A)
@@ -107,7 +124,8 @@ fun Seri(
     animate: Boolean = true,
     bellyScale: Float? = null,
     voice: Float? = null,
-    stage: SeriStage = LocalSeriStage.current
+    stage: SeriStage = LocalSeriStage.current,
+    mood: SeriMood = LocalSeriMood.current
 ) {
     val transition = rememberInfiniteTransition(label = "seri")
     val bob by transition.animateFloat(
@@ -121,6 +139,12 @@ fun Seri(
         targetValue = if (animate) 1.3f else 1f,
         animationSpec = infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "breath"
+    )
+    val flame by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (animate) 1.08f else 1f,
+        animationSpec = infiniteRepeatable(tween(600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "flame"
     )
     val ribbon by transition.animateFloat(
         initialValue = 0.05f,
@@ -136,7 +160,7 @@ fun Seri(
         val s = this.size.width / 160f
         scale(scale = s, pivot = Offset.Zero) {
             translate(top = bob) {
-                drawSeri(pose, body, belly, voice, ribbonProgress, stage)
+                drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame)
             }
         }
     }
@@ -159,15 +183,59 @@ private fun quad(x0: Float, y0: Float, cx: Float, cy: Float, x1: Float, y1: Floa
 private fun DrawScope.limb(path: Path, color: Color, width: Float = 9f) =
     drawPath(path, color, style = Stroke(width = width, cap = StrokeCap.Round))
 
-private fun DrawScope.drawSeri(pose: SeriPose, bodyIn: Color, belly: Float, voice: Float?, ribbon: Float, stage: SeriStage) {
-    // Tamaño según la etapa: Brote es delgado y bajito; Súper Seri es grande y robusto
-    val w = when (stage) { SeriStage.BROTE -> 48f; SeriStage.CRECIENDO -> 54f; SeriStage.FUERTE -> 60f; SeriStage.SUPER -> 66f }
-    val top = when (stage) { SeriStage.BROTE -> 44f; SeriStage.CRECIENDO -> 39f; SeriStage.FUERTE -> 34f; SeriStage.SUPER -> 30f }
+private fun DrawScope.drawSeri(
+    pose: SeriPose,
+    bodyIn: Color,
+    belly: Float,
+    voice: Float?,
+    ribbon: Float,
+    stageIn: SeriStage,
+    mood: SeriMood,
+    flame: Float
+) {
+    // Débil o dormido: se ve flaco aunque haya crecido; las llamas y la flor se apagan
+    val stage = if (mood == SeriMood.NORMAL) stageIn else SeriStage.BROTE
+    val legend = stage == SeriStage.LEGENDARIO
+    // Tamaño según la etapa: Brote es delgado y bajito; Súper y Legendario son grandes y robustos
+    val w = when (stage) {
+        SeriStage.BROTE -> if (mood == SeriMood.NORMAL) 48f else 46f
+        SeriStage.CRECIENDO -> 54f; SeriStage.FUERTE -> 60f; SeriStage.SUPER -> 66f; SeriStage.LEGENDARIO -> 70f
+    }
+    val top = when (stage) {
+        SeriStage.BROTE -> 44f; SeriStage.CRECIENDO -> 39f; SeriStage.FUERTE -> 34f; SeriStage.SUPER -> 30f; SeriStage.LEGENDARIO -> 28f
+    }
     val dx = (w - 60f) / 2f
-    val armWidth = when (stage) { SeriStage.BROTE -> 7f; SeriStage.SUPER -> 11f; else -> 9f }
-    val sproutScale = when (stage) { SeriStage.BROTE -> 0.55f; SeriStage.CRECIENDO -> 0.8f; SeriStage.FUERTE -> 1f; SeriStage.SUPER -> 1.2f }
-    val body = if (bodyIn == SeriMenta && stage == SeriStage.BROTE) Color(0xFFA8DCC5) else bodyIn
+    val armWidth = when (stage) { SeriStage.BROTE -> if (mood == SeriMood.NORMAL) 7f else 6f; SeriStage.SUPER -> 11f; SeriStage.LEGENDARIO -> 12f; else -> 9f }
+    val sproutScale = when (stage) {
+        SeriStage.BROTE -> 0.55f; SeriStage.CRECIENDO -> 0.8f; SeriStage.FUERTE -> 1f; SeriStage.SUPER -> 1.2f; SeriStage.LEGENDARIO -> 1.3f
+    }
+    val isMint = bodyIn == SeriMenta
+    val body = when {
+        !isMint -> bodyIn
+        mood == SeriMood.DORMIDO -> Color(0xFF6E7A75)
+        mood == SeriMood.DEBIL -> Color(0xFF8FB8A6)
+        stage == SeriStage.BROTE -> Color(0xFFA8DCC5)
+        else -> bodyIn
+    }
 
+    if (legend) {
+        // Llamas de energía doradas que se mueven
+        val flames = Path().apply {
+            moveTo(24f, 118f); cubicTo(10f, 90f, 30f, 70f, 22f, 40f); cubicTo(40f, 60f, 44f, 30f, 50f, 10f)
+            cubicTo(58f, 34f, 70f, 28f, 80f, 2f); cubicTo(90f, 28f, 102f, 34f, 110f, 10f)
+            cubicTo(116f, 30f, 120f, 60f, 138f, 40f); cubicTo(130f, 70f, 150f, 90f, 136f, 118f); close()
+        }
+        drawOval(SeriDorado.copy(alpha = 0.16f), topLeft = Offset(8f, 10f), size = Size(144f, 132f))
+        scale(scaleX = 2f - flame, scaleY = flame, pivot = Offset(80f, 118f)) {
+            drawPath(flames, SeriDorado.copy(alpha = 0.35f))
+        }
+        scale(scaleX = 1f, scaleY = 2f - flame + 0.04f, pivot = Offset(80f, 118f)) {
+            drawPath(flames, Color(0xFFF5D98A).copy(alpha = 0.25f))
+        }
+        listOf(Offset(14f, 30f), Offset(148f, 26f), Offset(150f, 80f), Offset(8f, 74f)).forEach {
+            drawCircle(Color(0xFFFFF8DC), 2.5f, it)
+        }
+    }
     if (stage == SeriStage.SUPER) {
         // Brillo dorado y chispas
         drawCircle(SeriDorado.copy(alpha = 0.12f), 66f, Offset(80f, 74f))
@@ -192,10 +260,20 @@ private fun DrawScope.drawSeri(pose: SeriPose, bodyIn: Color, belly: Float, voic
         quadraticTo(84f, 20f, 80f, 34f)
         close()
     }
-    translate(top = top - 34f) {
+    if (mood != SeriMood.NORMAL) {
+        // Brote caído y sin color
+        val wilted = if (mood == SeriMood.DORMIDO) Color(0xFF8A7B5A) else Color(0xFF8FAE7F)
+        translate(top = top - 34f) {
+            drawPath(Path().apply { moveTo(80f, 34f); quadraticTo(82f, 24f, 92f, 26f); quadraticTo(88f, 32f, 80f, 34f); close() }, wilted)
+            drawPath(Path().apply { moveTo(80f, 34f); quadraticTo(86f, 30f, 94f, 40f); quadraticTo(86f, 40f, 80f, 34f); close() }, wilted)
+        }
+    } else translate(top = top - 34f) {
         scale(sproutScale, pivot = Offset(80f, 34f)) {
             drawPath(sprout, Brote)
-            if (stage == SeriStage.SUPER) {
+            if (legend) {
+                drawPath(Path().apply { moveTo(80f, 22f); quadraticTo(70f, 8f, 78f, -2f); quadraticTo(84f, 6f, 80f, 22f); close() }, SeriDorado)
+            }
+            if (stage == SeriStage.SUPER || legend) {
                 // Flor dorada en el brote
                 listOf(Offset(0f, -5f), Offset(5f, -1.5f), Offset(3f, 4.5f), Offset(-3f, 4.5f), Offset(-5f, -1.5f)).forEach {
                     drawCircle(SeriDorado, 3.2f, Offset(80f, 12f) + it)
@@ -231,11 +309,21 @@ private fun DrawScope.drawSeri(pose: SeriPose, bodyIn: Color, belly: Float, voic
     val bw = 17f * belly * (w / 60f)
     val bh = 12f * belly
     drawOval(bellyColor, topLeft = Offset(80f - bw, 96f - bh), size = Size(bw * 2, bh * 2))
+    if (legend) {
+        val star = Path().apply {
+            moveTo(80f, 88f); lineTo(83f, 94f); lineTo(89f, 95f); lineTo(84.5f, 99f); lineTo(85.7f, 105f)
+            lineTo(80f, 102f); lineTo(74.3f, 105f); lineTo(75.5f, 99f); lineTo(71f, 95f); lineTo(77f, 94f); close()
+        }
+        drawPath(star, SeriDorado)
+    }
     drawOval(feet, topLeft = Offset(59f, 112f), size = Size(18f, 8f))
     drawOval(feet, topLeft = Offset(83f, 112f), size = Size(18f, 8f))
 
     // Ojos
-    when (pose) {
+    if (mood == SeriMood.DORMIDO) {
+        limb(quad(66f, 63f, 70f, 66f, 74f, 63f), Oscuro, 2.5f)
+        limb(quad(86f, 63f, 90f, 66f, 94f, 63f), Oscuro, 2.5f)
+    } else when (pose) {
         SeriPose.RESPIRA -> {
             limb(quad(66f, 62f, 70f, 65f, 74f, 62f), Oscuro, 2.5f)
             limb(quad(86f, 62f, 90f, 65f, 94f, 62f), Oscuro, 2.5f)
@@ -252,6 +340,18 @@ private fun DrawScope.drawSeri(pose: SeriPose, bodyIn: Color, belly: Float, voic
             drawCircle(Oscuro, 4f, Offset(70f, 62f))
             drawCircle(Oscuro, 4f, Offset(90f, 62f))
         }
+    }
+
+    if (mood == SeriMood.DEBIL) {
+        // Párpados cansados y una gotita de sudor
+        drawLine(body, Offset(64f, 58.5f), Offset(76f, 58.5f), strokeWidth = 4f)
+        drawLine(body, Offset(84f, 58.5f), Offset(96f, 58.5f), strokeWidth = 4f)
+        drawPath(Path().apply { moveTo(104f, 50f); quadraticTo(108f, 57f, 104f, 59f); quadraticTo(100f, 57f, 104f, 50f); close() }, Color(0xFF9FD3F0))
+    }
+    if (legend && mood == SeriMood.NORMAL) {
+        // Cejas de decidido
+        drawLine(Oscuro, Offset(63f, 53f), Offset(75f, 57f), strokeWidth = 2.8f, cap = StrokeCap.Round)
+        drawLine(Oscuro, Offset(97f, 53f), Offset(85f, 57f), strokeWidth = 2.8f, cap = StrokeCap.Round)
     }
 
     // Mejillas
@@ -324,5 +424,11 @@ private fun DrawScope.drawSeri(pose: SeriPose, bodyIn: Color, belly: Float, voic
             drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 9f, Offset(140f, 20f))
         }
         SeriPose.LEE, SeriPose.QUIETO -> Unit
+    }
+    if (mood == SeriMood.DORMIDO) {
+        // "Z z" dibujadas con líneas
+        val z = Color(0xFF9DA29F)
+        drawPath(Path().apply { moveTo(114f, 28f); lineTo(126f, 28f); lineTo(114f, 40f); lineTo(126f, 40f) }, z, style = Stroke(width = 2.5f, cap = StrokeCap.Round))
+        drawPath(Path().apply { moveTo(130f, 16f); lineTo(137f, 16f); lineTo(130f, 23f); lineTo(137f, 23f) }, z, style = Stroke(width = 2f, cap = StrokeCap.Round))
     }
 }

@@ -48,6 +48,9 @@ import com.example.serena.ui.screens.CelebrationScreen
 import com.example.serena.ui.components.LocalSeriDays
 import com.example.serena.ui.components.LocalSeriStage
 import com.example.serena.ui.components.SeriStage
+import com.example.serena.ui.components.SeriMood
+import com.example.serena.ui.components.LocalSeriMood
+import com.example.serena.ui.components.LocalSeriDaysSince
 import com.example.serena.ui.screens.PacerMode
 import com.example.serena.ui.screens.PacerScreen
 import com.example.serena.ui.screens.ThinkScreen
@@ -85,8 +88,9 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val dao = db.exerciseDao()
 
-            // Días practicados este mes: Seri crece con ellos
+            // Días practicados este mes (Seri crece con ellos) y días sin practicar (se debilita o se duerme)
             var monthDays by remember { mutableStateOf(0) }
+            var daysSinceLast by remember { mutableStateOf<Int?>(null) }
 
             suspend fun reload() {
                 if (dao.countExercises() == 0) {
@@ -103,7 +107,9 @@ class MainActivity : ComponentActivity() {
                 val doneThisWeek = db.practiceSessionDao()
                     .exerciseIdsPracticedSince(ProgressCalculator.startOfDay() - 6L * 24 * 60 * 60 * 1000)
                     .toSet()
-                monthDays = ProgressCalculator.daysPracticedThisMonth(db.practiceSessionDao().getAll())
+                val growth = ProgressCalculator.seriGrowth(db.practiceSessionDao().getAll())
+                monthDays = growth.days
+                daysSinceLast = growth.daysSinceLast
                 exercises = com.example.serena.data.ExerciseCatalog.visible(dao.getAllExercises()).map {
                     val done = if (it.shortName in com.example.serena.data.ExerciseCatalog.weekly) it.id in doneThisWeek else it.id in doneToday
                     it.copy(completed = done)
@@ -239,7 +245,9 @@ class MainActivity : ComponentActivity() {
             SerenaTheme {
                 CompositionLocalProvider(
                     LocalSeriStage provides SeriStage.forDays(monthDays),
-                    LocalSeriDays provides monthDays
+                    LocalSeriMood provides SeriMood.forDaysSince(daysSinceLast),
+                    LocalSeriDays provides monthDays,
+                    LocalSeriDaysSince provides daysSinceLast
                 ) {
                 val user = currentUser
 

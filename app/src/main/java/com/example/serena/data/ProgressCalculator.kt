@@ -83,6 +83,31 @@ object ProgressCalculator {
             .count { (key, days) -> key != current && days.size >= minDays }
     }
 
+    /**
+     * Cómo está Seri hoy.
+     * @param days días de práctica que cuentan para crecer (este mes, y después del último descanso de 10+ días)
+     * @param daysSinceLast días desde la última práctica (0 = hoy; null = nunca ha practicado)
+     */
+    data class SeriGrowth(val days: Int, val daysSinceLast: Int?)
+
+    fun seriGrowth(sessions: List<PracticeSessionEntity>, now: Long = System.currentTimeMillis()): SeriGrowth {
+        val dayMs = 24L * 60 * 60 * 1000
+        val days = sessions.map { startOfDay(it.completedAt) }.toSet().sorted()
+        if (days.isEmpty()) return SeriGrowth(0, null)
+        val today = startOfDay(now)
+        val since = Math.round((today - days.last()).toDouble() / dayMs).toInt()
+        // 10 días o más sin practicar: Seri se durmió y vuelve a empezar como Brote
+        if (since >= 10) return SeriGrowth(0, since)
+        var start = 0
+        for (i in 1 until days.size) {
+            val gap = Math.round((days[i] - days[i - 1]).toDouble() / dayMs).toInt() - 1
+            if (gap >= 10) start = i
+        }
+        val key = monthKey(now)
+        val counted = days.drop(start).count { monthKey(it) == key }
+        return SeriGrowth(counted, since)
+    }
+
     private fun monthKey(millis: Long): Int {
         val cal = Calendar.getInstance()
         cal.timeInMillis = millis

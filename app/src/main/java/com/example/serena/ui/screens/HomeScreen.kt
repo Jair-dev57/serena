@@ -54,6 +54,9 @@ import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.components.LocalSeriDays
 import com.example.serena.ui.components.LocalSeriStage
+import com.example.serena.ui.components.LocalSeriMood
+import com.example.serena.ui.components.LocalSeriDaysSince
+import com.example.serena.ui.components.SeriMood
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -165,26 +168,27 @@ fun HomeScreen(
             )
             Seri(SeriPose.ALARGA, size = 200.dp)
         }
-        // Etapa de Seri: crece con los días que practicas este mes
+        // Etapa de Seri: crece con los días que practicas este mes; se debilita o se duerme si no practicas
         val stage = LocalSeriStage.current
+        val mood = LocalSeriMood.current
         val monthDays = LocalSeriDays.current
+        val daysSince = LocalSeriDaysSince.current ?: 0
+        val next = stage.next
+        val (line1, line2) = when (mood) {
+            SeriMood.DORMIDO -> "Seri está dormido" to "Practica hoy para despertarlo"
+            SeriMood.DEBIL -> "Seri está débil" to "Llevas $daysSince días sin practicar. A los 10 se duerme."
+            SeriMood.NORMAL -> "${stage.label}  ·  $monthDays ${if (monthDays == 1) "día" else "días"} este mes" to
+                (if (next != null) "Faltan ${next.fromDays - monthDays} para que Seri sea ${next.label}" else "¡Seri está al máximo este mes!")
+        }
         Text(
-            "${stage.label}  ·  $monthDays ${if (monthDays == 1) "día" else "días"} este mes",
-            color = TextPrimary,
+            line1,
+            color = if (mood == SeriMood.NORMAL) TextPrimary else OrangeStreak,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        val next = stage.next
-        Text(
-            if (next != null) "Faltan ${next.fromDays - monthDays} para que Seri sea ${next.label}"
-            else "¡Seri está al máximo este mes!",
-            color = TextSecondary,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Text(line2, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(12.dp))
 
         // El único botón grande

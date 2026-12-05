@@ -52,7 +52,7 @@ fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
         val sessions = AppDatabase.getInstance(context).practiceSessionDao().getAll()
         streak = ProgressCalculator.getStreakDays(sessions)
         // Si hoy Seri llegó a una etapa nueva, se celebra
-        val monthDays = ProgressCalculator.daysPracticedThisMonth(sessions)
+        val monthDays = ProgressCalculator.seriGrowth(sessions).days
         val stage = SeriStage.forDays(monthDays)
         if (stage != SeriStage.BROTE && monthDays == stage.fromDays) grewTo = stage
     }
