@@ -199,11 +199,16 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Title("Esto fue lo que noté", 22)
                         Spacer(Modifier.height(12.dp))
                         LevelCard(Welcome.level(a, voice), Welcome.levelPosition(a, voice))
+                        Text(
+                            "Sale de tus respuestas (afectación ${a.impact}/10, ansiedad ${a.anxiety}/10)" +
+                                if (voice != null && voice.usable) " y de lo medido en tu video." else ".",
+                            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                        )
                         Spacer(Modifier.height(12.dp))
                         if (voice == null) {
                             Text("Midiendo tu voz…", color = BlueAccent, fontSize = 13.sp)
                         } else {
-                            VoiceReportBlock(voice, entry?.gestures, entry?.text)
+                            VoiceReportBlock(voice, entry?.gestures, entry?.text, entry?.path)
                             if (entry?.gestures == null && voice.usable && waited < 120) {
                                 Spacer(Modifier.height(6.dp))
                                 Text("Mirando tus gestos…", color = BlueAccent, fontSize = 13.sp)

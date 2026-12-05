@@ -1,6 +1,17 @@
 package com.example.serena.ui.screens
 
+import android.net.Uri
+import android.widget.VideoView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.viewinterop.AndroidView
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,7 +47,13 @@ fun eventText(e: VoiceEvent): String = when (e.type) {
 
 /** Lo que se midió en la voz de un video: números, línea de tiempo y los momentos marcados. */
 @Composable
-fun VoiceReportBlock(m: VoiceMetrics, gestures: com.example.serena.data.voice.GestureSummary? = null, text: com.example.serena.data.voice.VoiceStore.ReportText? = null) {
+fun VoiceReportBlock(
+    m: VoiceMetrics,
+    gestures: com.example.serena.data.voice.GestureSummary? = null,
+    text: com.example.serena.data.voice.VoiceStore.ReportText? = null,
+    videoPath: String? = null
+) {
+    var watching by remember { mutableStateOf<VoiceEvent?>(null) }
     if (!m.usable) {
         Text(m.note ?: "No pude medir tu voz.", color = OrangeStreak, fontSize = 13.sp)
         return
@@ -62,7 +79,9 @@ fun VoiceReportBlock(m: VoiceMetrics, gestures: com.example.serena.data.voice.Ge
         Spacer(Modifier.height(8.dp))
         marked.forEach {
             val tags = gestures?.perEvent?.firstOrNull { g -> g.startSec == it.startSec }?.tags.orEmpty()
-            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 3.dp).then(if (videoPath != null) Modifier.clickable { watching = it } else Modifier)
+            ) {
                 Text(clock(it.startSec), color = Rojo, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp))
                 Column {
                     Text(eventText(it), color = TextPrimary, fontSize = 13.sp)
@@ -71,6 +90,10 @@ fun VoiceReportBlock(m: VoiceMetrics, gestures: com.example.serena.data.voice.Ge
             }
         }
     }
+    if (videoPath != null && marked.isNotEmpty()) {
+        Text("Toca un momento para verlo en tu video y comprobar si está bien marcado.", color = BlueAccent, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+    watching?.let { ev -> MomentPlayer(videoPath!!, ev) { watching = null } }
     if (gestures != null && !gestures.usable && gestures.note != null) {
         Spacer(Modifier.height(6.dp))
         Text(gestures.note, color = OrangeStreak, fontSize = 12.sp)
@@ -123,4 +146,27 @@ private fun Timeline(m: VoiceMetrics) {
             drawCircle(Rojo, 5f, Offset(x, size.height - 8f))
         }
     }
+}
+
+/** Reproduce el video desde un momento marcado (un poco antes), para comprobar si la marca es correcta. */
+@Composable
+private fun MomentPlayer(path: String, ev: VoiceEvent, onClose: () -> Unit) {
+    val start = (ev.startSec - 1.5f).coerceAtLeast(0f)
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = BgCard,
+        title = { Text("${clock(ev.startSec)} · ${eventText(ev)}", color = TextPrimary, fontSize = 15.sp) },
+        text = {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(340.dp),
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoURI(Uri.fromFile(File(path)))
+                        setOnPreparedListener { seekTo((start * 1000).toInt()); start() }
+                    }
+                }
+            )
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Cerrar", color = BlueAccent) } }
+    )
 }

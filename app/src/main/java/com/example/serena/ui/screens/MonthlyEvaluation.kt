@@ -170,7 +170,7 @@ private fun CompareDialog(
                         color = TextPrimary, fontSize = 13.sp
                     )
                 }
-                measured.lastOrNull()?.let { VoiceReportBlock(it.metrics, it.gestures, it.text) }
+                measured.lastOrNull()?.let { VoiceReportBlock(it.metrics, it.gestures, it.text, it.path) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (firstVideo != null) {
                         VideoChip("Video ${shortDate(firstVideo.createdAt)}", playing == firstVideo.filePath, Modifier.weight(1f)) {
