@@ -130,6 +130,12 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(6.dp))
             Text("Esta semana: $theme", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
+        // La meta que eligió en la bienvenida
+        val goal = Welcome.goal(androidx.compose.ui.platform.LocalContext.current)
+        if (goal != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("Tu meta: $goal", color = TextSecondary, fontSize = 13.sp)
+        }
         Spacer(modifier = Modifier.height(24.dp))
 
         // Globo de Seri

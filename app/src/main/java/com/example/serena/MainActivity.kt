@@ -85,6 +85,8 @@ class MainActivity : ComponentActivity() {
             var currentUser by remember { mutableStateOf<UserEntity?>(null) }
             var sessionChecked by remember { mutableStateOf(false) }
             var showRegister by remember { mutableStateOf(false) }
+            // Bienvenida de Seri: se ve una sola vez
+            var welcomeSeen by remember { mutableStateOf(com.example.serena.ui.screens.Welcome.seen(applicationContext)) }
             val scope = rememberCoroutineScope()
             val dao = db.exerciseDao()
 
@@ -258,6 +260,11 @@ class MainActivity : ComponentActivity() {
                 }
                 if (!sessionChecked) {
                     Box(modifier = Modifier.fillMaxSize().background(BgPage))
+                } else if (!welcomeSeen) {
+                    com.example.serena.ui.screens.WelcomeScreen(onDone = {
+                        welcomeSeen = true
+                        if (currentUser == null) showRegister = true
+                    })
                 } else if (user == null) {
                     if (showRegister) {
                         RegisterScreen(
