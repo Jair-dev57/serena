@@ -20,7 +20,7 @@ Abre el navegador, entras o creas tu cuenta de la consola y apruebas. Alternativ
 clave en https://platform.claude.com/settings/keys y antes de `./gradlew run` escribe
 `export ANTHROPIC_API_KEY=tu-clave` (nunca la subas a GitHub ni la pegues en un chat).
 
-Modelo: por defecto `claude-opus-5-5`. Para gastar menos: `export SERENA_MODELO=claude-haiku-5-5`.
+Modelo: por defecto `claude-haiku-5-5` (el más barato). Para mejor calidad: `export SERENA_MODELO=claude-opus-5-5`.
 
 Tus niveles y resultados se guardan en `server/datos/serena.json` (no se sube a GitHub).
 

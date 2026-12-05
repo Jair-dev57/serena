@@ -37,10 +37,10 @@ fun interface EscritorDeContenido {
  *
  * Credenciales: en el computador donde corre el servidor, `ant auth login`
  * (o la variable ANTHROPIC_API_KEY). Si no hay, devuelve null y la sesion usa el respaldo.
- * Modelo: variable SERENA_MODELO (por defecto claude-opus-5-5).
+ * Modelo: variable SERENA_MODELO (por defecto claude-haiku-5-5, el mas barato).
  */
 class EscritorClaude(
-    private val modelo: String = System.getenv("SERENA_MODELO")?.takeIf { it.isNotBlank() } ?: "claude-opus-5-5"
+    private val modelo: String = System.getenv("SERENA_MODELO")?.takeIf { it.isNotBlank() } ?: "claude-haiku-5-5"
 ) : EscritorDeContenido {
     private val log = LoggerFactory.getLogger("Claude")
     private val cliente: AnthropicClient? by lazy {
