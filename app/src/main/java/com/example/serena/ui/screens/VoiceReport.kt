@@ -1,7 +1,11 @@
 package com.example.serena.ui.screens
 
-import android.net.Uri
-import android.widget.VideoView
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.os.Build
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
@@ -195,12 +199,23 @@ private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBac
             Canvas(Modifier.fillMaxWidth().aspectRatio(sn.bitmap.width / sn.bitmap.height.toFloat()).clip(RoundedCornerShape(14.dp))) {
                 drawImage(img, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
                 val k = size.width / sn.bitmap.width
-                fun dots(name: String, color: Color, r: Float) =
-                    sn.groups[name].orEmpty().forEach { drawCircle(color, r, Offset(it.x * k, it.y * k)) }
-                dots("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.6f), 3f)
-                dots("cejas", if (marked("cejas")) gold else BlueAccent, 4f)
-                dots("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 4f)
-                dots("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 4f)
+                // Cada zona se dibuja con trazo fino, puntos y puntos intermedios (más densa y fácil de ver)
+                fun zone(name: String, color: Color, r: Float, closed: Boolean) {
+                    sn.groups[name].orEmpty().forEach { line ->
+                        val pts = line.map { Offset(it.x * k, it.y * k) }
+                        for (i in 0 until pts.size - 1) {
+                            drawLine(color.copy(alpha = 0.55f), pts[i], pts[i + 1], strokeWidth = 2f)
+                            drawCircle(color, r * 0.6f, Offset((pts[i].x + pts[i + 1].x) / 2f, (pts[i].y + pts[i + 1].y) / 2f))
+                        }
+                        if (closed && pts.size > 2) drawLine(color.copy(alpha = 0.55f), pts.last(), pts.first(), strokeWidth = 2f)
+                        pts.forEach { drawCircle(color, r, it) }
+                    }
+                }
+                zone("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.7f), 4f, true)
+                zone("nariz", BlueAccent.copy(alpha = 0.8f), 3.5f, false)
+                zone("cejas", if (marked("cejas")) gold else BlueAccent, 5f, false)
+                zone("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 5f, true)
+                zone("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 5f, true)
             }
             Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
         } else if (!loaded) {
@@ -211,26 +226,56 @@ private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBac
         if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
         else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
         var replay by remember { mutableStateOf(0) }
-        key(replay) {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(300.dp),
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        // Dentro de una lista que se mueve, el video necesita ir en capa propia o se queda congelado
-                        setZOrderMediaOverlay(true)
-                        setVideoURI(Uri.fromFile(File(path)))
-                        setOnPreparedListener { mp ->
-                            // Primero se va al momento y solo cuando llegó se empieza a reproducir (si no, se congela la imagen)
-                            mp.setOnSeekCompleteListener { start() }
-                            val ms = (start * 1000).toInt()
-                            if (android.os.Build.VERSION.SDK_INT >= 26) mp.seekTo(ms.toLong(), android.media.MediaPlayer.SEEK_PREVIOUS_SYNC)
-                            else mp.seekTo(ms)
-                        }
-                    }
-                }
-            )
-        }
+        key(replay) { MomentVideo(path, start) }
         Text("▶ Ver otra vez", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clickable { replay++ }.padding(vertical = 4.dp))
     }
+}
+
+/** Reproduce el video desde [startSec]. Usa TextureView (no SurfaceView) para que no se quede trabado dentro de una lista que se mueve. */
+@Composable
+private fun MomentVideo(path: String, startSec: Float) {
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(300.dp),
+        factory = { ctx ->
+            val tv = TextureView(ctx)
+            var player: MediaPlayer? = null
+            fun fit(vw: Int, vh: Int) {
+                if (vw <= 0 || vh <= 0 || tv.width == 0 || tv.height == 0) return
+                val videoAspect = vw / vh.toFloat()
+                val viewAspect = tv.width / tv.height.toFloat()
+                val m = Matrix()
+                if (videoAspect > viewAspect) m.setScale(1f, viewAspect / videoAspect, tv.width / 2f, tv.height / 2f)
+                else m.setScale(videoAspect / viewAspect, 1f, tv.width / 2f, tv.height / 2f)
+                tv.setTransform(m)
+            }
+            tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                    val p = MediaPlayer()
+                    player = p
+                    try {
+                        p.setDataSource(path)
+                        p.setSurface(Surface(st))
+                        p.setOnVideoSizeChangedListener { _, vw, vh -> fit(vw, vh) }
+                        p.setOnSeekCompleteListener { it.start() }
+                        p.setOnPreparedListener { mp ->
+                            fit(mp.videoWidth, mp.videoHeight)
+                            val ms = (startSec * 1000).toInt()
+                            if (Build.VERSION.SDK_INT >= 26) mp.seekTo(ms.toLong(), MediaPlayer.SEEK_PREVIOUS_SYNC) else mp.seekTo(ms)
+                        }
+                        p.prepareAsync()
+                    } catch (e: Exception) {
+                        p.release(); player = null
+                    }
+                }
+                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    player?.release(); player = null
+                    return true
+                }
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+            }
+            tv
+        }
+    )
 }
