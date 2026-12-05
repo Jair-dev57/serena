@@ -83,7 +83,7 @@ object VoiceStore {
             put("gest", JSONObject().apply {
                 put("usable", g.usable); put("note", g.note ?: ""); put("face", g.facePercent)
                 put("events", JSONArray().also { arr ->
-                    g.perEvent.forEach { ev -> arr.put(JSONArray().put(ev.type.name).put(ev.startSec.toDouble()).put(JSONArray(ev.tags))) }
+                    g.perEvent.forEach { ev -> arr.put(JSONArray().put(ev.type.name).put(ev.startSec.toDouble()).put(JSONArray().also { gs -> ev.gestures.forEach { g -> gs.put(JSONArray().put(g.text).put(g.zone).put(g.level)) } })) }
                 })
             })
         }
@@ -112,7 +112,11 @@ object VoiceStore {
                 perEvent = (0 until arr.length()).map {
                     val ev = arr.getJSONArray(it)
                     val tags = ev.getJSONArray(2)
-                    EventGestures(VoiceEvent.Type.valueOf(ev.getString(0)), ev.getDouble(1).toFloat(), (0 until tags.length()).map { i -> tags.getString(i) })
+                    EventGestures(VoiceEvent.Type.valueOf(ev.getString(0)), ev.getDouble(1).toFloat(), (0 until tags.length()).map { i ->
+                        // Formato nuevo: [texto, zona, nivel]; el viejo era solo texto
+                        val t = tags.optJSONArray(i)
+                        if (t != null) GestureTag(t.getString(0), t.getString(1), t.getInt(2)) else GestureTag(tags.getString(i), "cara", 1)
+                    })
                 }
             )
         }

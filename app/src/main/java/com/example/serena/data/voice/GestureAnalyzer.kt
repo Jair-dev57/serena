@@ -15,7 +15,12 @@ data class FaceFrame(
     val pitch: Float
 )
 
-data class EventGestures(val type: VoiceEvent.Type, val startSec: Float, val tags: List<String>)
+/** Un gesto visto: en qué zona de la cara y qué tanto (1 = medio, 2 = alto). Sin gesto = normal. */
+data class GestureTag(val text: String, val zone: String, val level: Int)
+
+data class EventGestures(val type: VoiceEvent.Type, val startSec: Float, val gestures: List<GestureTag>) {
+    val tags: List<String> get() = gestures.map { it.text }
+}
 
 data class GestureSummary(
     val usable: Boolean,
@@ -86,20 +91,23 @@ object GestureAnalyzer {
         val perEvent = marked.mapIndexed { i, ev ->
             val (from, to) = windows[i]
             val win = frames.filter { it.t in from..to }.sortedBy { it.t }
-            val tags = mutableListOf<String>()
+            val tags = mutableListOf<GestureTag>()
             if (win.size >= 5) {
-                if (baseBrow > 0f && median(win.map { it.browGap }) > baseBrow * 1.15f) tags += "Sube las cejas"
-                if (win.count { it.eyesOpen < CLOSED }.toFloat() / win.size >= 0.4f) tags += "Cierra los ojos con fuerza"
+                val brow = if (baseBrow > 0f) median(win.map { it.browGap }) / baseBrow else 1f
+                if (brow > 1.15f) tags += GestureTag("Sube las cejas", "cejas", if (brow > 1.35f) 2 else 1)
+                val closedFrac = win.count { it.eyesOpen < CLOSED }.toFloat() / win.size
+                if (closedFrac >= 0.4f) tags += GestureTag("Cierra los ojos con fuerza", "ojos", if (closedFrac >= 0.7f) 2 else 1)
                 val closures = closures(win)
                 val dur = (win.last().t - win.first().t).coerceAtLeast(0.5f)
-                if (closures >= 3 && closures / dur > baseBlink * 2f + 0.2f) tags += "Parpadea varias veces"
-                val mouth = median(win.map { it.mouthGap })
+                if (closures >= 3 && closures / dur > baseBlink * 2f + 0.2f) tags += GestureTag("Parpadea varias veces", "ojos", if (closures >= 5) 2 else 1)
+                val mouth = if (baseMouth > 0f) median(win.map { it.mouthGap }) / baseMouth else 1f
                 if (ev.type == VoiceEvent.Type.POSIBLE_BLOQUEO && baseMouth > 0f) {
-                    if (mouth > baseMouth * 1.4f) tags += "Abre la boca y no sale sonido"
-                    else if (mouth < baseMouth * 0.45f && baseMouth > 0.02f) tags += "Aprieta los labios"
+                    if (mouth > 1.4f) tags += GestureTag("Abre la boca y no sale sonido", "labios", if (mouth > 2.0f) 2 else 1)
+                    else if (mouth < 0.45f && baseMouth > 0.02f) tags += GestureTag("Aprieta los labios", "labios", if (mouth < 0.25f) 2 else 1)
                 }
                 val head = headSpeed(win)
-                if (head > maxOf(8f, baseHead * 2.5f)) tags += "Mueve la cabeza"
+                val headLimit = maxOf(8f, baseHead * 2.5f)
+                if (head > headLimit) tags += GestureTag("Mueve la cabeza", "cara", if (head > maxOf(16f, baseHead * 4f)) 2 else 1)
             }
             EventGestures(ev.type, ev.startSec, tags)
         }

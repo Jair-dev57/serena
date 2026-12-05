@@ -78,8 +78,8 @@ fun VoiceReportBlock(
     // El detalle de un momento se muestra aquí mismo (sin abrir otra ventana encima)
     val open = watching
     if (open != null && videoPath != null) {
-        val tags = gestures?.perEvent?.firstOrNull { g -> g.startSec == open.startSec }?.tags.orEmpty()
-        MomentDetail(videoPath, open, tags) { watching = null }
+        val gs = gestures?.perEvent?.firstOrNull { g -> g.startSec == open.startSec }?.gestures.orEmpty()
+        MomentDetail(videoPath, open, gs) { watching = null }
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -179,9 +179,12 @@ private fun Timeline(m: VoiceMetrics) {
     }
 }
 
+private val Verde = Color(0xFF7FD1AE)
+private val Naranja = Color(0xFFF0A040)
+
 /** Un momento marcado: UN solo video con los puntos de la cara moviéndose encima, y los gestos que se vieron. */
 @Composable
-private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBack: () -> Unit) {
+private fun MomentDetail(path: String, ev: VoiceEvent, gestures: List<com.example.serena.data.voice.GestureTag>, onBack: () -> Unit) {
     val start = (ev.startSec - 1.5f).coerceAtLeast(0f)
     val end = minOf(ev.endSec + 1f, start + 6f)
     var track by remember { mutableStateOf<com.example.serena.data.voice.FaceFrames.Track?>(null) }
@@ -197,38 +200,63 @@ private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBac
         if (!loaded) {
             Text("Preparando tu video con los puntos de la cara…", color = BlueAccent, fontSize = 13.sp)
         } else {
-            key(replay) { MomentPlayback(path, start, track, tags) }
+            key(replay) { MomentPlayback(path, start, end, ev, track, gestures) }
             if (track == null || track!!.frames.isEmpty()) {
                 Text("No pude ver tu cara en este tramo, por eso no hay puntos.", color = TextSecondary, fontSize = 12.sp)
-            } else {
-                Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("● Normal", color = Verde, fontSize = 12.sp)
+                Text("● Medio", color = Naranja, fontSize = 12.sp)
+                Text("● Alto", color = Rojo, fontSize = 12.sp)
             }
             Text("▶ Ver otra vez", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { replay++ }.padding(vertical = 4.dp))
         }
-        if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
-        else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
+        if (gestures.isEmpty()) Text("Gestos: ninguno claro en este momento (todo normal).", color = TextSecondary, fontSize = 13.sp)
+        else gestures.forEach {
+            Text("● ${it.text} · ${if (it.level >= 2) "alto" else "medio"}", color = if (it.level >= 2) Rojo else Naranja, fontSize = 14.sp)
+        }
     }
 }
 
 private class PlayerHolder { var player: MediaPlayer? = null }
 
-/** El video y, encima, los puntos de la cara siguiendo cada momento (se mezclan entre fotogramas para que se muevan suave). */
+/** El video y, encima, los puntos de la cara. Verde = normal, naranja = medio, rojo = alto, mientras dura el bloqueo. */
 @Composable
-private fun MomentPlayback(path: String, startSec: Float, track: com.example.serena.data.voice.FaceFrames.Track?, tags: List<String>) {
+private fun MomentPlayback(
+    path: String, startSec: Float, endSec: Float, ev: VoiceEvent,
+    track: com.example.serena.data.voice.FaceFrames.Track?,
+    gestures: List<com.example.serena.data.voice.GestureTag>
+) {
     val holder = remember { PlayerHolder() }
     var posSec by remember { mutableStateOf(startSec) }
     val aspect = if (track != null) track.width / track.height.toFloat() else 0f
-    val gold = Color(0xFFE9C46A)
-    fun marked(vararg words: String) = tags.any { t -> words.any { t.contains(it) } }
+    val loopEnd = (track?.frames?.lastOrNull()?.t ?: endSec) + 0.1f
 
     LaunchedEffect(Unit) {
         while (true) {
             val p = holder.player
-            if (p != null) posSec = try { p.currentPosition / 1000f } catch (e: Exception) { posSec }
+            if (p != null) {
+                try {
+                    val ps = p.currentPosition / 1000f
+                    posSec = ps
+                    // Al terminar el tramo con puntos, vuelve a empezar (así los puntos nunca se quedan sin cara)
+                    if (ps > loopEnd) {
+                        if (Build.VERSION.SDK_INT >= 26) p.seekTo((startSec * 1000).toLong(), MediaPlayer.SEEK_CLOSEST) else p.seekTo((startSec * 1000).toInt())
+                    }
+                } catch (e: Exception) {}
+            }
             delay(30)
         }
     }
+
+    // Solo mientras dura el momento marcado se pintan los gestos; fuera de él todo es normal (verde)
+    val inEvent = posSec >= ev.startSec - 0.2f && posSec <= ev.endSec + 0.3f
+    fun colorOf(zone: String): Color {
+        val level = if (inEvent) gestures.filter { it.zone == zone }.maxOfOrNull { it.level } ?: 0 else 0
+        return when (level) { 2 -> Rojo; 1 -> Naranja; else -> Verde }
+    }
+    val worst = if (inEvent) gestures.maxOfOrNull { it.level } ?: 0 else 0
 
     Box(Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(14.dp))) {
         AndroidView(
@@ -285,33 +313,49 @@ private fun MomentPlayback(path: String, startSec: Float, track: com.example.ser
                 val i = frames.indexOfLast { it.t <= posSec }.coerceAtLeast(0)
                 val a = frames[i]
                 val b = frames.getOrNull(i + 1)
-                if (kotlin.math.abs(a.t - posSec) > 0.35f) return@Canvas
-                val f = if (b != null && b.t > a.t) ((posSec - a.t) / (b.t - a.t)).coerceIn(0f, 1f) else 0f
+                // Si en ese instante no se vio la cara, se sigue mostrando el punto más cercano (hasta 0.8 s)
+                if (kotlin.math.abs(a.t - posSec) > 0.8f) return@Canvas
+                val f = if (b != null && b.t > a.t && b.t - a.t < 0.3f) ((posSec - a.t) / (b.t - a.t)).coerceIn(0f, 1f) else 0f
                 fun zone(name: String, color: Color, r: Float, closed: Boolean) {
                     val la = a.groups[name].orEmpty()
                     val lb = b?.groups?.get(name).orEmpty()
                     la.forEachIndexed { li, line ->
                         val other = lb.getOrNull(li)
                         val pts = line.mapIndexed { pi, pt ->
-                            val q = if (other != null && other.size == line.size) other[pi] else pt
+                            val q = if (f > 0f && other != null && other.size == line.size) other[pi] else pt
                             val x = pt.x + (q.x - pt.x) * f
                             val y = pt.y + (q.y - pt.y) * f
                             Offset(left + x / track.width * rw, top + y / track.height * rh)
                         }
                         for (k in 0 until pts.size - 1) {
-                            drawLine(color.copy(alpha = 0.6f), pts[k], pts[k + 1], strokeWidth = 2f)
+                            drawLine(color.copy(alpha = 0.65f), pts[k], pts[k + 1], strokeWidth = 2.5f)
                             drawCircle(color, r * 0.6f, Offset((pts[k].x + pts[k + 1].x) / 2f, (pts[k].y + pts[k + 1].y) / 2f))
                         }
-                        if (closed && pts.size > 2) drawLine(color.copy(alpha = 0.6f), pts.last(), pts.first(), strokeWidth = 2f)
+                        if (closed && pts.size > 2) drawLine(color.copy(alpha = 0.65f), pts.last(), pts.first(), strokeWidth = 2.5f)
                         pts.forEach { drawCircle(color, r, it) }
                     }
                 }
-                zone("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.7f), 3.5f, true)
-                zone("nariz", BlueAccent.copy(alpha = 0.8f), 3f, false)
-                zone("cejas", if (marked("cejas")) gold else BlueAccent, 4.5f, false)
-                zone("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 4.5f, true)
-                zone("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 4.5f, true)
+                zone("cara", colorOf("cara").let { if (it == Verde) Verde.copy(alpha = 0.7f) else it }, 3.5f, true)
+                zone("nariz", Verde.copy(alpha = 0.8f), 3f, false)
+                zone("cejas", colorOf("cejas"), 4.5f, false)
+                zone("ojos", colorOf("ojos"), 4.5f, true)
+                zone("labios", colorOf("labios"), 4.5f, true)
             }
         }
+        // Etiqueta arriba: dice cuándo está el bloqueo y qué tan fuerte fue
+        val badgeColor = if (!inEvent) Verde else if (worst >= 2) Rojo else Naranja
+        val badge = if (!inEvent) "Normal" else when (ev.type) {
+            VoiceEvent.Type.POSIBLE_BLOQUEO -> "BLOQUEO"
+            VoiceEvent.Type.REPETICION -> "REPETICIÓN"
+            VoiceEvent.Type.ALARGAMIENTO -> "ALARGAMIENTO"
+            else -> "PAUSA"
+        }
+        Text(
+            "● $badge",
+            color = Color.Black,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.align(Alignment.TopStart).padding(10.dp).background(badgeColor, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp)
+        )
     }
 }
