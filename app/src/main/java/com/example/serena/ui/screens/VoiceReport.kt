@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -177,105 +179,139 @@ private fun Timeline(m: VoiceMetrics) {
     }
 }
 
-/** Un momento marcado: la cara con sus zonas, los gestos que se vieron y el video desde un poco antes. */
+/** Un momento marcado: UN solo video con los puntos de la cara moviéndose encima, y los gestos que se vieron. */
 @Composable
 private fun MomentDetail(path: String, ev: VoiceEvent, tags: List<String>, onBack: () -> Unit) {
     val start = (ev.startSec - 1.5f).coerceAtLeast(0f)
-    var snap by remember { mutableStateOf<com.example.serena.data.voice.FaceFrames.Snapshot?>(null) }
+    val end = minOf(ev.endSec + 1f, start + 6f)
+    var track by remember { mutableStateOf<com.example.serena.data.voice.FaceFrames.Track?>(null) }
     var loaded by remember { mutableStateOf(false) }
+    var replay by remember { mutableStateOf(0) }
     LaunchedEffect(path, ev.startSec) {
-        val t = ev.startSec + minOf(ev.lengthSec, 2f) / 2f
-        snap = withContext(Dispatchers.Default) { com.example.serena.data.voice.FaceFrames.snapshot(path, t) }
+        track = withContext(Dispatchers.Default) { com.example.serena.data.voice.FaceFrames.track(path, start, end) }
         loaded = true
     }
-    fun marked(vararg words: String) = tags.any { t -> words.any { t.contains(it) } }
-    val gold = Color(0xFFE9C46A)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("← Volver al informe", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onBack() }.padding(vertical = 4.dp))
         Text("${clock(ev.startSec)} · ${eventText(ev)}", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        val sn = snap
-        if (sn != null) {
-            val img = remember(sn) { sn.bitmap.asImageBitmap() }
-            Canvas(Modifier.fillMaxWidth().aspectRatio(sn.bitmap.width / sn.bitmap.height.toFloat()).clip(RoundedCornerShape(14.dp))) {
-                drawImage(img, dstSize = IntSize(size.width.toInt(), size.height.toInt()))
-                val k = size.width / sn.bitmap.width
-                // Cada zona se dibuja con trazo fino, puntos y puntos intermedios (más densa y fácil de ver)
-                fun zone(name: String, color: Color, r: Float, closed: Boolean) {
-                    sn.groups[name].orEmpty().forEach { line ->
-                        val pts = line.map { Offset(it.x * k, it.y * k) }
-                        for (i in 0 until pts.size - 1) {
-                            drawLine(color.copy(alpha = 0.55f), pts[i], pts[i + 1], strokeWidth = 2f)
-                            drawCircle(color, r * 0.6f, Offset((pts[i].x + pts[i + 1].x) / 2f, (pts[i].y + pts[i + 1].y) / 2f))
-                        }
-                        if (closed && pts.size > 2) drawLine(color.copy(alpha = 0.55f), pts.last(), pts.first(), strokeWidth = 2f)
-                        pts.forEach { drawCircle(color, r, it) }
-                    }
-                }
-                zone("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.7f), 4f, true)
-                zone("nariz", BlueAccent.copy(alpha = 0.8f), 3.5f, false)
-                zone("cejas", if (marked("cejas")) gold else BlueAccent, 5f, false)
-                zone("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 5f, true)
-                zone("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 5f, true)
-            }
-            Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
-        } else if (!loaded) {
-            Text("Buscando tu cara en ese momento…", color = BlueAccent, fontSize = 12.sp)
+        if (!loaded) {
+            Text("Preparando tu video con los puntos de la cara…", color = BlueAccent, fontSize = 13.sp)
         } else {
-            Text("No pude ver tu cara en ese momento.", color = TextSecondary, fontSize = 12.sp)
+            key(replay) { MomentPlayback(path, start, track, tags) }
+            if (track == null || track!!.frames.isEmpty()) {
+                Text("No pude ver tu cara en este tramo, por eso no hay puntos.", color = TextSecondary, fontSize = 12.sp)
+            } else {
+                Text("Dorado o rojo: la zona donde se vio el gesto.", color = TextSecondary, fontSize = 11.sp)
+            }
+            Text("▶ Ver otra vez", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { replay++ }.padding(vertical = 4.dp))
         }
         if (tags.isEmpty()) Text("Gestos: ninguno claro en este momento.", color = TextSecondary, fontSize = 13.sp)
         else tags.forEach { Text("• $it", color = TextPrimary, fontSize = 14.sp) }
-        var replay by remember { mutableStateOf(0) }
-        key(replay) { MomentVideo(path, start) }
-        Text("▶ Ver otra vez", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable { replay++ }.padding(vertical = 4.dp))
     }
 }
 
-/** Reproduce el video desde [startSec]. Usa TextureView (no SurfaceView) para que no se quede trabado dentro de una lista que se mueve. */
+private class PlayerHolder { var player: MediaPlayer? = null }
+
+/** El video y, encima, los puntos de la cara siguiendo cada momento (se mezclan entre fotogramas para que se muevan suave). */
 @Composable
-private fun MomentVideo(path: String, startSec: Float) {
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().height(300.dp),
-        factory = { ctx ->
-            val tv = TextureView(ctx)
-            var player: MediaPlayer? = null
-            fun fit(vw: Int, vh: Int) {
-                if (vw <= 0 || vh <= 0 || tv.width == 0 || tv.height == 0) return
-                val videoAspect = vw / vh.toFloat()
-                val viewAspect = tv.width / tv.height.toFloat()
-                val m = Matrix()
-                if (videoAspect > viewAspect) m.setScale(1f, viewAspect / videoAspect, tv.width / 2f, tv.height / 2f)
-                else m.setScale(videoAspect / viewAspect, 1f, tv.width / 2f, tv.height / 2f)
-                tv.setTransform(m)
-            }
-            tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                    val p = MediaPlayer()
-                    player = p
-                    try {
-                        p.setDataSource(path)
-                        p.setSurface(Surface(st))
-                        p.setOnVideoSizeChangedListener { _, vw, vh -> fit(vw, vh) }
-                        p.setOnSeekCompleteListener { it.start() }
-                        p.setOnPreparedListener { mp ->
-                            fit(mp.videoWidth, mp.videoHeight)
-                            val ms = (startSec * 1000).toInt()
-                            if (Build.VERSION.SDK_INT >= 26) mp.seekTo(ms.toLong(), MediaPlayer.SEEK_PREVIOUS_SYNC) else mp.seekTo(ms)
+private fun MomentPlayback(path: String, startSec: Float, track: com.example.serena.data.voice.FaceFrames.Track?, tags: List<String>) {
+    val holder = remember { PlayerHolder() }
+    var posSec by remember { mutableStateOf(startSec) }
+    val aspect = if (track != null) track.width / track.height.toFloat() else 0f
+    val gold = Color(0xFFE9C46A)
+    fun marked(vararg words: String) = tags.any { t -> words.any { t.contains(it) } }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val p = holder.player
+            if (p != null) posSec = try { p.currentPosition / 1000f } catch (e: Exception) { posSec }
+            delay(30)
+        }
+    }
+
+    Box(Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(14.dp))) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                val tv = TextureView(ctx)
+                fun fit(vw: Int, vh: Int) {
+                    if (vw <= 0 || vh <= 0 || tv.width == 0 || tv.height == 0) return
+                    val videoAspect = if (aspect > 0f) aspect else vw / vh.toFloat()
+                    val viewAspect = tv.width / tv.height.toFloat()
+                    val m = Matrix()
+                    if (videoAspect > viewAspect) m.setScale(1f, viewAspect / videoAspect, tv.width / 2f, tv.height / 2f)
+                    else m.setScale(videoAspect / viewAspect, 1f, tv.width / 2f, tv.height / 2f)
+                    tv.setTransform(m)
+                }
+                tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        val p = MediaPlayer()
+                        holder.player = p
+                        try {
+                            p.setDataSource(path)
+                            p.setSurface(Surface(st))
+                            p.setOnVideoSizeChangedListener { _, vw, vh -> fit(vw, vh) }
+                            p.setOnSeekCompleteListener { it.start() }
+                            p.setOnPreparedListener { mp ->
+                                fit(mp.videoWidth, mp.videoHeight)
+                                val ms = (startSec * 1000).toInt()
+                                if (Build.VERSION.SDK_INT >= 26) mp.seekTo(ms.toLong(), MediaPlayer.SEEK_CLOSEST) else mp.seekTo(ms)
+                            }
+                            p.prepareAsync()
+                        } catch (e: Exception) {
+                            p.release(); holder.player = null
                         }
-                        p.prepareAsync()
-                    } catch (e: Exception) {
-                        p.release(); player = null
+                    }
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        holder.player?.release(); holder.player = null
+                        return true
+                    }
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                }
+                tv
+            }
+        )
+        if (track != null && track.frames.isNotEmpty()) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Mismo recuadro que usa el video (centrado, sin deformar)
+                val viewAspect = size.width / size.height
+                val rw = if (aspect > viewAspect) size.width else size.height * aspect
+                val rh = if (aspect > viewAspect) size.width / aspect else size.height
+                val left = (size.width - rw) / 2f
+                val top = (size.height - rh) / 2f
+                val frames = track.frames
+                val i = frames.indexOfLast { it.t <= posSec }.coerceAtLeast(0)
+                val a = frames[i]
+                val b = frames.getOrNull(i + 1)
+                if (kotlin.math.abs(a.t - posSec) > 0.35f) return@Canvas
+                val f = if (b != null && b.t > a.t) ((posSec - a.t) / (b.t - a.t)).coerceIn(0f, 1f) else 0f
+                fun zone(name: String, color: Color, r: Float, closed: Boolean) {
+                    val la = a.groups[name].orEmpty()
+                    val lb = b?.groups?.get(name).orEmpty()
+                    la.forEachIndexed { li, line ->
+                        val other = lb.getOrNull(li)
+                        val pts = line.mapIndexed { pi, pt ->
+                            val q = if (other != null && other.size == line.size) other[pi] else pt
+                            val x = pt.x + (q.x - pt.x) * f
+                            val y = pt.y + (q.y - pt.y) * f
+                            Offset(left + x / track.width * rw, top + y / track.height * rh)
+                        }
+                        for (k in 0 until pts.size - 1) {
+                            drawLine(color.copy(alpha = 0.6f), pts[k], pts[k + 1], strokeWidth = 2f)
+                            drawCircle(color, r * 0.6f, Offset((pts[k].x + pts[k + 1].x) / 2f, (pts[k].y + pts[k + 1].y) / 2f))
+                        }
+                        if (closed && pts.size > 2) drawLine(color.copy(alpha = 0.6f), pts.last(), pts.first(), strokeWidth = 2f)
+                        pts.forEach { drawCircle(color, r, it) }
                     }
                 }
-                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
-                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                    player?.release(); player = null
-                    return true
-                }
-                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                zone("cara", if (marked("cabeza")) gold else BlueAccent.copy(alpha = 0.7f), 3.5f, true)
+                zone("nariz", BlueAccent.copy(alpha = 0.8f), 3f, false)
+                zone("cejas", if (marked("cejas")) gold else BlueAccent, 4.5f, false)
+                zone("ojos", if (marked("ojos", "Parpadea")) gold else BlueAccent, 4.5f, true)
+                zone("labios", if (marked("boca", "labios")) Rojo else BlueAccent, 4.5f, true)
             }
-            tv
         }
-    )
+    }
 }

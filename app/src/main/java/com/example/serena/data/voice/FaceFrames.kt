@@ -79,6 +79,54 @@ object FaceFrames {
         }
     }
 
+    class TrackFrame(val t: Float, val groups: Map<String, List<List<android.graphics.PointF>>>)
+
+    /** Los puntos de la cara a lo largo de un tramo del video (unos 10 por segundo), para dibujarlos moviéndose. */
+    class Track(val width: Int, val height: Int, val frames: List<TrackFrame>)
+
+    fun track(path: String, fromSec: Float, toSec: Float, stepSec: Float = 0.1f): Track? {
+        val retriever = MediaMetadataRetriever()
+        val options = FaceDetectorOptions.Builder()
+            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
+            .setContourMode(FaceDetectorOptions.CONTOUR_MODE_ALL)
+            .build()
+        val detector = FaceDetection.getClient(options)
+        val frames = mutableListOf<TrackFrame>()
+        var w = 0
+        var h = 0
+        try {
+            retriever.setDataSource(path)
+            var t = fromSec
+            while (t <= toSec) {
+                val raw = retriever.getFrameAtTime((t * 1_000_000L).toLong(), MediaMetadataRetriever.OPTION_CLOSEST)
+                if (raw != null) {
+                    val bmp = shrink(raw)
+                    w = bmp.width; h = bmp.height
+                    val face = try { Tasks.await(detector.process(InputImage.fromBitmap(bmp, 0))) } catch (e: Exception) { emptyList() }
+                        .maxByOrNull { it.boundingBox.width() * it.boundingBox.height() }
+                    if (face != null) {
+                        fun pts(vararg types: Int) = types.map { face.getContour(it)?.points.orEmpty() }.filter { it.isNotEmpty() }
+                        frames += TrackFrame(t, mapOf(
+                            "cejas" to pts(FaceContour.LEFT_EYEBROW_TOP, FaceContour.LEFT_EYEBROW_BOTTOM, FaceContour.RIGHT_EYEBROW_TOP, FaceContour.RIGHT_EYEBROW_BOTTOM),
+                            "ojos" to pts(FaceContour.LEFT_EYE, FaceContour.RIGHT_EYE),
+                            "labios" to pts(FaceContour.UPPER_LIP_TOP, FaceContour.UPPER_LIP_BOTTOM, FaceContour.LOWER_LIP_TOP, FaceContour.LOWER_LIP_BOTTOM),
+                            "nariz" to pts(FaceContour.NOSE_BRIDGE, FaceContour.NOSE_BOTTOM),
+                            "cara" to pts(FaceContour.FACE)
+                        ))
+                    }
+                    if (bmp !== raw) raw.recycle()
+                    bmp.recycle()
+                }
+                t += stepSec
+            }
+        } catch (e: Exception) {
+        } finally {
+            retriever.release()
+            detector.close()
+        }
+        return if (w == 0) null else Track(w, h, frames)
+    }
+
     private fun shrink(b: Bitmap): Bitmap {
         val side = maxOf(b.width, b.height)
         if (side <= MAX_SIDE) return b
