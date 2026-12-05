@@ -16,7 +16,12 @@ object VoiceStore {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    class Entry(val path: String, val kind: String, val at: Long, val metrics: VoiceMetrics)
+    class ReportText(val resumen: String, val consejos: List<String>)
+
+    class Entry(
+        val path: String, val kind: String, val at: Long, val metrics: VoiceMetrics,
+        val gestures: GestureSummary? = null, val text: ReportText? = null
+    )
 
     /** Mide el audio del video sin bloquear la pantalla. [kind]: lectura (mismo texto siempre) o libre. */
     fun analyzeAsync(context: Context, path: String, kind: String) {
@@ -26,9 +31,26 @@ object VoiceStore {
             val metrics = if (pcm == null) {
                 SpeechAnalyzer.analyze(ShortArray(0), 16000).copy(note = "No pude leer el sonido del video.")
             } else SpeechAnalyzer.analyze(pcm.samples, pcm.sampleRate)
-            save(app, Entry(path, kind, System.currentTimeMillis(), metrics))
+            val first = Entry(path, kind, System.currentTimeMillis(), metrics)
+            save(app, first)
+            if (!metrics.usable) return@launch
+
+            // 2. Gestos de la cara en los momentos marcados (todo en el teléfono)
+            val times = GesturePlan.times(metrics)
+            val frames = FaceFrames.extract(path, times)
+            val gestures = GestureAnalyzer.analyze(frames, times.size, metrics.events)
+            val second = Entry(path, kind, first.at, metrics, gestures)
+            save(app, second)
+
+            // 3. Seri (Claude, por tu servidor) escribe lo que notó. Solo viajan números, nunca el video.
+            val text = runCatching { InformeClient.fetch(app, second, previous(app, second)) }.getOrNull()
+            if (text != null) save(app, Entry(path, kind, first.at, metrics, gestures, text))
         }
     }
+
+    /** La evaluación anterior del mismo tipo, para comparar. */
+    fun previous(context: Context, e: Entry): Entry? =
+        all(context).filter { it.kind == e.kind && it.at < e.at && it.metrics.usable }.lastOrNull()
 
     fun get(context: Context, path: String): Entry? =
         prefs(context).getString(path, null)?.let { runCatching { fromJson(path, JSONObject(it)) }.getOrNull() }
@@ -57,6 +79,15 @@ object VoiceStore {
             m.events.forEach { arr.put(JSONArray().put(it.type.name).put(it.startSec.toDouble()).put(it.endSec.toDouble())) }
         })
         put("env", m.envelope.joinToString(",") { "%.2f".format(java.util.Locale.US, it) })
+        e.gestures?.let { g ->
+            put("gest", JSONObject().apply {
+                put("usable", g.usable); put("note", g.note ?: ""); put("face", g.facePercent)
+                put("events", JSONArray().also { arr ->
+                    g.perEvent.forEach { ev -> arr.put(JSONArray().put(ev.type.name).put(ev.startSec.toDouble()).put(JSONArray(ev.tags))) }
+                })
+            })
+        }
+        e.text?.let { t -> put("text", JSONObject().put("resumen", t.resumen).put("consejos", JSONArray(t.consejos))) }
     }
 
     private fun fromJson(path: String, o: JSONObject): Entry {
@@ -74,6 +105,21 @@ object VoiceStore {
             repetitions = o.getInt("rep"), prolongations = o.getInt("pro"), events = events,
             envelope = o.getString("env").split(",").mapNotNull { it.toFloatOrNull() }
         )
-        return Entry(path, o.getString("kind"), o.getLong("at"), m)
+        val gestures = o.optJSONObject("gest")?.let { g ->
+            val arr = g.getJSONArray("events")
+            GestureSummary(
+                usable = g.getBoolean("usable"), note = g.getString("note").ifBlank { null }, facePercent = g.getInt("face"),
+                perEvent = (0 until arr.length()).map {
+                    val ev = arr.getJSONArray(it)
+                    val tags = ev.getJSONArray(2)
+                    EventGestures(VoiceEvent.Type.valueOf(ev.getString(0)), ev.getDouble(1).toFloat(), (0 until tags.length()).map { i -> tags.getString(i) })
+                }
+            )
+        }
+        val text = o.optJSONObject("text")?.let { t ->
+            val c = t.getJSONArray("consejos")
+            ReportText(t.getString("resumen"), (0 until c.length()).map { c.getString(it) })
+        }
+        return Entry(path, o.getString("kind"), o.getLong("at"), m, gestures, text)
     }
 }

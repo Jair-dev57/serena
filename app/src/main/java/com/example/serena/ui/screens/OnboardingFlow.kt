@@ -181,23 +181,34 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                     }
                     5 -> {
                         // La medición del video tarda unos segundos: se busca hasta que esté lista
-                        var voice by remember { mutableStateOf<com.example.serena.data.voice.VoiceMetrics?>(null) }
+                        var entry by remember { mutableStateOf<com.example.serena.data.voice.VoiceStore.Entry?>(null) }
                         var waited by remember { mutableStateOf(0) }
                         LaunchedEffect(Unit) {
-                            while (voice == null && waited < 40) {
-                                voice = com.example.serena.data.voice.VoiceStore
-                                    .latest(context, com.example.serena.data.voice.VoiceStore.KIND_LIBRE)?.metrics
-                                if (voice == null) { delay(1000); waited++ }
+                            // Se vuelve a mirar hasta que estén los gestos y el texto de Seri (o pasen ~2 minutos)
+                            while (waited < 120) {
+                                entry = com.example.serena.data.voice.VoiceStore
+                                    .latest(context, com.example.serena.data.voice.VoiceStore.KIND_LIBRE)
+                                val e = entry
+                                val noServer = com.example.serena.data.DailySessionRepository(context).serverUrl.isBlank()
+                                if (e != null && (!e.metrics.usable || e.text != null || (e.gestures != null && noServer))) break
+                                delay(1000); waited++
                             }
                         }
+                        val voice = entry?.metrics
                         Seri(SeriPose.HOLA, size = 100.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("Esto fue lo que noté", 22)
                         Spacer(Modifier.height(12.dp))
                         LevelCard(Welcome.level(a, voice), Welcome.levelPosition(a, voice))
                         Spacer(Modifier.height(12.dp))
-                        if (voice == null && waited < 40) {
+                        if (voice == null) {
                             Text("Midiendo tu voz…", color = BlueAccent, fontSize = 13.sp)
-                        } else voice?.let { VoiceReportBlock(it) }
+                        } else {
+                            VoiceReportBlock(voice, entry?.gestures, entry?.text)
+                            if (entry?.gestures == null && voice.usable && waited < 120) {
+                                Spacer(Modifier.height(6.dp))
+                                Text("Mirando tus gestos…", color = BlueAccent, fontSize = 13.sp)
+                            }
+                        }
                         Spacer(Modifier.height(12.dp))
                         Welcome.observations(a, voice).forEach {
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {

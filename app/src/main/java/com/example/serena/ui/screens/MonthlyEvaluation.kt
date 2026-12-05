@@ -5,6 +5,8 @@ import android.widget.VideoView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -135,7 +137,7 @@ private fun CompareDialog(
         containerColor = BgCard,
         title = { Text("Tu evolución", color = TextPrimary) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 evaluations.forEach { e ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(shortDate(e.completedAt), color = TextSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -168,6 +170,7 @@ private fun CompareDialog(
                         color = TextPrimary, fontSize = 13.sp
                     )
                 }
+                measured.lastOrNull()?.let { VoiceReportBlock(it.metrics, it.gestures, it.text) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (firstVideo != null) {
                         VideoChip("Video ${shortDate(firstVideo.createdAt)}", playing == firstVideo.filePath, Modifier.weight(1f)) {

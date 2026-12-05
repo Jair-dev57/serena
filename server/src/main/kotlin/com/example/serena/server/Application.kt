@@ -15,6 +15,7 @@ import io.ktor.server.routing.post
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 
@@ -34,7 +35,8 @@ fun main() {
 fun Application.serena(
     almacen: Almacen = Almacen.enArchivo(),
     escritor: EscritorDeContenido = EscritorClaude(),
-    prepararAlEncender: Boolean = true
+    prepararAlEncender: Boolean = true,
+    redactor: RedactorDeInforme = RedactorClaude()
 ) {
     val armador = Armador(almacen, escritor)
 
@@ -65,6 +67,18 @@ fun Application.serena(
                 return@post
             }
             call.respond(Niveles.registrar(almacen, resultado))
+        }
+
+        // La app manda los numeros medidos en el video; Seri (Claude) escribe lo que noto
+        post("/api/informe") {
+            val pedido = runCatching { call.receive<PedidoDeInforme>() }.getOrNull()
+            if (pedido == null) {
+                call.respond(HttpStatusCode.BadRequest, "Informe con formato incorrecto")
+                return@post
+            }
+            val texto = withContext(Dispatchers.IO) { redactor.redactar(pedido) }
+            if (texto == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
+            else call.respond(texto)
         }
 
         // Para ver tus niveles en el navegador

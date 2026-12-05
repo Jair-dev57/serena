@@ -36,7 +36,7 @@ fun eventText(e: VoiceEvent): String = when (e.type) {
 
 /** Lo que se midió en la voz de un video: números, línea de tiempo y los momentos marcados. */
 @Composable
-fun VoiceReportBlock(m: VoiceMetrics) {
+fun VoiceReportBlock(m: VoiceMetrics, gestures: com.example.serena.data.voice.GestureSummary? = null, text: com.example.serena.data.voice.VoiceStore.ReportText? = null) {
     if (!m.usable) {
         Text(m.note ?: "No pude medir tu voz.", color = OrangeStreak, fontSize = 13.sp)
         return
@@ -61,15 +61,32 @@ fun VoiceReportBlock(m: VoiceMetrics) {
     if (marked.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
         marked.forEach {
+            val tags = gestures?.perEvent?.firstOrNull { g -> g.startSec == it.startSec }?.tags.orEmpty()
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                 Text(clock(it.startSec), color = Rojo, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(46.dp))
-                Text(eventText(it), color = TextPrimary, fontSize = 13.sp)
+                Column {
+                    Text(eventText(it), color = TextPrimary, fontSize = 13.sp)
+                    if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = TextSecondary, fontSize = 12.sp)
+                }
             }
+        }
+    }
+    if (gestures != null && !gestures.usable && gestures.note != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(gestures.note, color = OrangeStreak, fontSize = 12.sp)
+    }
+    if (text != null) {
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp)) {
+            Text("Seri notó", color = BlueAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text(text.resumen, color = TextPrimary, fontSize = 14.sp)
+            text.consejos.forEach { Text("• $it", color = TextPrimary, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp)) }
         }
     }
     Spacer(Modifier.height(6.dp))
     Text(
-        "Se mide solo con el sonido: una pausa larga puede ser un bloqueo o solo pensar. Sirve para comparar tus videos entre sí, no es un diagnóstico.",
+        "Se mide solo con el sonido: una pausa larga puede ser un bloqueo o solo pensar. Los gestos son lo que se ve en tu cara en esos momentos. Sirve para comparar tus videos entre sí, no es un diagnóstico.",
         color = TextSecondary, fontSize = 11.sp
     )
 }
