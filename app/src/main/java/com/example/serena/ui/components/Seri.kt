@@ -30,6 +30,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import com.example.serena.data.ExerciseEntity
 
 /**
@@ -130,11 +134,12 @@ fun Seri(
     mood: SeriMood = LocalSeriMood.current
 ) {
     val transition = rememberInfiniteTransition(label = "seri")
-    val bob by transition.animateFloat(
+    // Movimiento propio de cada etapa: una sola fase lenta y suave (sin saltos bruscos)
+    val phase by transition.animateFloat(
         initialValue = 0f,
-        targetValue = if (animate) -4f else 0f,
-        animationSpec = infiniteRepeatable(tween(1750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "bob"
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart),
+        label = "idle"
     )
     val breath by transition.animateFloat(
         initialValue = 1f,
@@ -181,11 +186,41 @@ fun Seri(
         val fit = if (stage == SeriStage.LEGENDARIO && mood == SeriMood.NORMAL) 0.84f else 1f
         scale(scale = s, pivot = Offset.Zero) {
             scale(fit, pivot = Offset(80f, 84f)) {
-                translate(top = bob) {
+                idleMotion(if (animate) phase else 0f, if (mood == SeriMood.NORMAL) stage else null) {
                     drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame, if (animate) sway else 0f, animate && blink < 0.5f)
                 }
             }
         }
+    }
+}
+
+/**
+ * Cada etapa se mueve distinto, siempre suave:
+ * Brote se mece de lado a lado, Creciendo da saltitos, Fuerte respira hondo e infla el pecho,
+ * Súper Héroe flota con pose de héroe y el Guardián levita despacio. Débil o dormido: solo respira.
+ */
+private inline fun DrawScope.idleMotion(phase: Float, stage: SeriStage?, block: DrawScope.() -> Unit) {
+    val t = phase * 2f * PI.toFloat()
+    val feet = Offset(80f, 118f)
+    when (stage) {
+        SeriStage.BROTE -> rotate(sin(t) * 4f, pivot = feet) { block() }
+        SeriStage.CRECIENDO -> {
+            // Dos saltitos por ciclo; se aplasta un poco al caer
+            val hop = abs(sin(t * 2f))
+            val squash = (1f - hop).let { it * it * it * it }
+            translate(top = -hop * 6f) {
+                scale(scaleX = 1f + 0.05f * squash, scaleY = 1f - 0.05f * squash, pivot = feet) { block() }
+            }
+        }
+        SeriStage.FUERTE -> {
+            val b = (1f - cos(t)) / 2f
+            scale(scaleX = 1f + 0.04f * b, scaleY = 1f + 0.02f * b, pivot = feet) { block() }
+        }
+        SeriStage.SUPER -> translate(top = sin(t) * 3f) {
+            rotate(cos(t) * 2f, pivot = feet) { block() }
+        }
+        SeriStage.LEGENDARIO -> translate(top = sin(t) * 6f) { block() }
+        null -> scale(scaleX = 1f, scaleY = 1f + 0.02f * sin(t), pivot = feet) { block() }
     }
 }
 
@@ -324,7 +359,6 @@ private fun DrawScope.drawSeri(
         else -> quad(52f, 80f, 42f, 88f, 44f, 98f)
     }
     val rightArm = when (pose) {
-        SeriPose.HOLA -> quad(108f, 78f, 122f, 70f, 124f + sway * 5f, 50f)
         SeriPose.RESPIRA -> quad(108f, 82f, 104f, 94f, 92f, 94f)
         SeriPose.LEE -> quad(108f, 80f, 106f, 90f, 96f, 92f)
         SeriPose.LLAMA -> quad(108f, 80f, 122f, 76f, 116f, 60f)
@@ -339,8 +373,7 @@ private fun DrawScope.drawSeri(
         if (hero) {
             // Bíceps
             drawOval(body, topLeft = Offset(39f - dx, 81f), size = Size(14f, 11f))
-            if (pose == SeriPose.HOLA) drawOval(body, topLeft = Offset(111f + dx + sway, 66f), size = Size(13f, 11f))
-            else if (pose == SeriPose.QUIETO || pose == SeriPose.SUAVE || pose == SeriPose.ALARGA) drawOval(body, topLeft = Offset(107f + dx, 81f), size = Size(14f, 11f))
+            if (pose == SeriPose.HOLA || pose == SeriPose.QUIETO || pose == SeriPose.SUAVE || pose == SeriPose.ALARGA) drawOval(body, topLeft = Offset(107f + dx, 81f), size = Size(14f, 11f))
         }
     }
 
@@ -482,10 +515,6 @@ private fun DrawScope.drawSeri(
 
     val waveAlpha = if (voice != null) 0.25f + 0.6f * v else 0.55f
     when (pose) {
-        SeriPose.HOLA -> {
-            limb(quad(132f, 40f, 136f, 44f, 134f, 50f), SeriMenta.copy(alpha = 0.6f), 2.5f)
-            limb(quad(138f, 36f, 144f, 42f, 141f, 51f), SeriMenta.copy(alpha = 0.6f), 2.5f)
-        }
         SeriPose.RESPIRA -> {
             limb(quad(118f, 48f, 126f, 42f, 134f, 48f), SeriMenta.copy(alpha = 0.5f * (belly - 0.7f).coerceIn(0f, 1f) * 2f), 2.5f)
         }
@@ -523,7 +552,7 @@ private fun DrawScope.drawSeri(
             drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 5f, Offset(127f, 35f))
             drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 9f, Offset(140f, 20f))
         }
-        SeriPose.LEE, SeriPose.QUIETO -> Unit
+        SeriPose.HOLA, SeriPose.LEE, SeriPose.QUIETO -> Unit
     }
     if (mood == SeriMood.DORMIDO) {
         // "Z z" dibujadas con líneas
