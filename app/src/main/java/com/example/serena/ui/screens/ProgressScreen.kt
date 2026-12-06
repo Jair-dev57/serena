@@ -3,6 +3,10 @@ package com.example.serena.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -62,15 +66,30 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
         modifier = Modifier
             .fillMaxSize()
             .background(BgPage)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text("TU EVOLUCION", color = BlueAccent, fontSize = 11.sp)
-        Text("Progreso", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(14.dp))
+        // Cabecera con Seri: te dice en una frase cómo vas
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Seri(SeriPose.HOLA, size = 96.dp)
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text("Tu progreso", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        streakDays >= 3 -> "Llevas $streakDays días seguidos. Sigue así."
+                        sessions.isEmpty() -> "Aquí verás cómo avanzas."
+                        else -> "Cada práctica suma."
+                    },
+                    color = TextSecondary, fontSize = 14.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
 
         // Evaluación del mes: video leyendo el mismo texto, para ver cuánto mejoraste
         MonthlyEvaluationCard(sessions = sessions, onStart = onStartMonthly)
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard(streakDays.toString(), "DIAS SEGUIDOS", Modifier.weight(1f))
@@ -81,41 +100,41 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
                 Modifier.weight(1f)
             )
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
+                .background(BgCard, shape = RoundedCornerShape(24.dp))
                 .clickable { onOpenJournal() }
                 .padding(14.dp),
             contentAlignment = Alignment.Center
         ) {
             Text("Ver diario de bloqueos", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
-                .padding(14.dp)
+                .height(200.dp)
+                .background(BgCard, shape = RoundedCornerShape(24.dp))
+                .padding(16.dp)
         ) {
-            Text("Minutos por dia", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Minutos por día", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(10.dp))
             BarChart(data = minutesPerDay, modifier = Modifier.fillMaxWidth().weight(1f))
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
-                .padding(14.dp)
+                .height(240.dp)
+                .background(BgCard, shape = RoundedCornerShape(24.dp))
+                .padding(16.dp)
         ) {
-            Text("Tu autoevaluacion - ultimas practicas", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Tu autoevaluación en las últimas prácticas", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(10.dp))
             if (assessments.size < 2) {
                 Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -139,18 +158,18 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
                 LegendItem(OrangeStreak, "Ansiedad 0 a 10")
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         if (achievements.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
+                    .background(BgCard, shape = RoundedCornerShape(24.dp))
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Todavia no tenes logros. Segui practicando para desbloquear el primero.",
+                    "Todavía no tienes logros. Sigue practicando para desbloquear el primero.",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center
@@ -162,7 +181,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(18.dp))
+                            .background(BgCard, shape = RoundedCornerShape(24.dp))
                             .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -190,12 +209,12 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
 private fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(BgCard, shape = RoundedCornerShape(10.dp))
-            .padding(10.dp),
+            .background(BgCard, shape = RoundedCornerShape(20.dp))
+            .padding(vertical = 16.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextSecondary, fontSize = 8.sp, textAlign = TextAlign.Center)
+        Text(value, color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -278,3 +297,4 @@ private fun AssessmentChart(severity: List<Int>, anxiety: List<Int>, modifier: M
         drawSeries(severity, 9f, severityColor)
     }
 }
+
