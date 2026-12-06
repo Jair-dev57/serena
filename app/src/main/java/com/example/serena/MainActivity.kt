@@ -181,7 +181,26 @@ class MainActivity : ComponentActivity() {
                 open(steps.first())
             }
 
-            val onExerciseFinish: (ExerciseEntity?) -> Unit = { finished ->
+            // Cuando empezo el ejercicio abierto: sirve para no contar los que se saltan con "Siguiente"
+            var exerciseStartMs by remember { mutableStateOf(0L) }
+            val hapticView = androidx.compose.ui.platform.LocalView.current
+
+            val onExerciseFinish: (ExerciseEntity?) -> Unit = { reported ->
+                // Muy rapido (menos de la cuarta parte del tiempo del ejercicio, minimo 20 s) = se salto los pasos
+                val minMs = reported?.let { maxOf(20_000L, it.durationMinutes * 60_000L / 4) } ?: 0L
+                val tooFast = reported != null && exerciseStartMs > 0 &&
+                    System.currentTimeMillis() - exerciseStartMs < minMs
+                val finished = if (tooFast) null else reported
+                if (reported == null || tooFast) {
+                    // Aviso pequeno y una vibracion corta: no cuenta para la racha
+                    android.widget.Toast.makeText(
+                        applicationContext,
+                        if (tooFast) "Fue muy rápido: este ejercicio no cuenta para tu racha"
+                        else "Saliste a la mitad: no se contará tu racha",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                    hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                }
                 if (finished == null) situationInProgress = null
                 goBack()
                 if (!inDailySession) {
@@ -381,6 +400,7 @@ class MainActivity : ComponentActivity() {
                         )
                         // key: si dos ejercicios de la sesion usan la misma pantalla, empieza de cero
                         is Screen.Exercise -> key(screen, dailyQueue.size) {
+                            LaunchedEffect(screen, dailyQueue.size) { exerciseStartMs = System.currentTimeMillis() }
                             Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) {
                                 ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
                             }
