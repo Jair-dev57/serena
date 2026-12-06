@@ -324,9 +324,9 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         bottomBar = {
                             NavigationBar(containerColor = BgPage, tonalElevation = 0.dp) {
-                                // Pestanas de los mockups: Hoy, Practicar, Situaciones, Progreso
+                                // Pestanas de los mockups: Inicio, Practicar, Situaciones, Progreso
                                 listOf(
-                                    Triple("Hoy", Icons.Filled.WbSunny, 0),
+                                    Triple("Inicio", Icons.Filled.Home, 0),
                                     Triple("Practicar", Icons.Filled.GraphicEq, 1),
                                     Triple("Situaciones", Icons.Filled.Forum, 2),
                                     Triple("Progreso", Icons.Filled.BarChart, 3)

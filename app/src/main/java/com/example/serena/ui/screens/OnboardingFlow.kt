@@ -106,7 +106,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
         0 -> "Empezar"
         5 -> "Armar mi plan"
         7 -> "Me gusta"
-        10 -> "Ir a Hoy"
+        10 -> "Ir a Inicio"
         else -> "Seguir"
     }
     // La firma y la huella tienen su propio botón
