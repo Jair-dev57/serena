@@ -13,6 +13,9 @@ import com.example.serena.ui.components.SeriPose
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import com.example.serena.ui.components.hapticTick
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -52,11 +55,29 @@ fun BreathingScreen(
     var paused by remember { mutableStateOf(false) }
     val sizeAnim = remember { Animatable(0.55f) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val voice = remember { com.example.serena.audio.SeriVoice(context) }
+    var soundOn by remember { mutableStateOf(true) }
+
+    // Sonido de respiración + un toque suave al empezar cada fase
+    fun playPhase(index: Int) {
+        view.hapticTick()
+        if (soundOn) com.example.serena.audio.BreathSound.play(phases[index].seconds.toFloat(), index == 0)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            com.example.serena.audio.BreathSound.stop()
+            voice.shutdown()
+        }
+    }
 
     fun goToPhase(newCycle: Int, newPhaseIndex: Int) {
         cycle = newCycle
         phaseIndex = newPhaseIndex
         secondsLeft = phases[newPhaseIndex].seconds
+        playPhase(newPhaseIndex)
         scope.launch {
             sizeAnim.animateTo(
                 phases[newPhaseIndex].targetSize,
@@ -81,6 +102,10 @@ fun BreathingScreen(
     }
 
     LaunchedEffect(Unit) {
+        // Seri te guía con su voz y luego empieza el sonido
+        voice.speak("Respira conmigo. Inhala por la nariz, suelta suave.")
+        delay(3500)
+        playPhase(0)
         scope.launch {
             sizeAnim.animateTo(phases[0].targetSize, animationSpec = tween(durationMillis = phases[0].seconds * 1000))
         }
@@ -111,6 +136,15 @@ fun BreathingScreen(
                 contentDescription = "Cerrar",
                 tint = TextSecondary,
                 modifier = Modifier.clickable { onFinish(null) }
+            )
+            Icon(
+                if (soundOn) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                contentDescription = "Sonido",
+                tint = TextSecondary,
+                modifier = Modifier.clickable {
+                    soundOn = !soundOn
+                    if (!soundOn) com.example.serena.audio.BreathSound.stop()
+                }
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -160,7 +194,10 @@ fun BreathingScreen(
                 modifier = Modifier
                     .size(52.dp)
                     .background(BgCard, shape = RoundedCornerShape(18.dp))
-                    .clickable { paused = !paused },
+                    .clickable {
+                        paused = !paused
+                        if (paused) com.example.serena.audio.BreathSound.stop()
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null, tint = TextSecondary)
