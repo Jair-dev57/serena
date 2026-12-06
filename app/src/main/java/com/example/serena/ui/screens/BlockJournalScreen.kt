@@ -101,13 +101,14 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         Text("Mi diario", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
         // Pestanas simples: texto con una linea debajo de la activa
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             listOf("Bloqueos" to entries.size, "Palabras difíciles" to summaries.size).forEachIndexed { i, (name, n) ->
-                Column(modifier = Modifier.clickable { tab = i }) {
+                Column(modifier = Modifier.weight(1f).clickable { tab = i }) {
                     Text(
                         "$name  $n",
+                        maxLines = 1,
                         color = if (tab == i) TextPrimary else TextSecondary,
-                        fontSize = 15.sp,
+                        fontSize = 14.sp,
                         fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal
                     )
                     Spacer(modifier = Modifier.height(6.dp))
