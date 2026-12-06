@@ -84,7 +84,6 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
                 )
             }
         }
-        }
         Spacer(modifier = Modifier.height(16.dp))
 
         // Evaluación del mes: video leyendo el mismo texto, para ver cuánto mejoraste
