@@ -352,7 +352,8 @@ class MainActivity : ComponentActivity() {
                                         selected = selectedTab == index,
                                         onClick = { selectedTab = index },
                                         icon = { Icon(icon, contentDescription = label) },
-                                        label = { Text(label, maxLines = 1, fontSize = 10.sp) },
+                                        label = { Text(label, maxLines = 1, fontSize = 11.sp) },
+                                        alwaysShowLabel = false,
                                         colors = navColors()
                                     )
                                 }

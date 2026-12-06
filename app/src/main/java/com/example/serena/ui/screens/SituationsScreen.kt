@@ -82,12 +82,6 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
         Row(verticalAlignment = CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Práctica", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Ensaya lo que te da miedo y anota lo que te pasa.",
-                    color = TextSecondary,
-                    fontSize = 14.sp
-                )
             }
             Seri(SeriPose.MICROFONO, size = 84.dp)
         }
@@ -108,7 +102,7 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
                             Text("Mi diario", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                if (blocks == 0) "Anota tus bloqueos y descubre tus palabras difíciles"
+                                if (blocks == 0) "Bloqueos y palabras difíciles"
                                 else "$blocks ${if (blocks == 1) "bloqueo anotado" else "bloqueos anotados"}",
                                 color = TextSecondary, fontSize = 13.sp
                             )
@@ -132,7 +126,7 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
                 }
             }
             item {
-                Text("ENSAYAR SITUACIONES", color = BlueAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Ensayar", color = TextSecondary, fontSize = 13.sp)
             }
             items(defaultSituations) { situation ->
                 Row(
@@ -140,13 +134,11 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
                         .fillMaxWidth()
                         .background(BgCard, shape = RoundedCornerShape(24.dp))
                         .clickable { onStart(situation) }
-                        .padding(18.dp),
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(situation.title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(situation.description, color = TextSecondary, fontSize = 13.sp)
+                        Text(situation.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                     Box(
                         modifier = Modifier.size(34.dp).background(BgCardIcon, shape = CircleShape),
