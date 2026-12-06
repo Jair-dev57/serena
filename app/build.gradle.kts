@@ -54,6 +54,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     // Detector de rostro de Google, dentro de la app: mide gestos sin enviar tu cara a ningún lado
     implementation(libs.mlkit.face.detection)
+    implementation(libs.mlkit.digital.ink)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

@@ -25,6 +25,7 @@ fun AddBlockEntryScreen(
 ) {
     var word by remember { mutableStateOf("") }
     var situation by remember { mutableStateOf("") }
+    var showPad by remember { mutableStateOf(false) }
     var intensity by remember { mutableStateOf(BlockIntensity.LEVE) }
 
     BackHandler { onCancel() }
@@ -50,8 +51,19 @@ fun AddBlockEntryScreen(
         Text("Registrar bloqueo", color = TextPrimary, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(modifier = Modifier.height(20.dp))
 
-        Text("PALABRA O FRASE", color = TextSecondary, fontSize = 10.sp)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("PALABRA O FRASE", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f))
+            Text(
+                if (showPad) "Usar teclado" else "✎ Escribir con el dedo",
+                color = BlueAccent, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                modifier = Modifier.clickable { dismissKeyboard(); showPad = !showPad }
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
+        if (showPad) {
+            HandwritingPad(onUse = { word = it; showPad = false }, onClose = { showPad = false })
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
