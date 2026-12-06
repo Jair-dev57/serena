@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.serena.data.DailySession
 import com.example.serena.data.UserEntity
+import androidx.compose.material.icons.outlined.Settings
 import com.example.serena.ui.components.UserAvatar
 import com.example.serena.data.SessionSource
 import com.example.serena.ui.components.SerenaPrimaryButton
@@ -111,6 +112,13 @@ fun HomeScreen(
                 color = OrangeStreak,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Outlined.Settings,
+                contentDescription = "Perfil y ajustes",
+                tint = TextSecondary,
+                modifier = Modifier.size(24.dp).clickable { onOpenProfile() }
             )
         }
         Spacer(modifier = Modifier.height(10.dp))

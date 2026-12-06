@@ -342,8 +342,7 @@ class MainActivity : ComponentActivity() {
                                     listOf("Inicio", Icons.Outlined.Home, Icons.Filled.Home, 0),
                                     listOf("Entrenamiento", Icons.Outlined.SelfImprovement, Icons.Filled.SelfImprovement, 1),
                                     listOf("Práctica", Icons.Outlined.EditNote, Icons.Filled.EditNote, 2),
-                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3),
-                                    listOf("Perfil", Icons.Outlined.PersonOutline, Icons.Filled.Person, 4)
+                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3)
                                 ).forEach { item ->
                                     val label = item[0] as String
                                     val index = item[3] as Int
@@ -412,18 +411,6 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                 }
-                                4 -> ProfileScreen(
-                                    user = user,
-                                    onEditProfile = { open(Screen.EditProfile) },
-                                    onChangePassword = { open(Screen.ChangePassword) },
-                                    onUserUpdated = { updated -> currentUser = updated },
-                                    onLogout = {
-                                        session.logout()
-                                        currentUser = null
-                                        backStack.clear()
-                                        selectedTab = 0
-                                    }
-                                )
                                 2 -> SituationsScreen(
                                     onOpenJournal = { open(Screen.Journal) },
                                     onStart = { situation ->
