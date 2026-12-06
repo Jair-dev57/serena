@@ -400,9 +400,21 @@ class MainActivity : ComponentActivity() {
                         )
                         // key: si dos ejercicios de la sesion usan la misma pantalla, empieza de cero
                         is Screen.Exercise -> key(screen, dailyQueue.size) {
-                            LaunchedEffect(screen, dailyQueue.size) { exerciseStartMs = System.currentTimeMillis() }
+                            // Primero Seri explica el ejercicio; el tiempo para la racha empieza al pulsar Empezar
+                            var started by remember { mutableStateOf(!com.example.serena.ui.screens.hasIntro(screen.exercise.shortName)) }
+                            LaunchedEffect(screen, dailyQueue.size, started) {
+                                if (started) exerciseStartMs = System.currentTimeMillis()
+                            }
                             Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) {
-                                ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
+                                if (!started) {
+                                    com.example.serena.ui.screens.ExerciseIntro(
+                                        exercise = screen.exercise,
+                                        onStart = { started = true },
+                                        onClose = { onExerciseFinish(null) }
+                                    )
+                                } else {
+                                    ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
+                                }
                             }
                         }
                     }
