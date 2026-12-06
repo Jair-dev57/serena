@@ -100,17 +100,6 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(24.dp))
-                .clickable { onOpenJournal() }
-                .padding(14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Ver diario de bloqueos", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
 
         Column(
             modifier = Modifier

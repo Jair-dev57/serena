@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +64,15 @@ val defaultSituations = listOf(
 )
 
 @Composable
-fun SituationsScreen(onStart: (Situation) -> Unit) {
+fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {}) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var blocks by remember { mutableStateOf(0) }
+    var topWords by remember { mutableStateOf(listOf<String>()) }
+    LaunchedEffect(Unit) {
+        val all = com.example.serena.data.AppDatabase.getInstance(context).blockEntryDao().getAll()
+        blocks = all.size
+        topWords = all.groupBy { it.word.lowercase() }.entries.sortedByDescending { it.value.size }.take(3).map { it.key }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -73,10 +81,10 @@ fun SituationsScreen(onStart: (Situation) -> Unit) {
     ) {
         Row(verticalAlignment = CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Situaciones", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("Práctica", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    "Ensaya antes de vivirlo. Elige una y dila en voz alta, frase por frase.",
+                    "Ensaya lo que te da miedo y anota lo que te pasa.",
                     color = TextSecondary,
                     fontSize = 14.sp
                 )
@@ -86,6 +94,46 @@ fun SituationsScreen(onStart: (Situation) -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Mi diario: bloqueos y palabras dificiles (adentro tiene dos pestanas)
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(BgCard, shape = RoundedCornerShape(24.dp))
+                        .clickable { onOpenJournal() }
+                        .padding(18.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Mi diario", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                if (blocks == 0) "Anota tus bloqueos y descubre tus palabras difíciles"
+                                else "$blocks ${if (blocks == 1) "bloqueo anotado" else "bloqueos anotados"}",
+                                color = TextSecondary, fontSize = 13.sp
+                            )
+                        }
+                        Box(
+                            modifier = Modifier.size(34.dp).background(BgCardIcon, shape = CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) { Text("›", color = BlueAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    if (topWords.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            topWords.forEach {
+                                Text(
+                                    it, color = OrangeStreak, fontSize = 12.sp,
+                                    modifier = Modifier.background(BgCardIcon, shape = RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Text("ENSAYAR SITUACIONES", color = BlueAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
             items(defaultSituations) { situation ->
                 Row(
                     modifier = Modifier

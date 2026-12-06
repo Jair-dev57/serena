@@ -63,6 +63,7 @@ import com.example.serena.ui.theme.BgPage
 import com.example.serena.ui.theme.BgCardIcon
 import com.example.serena.ui.theme.TextPrimary
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.serena.ui.theme.BlueAccent
 import com.example.serena.ui.theme.SerenaTheme
 import com.example.serena.ui.theme.applyTheme
@@ -324,18 +325,18 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         bottomBar = {
                             NavigationBar(containerColor = BgPage, tonalElevation = 0.dp) {
-                                // Pestanas de los mockups: Inicio, Practicar, Situaciones, Progreso
+                                // Pestanas de los mockups: Inicio, Entrenamiento, Práctica, Progreso
                                 listOf(
                                     Triple("Inicio", Icons.Filled.Home, 0),
-                                    Triple("Practicar", Icons.Filled.GraphicEq, 1),
-                                    Triple("Situaciones", Icons.Filled.Forum, 2),
+                                    Triple("Entrenamiento", Icons.Filled.GraphicEq, 1),
+                                    Triple("Práctica", Icons.Filled.Forum, 2),
                                     Triple("Progreso", Icons.Filled.BarChart, 3)
                                 ).forEach { (label, icon, index) ->
                                     NavigationBarItem(
                                         selected = selectedTab == index,
                                         onClick = { selectedTab = index },
                                         icon = { Icon(icon, contentDescription = label) },
-                                        label = { Text(label) },
+                                        label = { Text(label, maxLines = 1, fontSize = 11.sp) },
                                         colors = navColors()
                                     )
                                 }
@@ -395,6 +396,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 2 -> SituationsScreen(
+                                    onOpenJournal = { open(Screen.Journal) },
                                     onStart = { situation ->
                                         // Por ahora se ensaya con la pantalla de Conversacion guiada
                                         exercises.firstOrNull { it.shortName == "Charla" }?.let {

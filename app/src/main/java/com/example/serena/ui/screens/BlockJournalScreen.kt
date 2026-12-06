@@ -78,6 +78,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         return
     }
 
+    var tab by remember { mutableStateOf(0) }
     val summaries = summarize(entries)
     val dateFormat = remember { SimpleDateFormat("d MMM, HH:mm", Locale("es")) }
 
@@ -97,8 +98,24 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                     .padding(bottom = 8.dp)
             )
         }
-        Text("MI DIARIO", color = BlueAccent, fontSize = 11.sp)
-        Text("Bloqueos", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Mi diario", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(20.dp)).padding(4.dp)
+        ) {
+            listOf("Bloqueos" to entries.size, "Palabras difíciles" to summaries.size).forEachIndexed { i, (name, n) ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(if (tab == i) BlueAccent else BgCard, shape = RoundedCornerShape(16.dp))
+                        .clickable { tab = i }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("$name ($n)", color = if (tab == i) BgPage else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(14.dp))
 
         Box(
@@ -114,10 +131,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         Spacer(modifier = Modifier.height(16.dp))
 
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (summaries.isNotEmpty()) {
-                item {
-                    Text("PALABRAS DIFICILES", color = BlueAccent, fontSize = 11.sp)
-                }
+            if (tab == 1 && summaries.isNotEmpty()) {
                 items(summaries) { summary ->
                     Row(
                         modifier = Modifier
@@ -144,7 +158,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-            } else {
+            } else if (tab == 1) {
                 item {
                     Box(
                         modifier = Modifier
@@ -153,7 +167,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                             .padding(16.dp)
                     ) {
                         Text(
-                            "Todavia no tenes registros. Agrega tu primer bloqueo para empezar a ver patrones.",
+                            "Todavía no hay palabras. Anota tu primer bloqueo y aquí verás cuáles te cuestan más.",
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
@@ -161,12 +175,8 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                 }
             }
 
-            if (entries.isNotEmpty()) {
-                item {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text("REGISTROS RECIENTES", color = BlueAccent, fontSize = 11.sp)
-                }
-                items(entries.take(10)) { entry ->
+            if (tab == 0 && entries.isNotEmpty()) {
+                items(entries.take(50)) { entry ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
