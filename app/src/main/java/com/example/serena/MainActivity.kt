@@ -43,6 +43,13 @@ import com.example.serena.ui.screens.ProgressScreen
 import com.example.serena.ui.screens.ReadingScreen
 import com.example.serena.ui.screens.SituationsScreen
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.filled.Forum
 import com.example.serena.ui.screens.SelfAssessment
 import com.example.serena.ui.screens.CelebrationScreen
@@ -329,12 +336,16 @@ class MainActivity : ComponentActivity() {
                         bottomBar = {
                             NavigationBar(containerColor = BgPage, tonalElevation = 0.dp) {
                                 // Pestanas de los mockups: Inicio, Entrenamiento, Práctica, Progreso
+                                // Iconos de linea fina (minimalistas); al estar seleccionada la pestana se rellena
                                 listOf(
-                                    Triple("Inicio", Icons.Filled.Home, 0),
-                                    Triple("Entrenamiento", Icons.Filled.GraphicEq, 1),
-                                    Triple("Práctica", Icons.Filled.Forum, 2),
-                                    Triple("Progreso", Icons.Filled.BarChart, 3)
-                                ).forEach { (label, icon, index) ->
+                                    listOf("Inicio", Icons.Outlined.Home, Icons.Filled.Home, 0),
+                                    listOf("Entrenamiento", Icons.Outlined.SelfImprovement, Icons.Filled.SelfImprovement, 1),
+                                    listOf("Práctica", Icons.Outlined.ChatBubbleOutline, Icons.Filled.ChatBubble, 2),
+                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3)
+                                ).forEach { item ->
+                                    val label = item[0] as String
+                                    val index = item[3] as Int
+                                    val icon = (if (selectedTab == index) item[2] else item[1]) as androidx.compose.ui.graphics.vector.ImageVector
                                     NavigationBarItem(
                                         selected = selectedTab == index,
                                         onClick = { selectedTab = index },
