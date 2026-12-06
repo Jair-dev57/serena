@@ -81,7 +81,7 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
     ) {
         Row(verticalAlignment = CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Práctica", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("Situaciones", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
             Seri(SeriPose.MICROFONO, size = 84.dp)
         }
@@ -147,6 +147,33 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
                         Text("›", color = BlueAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/** Selector de dos opciones arriba de Entrenar: Ejercicios o Situaciones y diario. */
+@Composable
+fun TrainingSwitch(selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BgPage)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .background(BgCard, shape = RoundedCornerShape(20.dp))
+            .padding(4.dp)
+    ) {
+        listOf("Ejercicios", "Situaciones y diario").forEachIndexed { i, name ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(if (selected == i) BlueAccent else BgCard, shape = RoundedCornerShape(16.dp))
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(name, color = if (selected == i) BgPage else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

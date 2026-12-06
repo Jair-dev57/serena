@@ -83,12 +83,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
                     color = TextSecondary, fontSize = 14.sp
                 )
             }
-            Box(
-                modifier = Modifier.size(40.dp).background(BgCard, shape = CircleShape).clickable { onOpenProfile() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.PersonOutline, contentDescription = "Perfil", tint = BlueAccent, modifier = Modifier.size(22.dp))
-            }
+        }
         }
         Spacer(modifier = Modifier.height(16.dp))
 

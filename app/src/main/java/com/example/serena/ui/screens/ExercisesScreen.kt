@@ -75,7 +75,7 @@ fun ExercisesScreen(
             .background(BgPage)
             .padding(horizontal = 16.dp, vertical = 16.dp)
     ) {
-        Text("Practicar", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp))
+        Text("Ejercicios", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp))
         Text("Elige uno", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp))
         Spacer(modifier = Modifier.height(14.dp))
 

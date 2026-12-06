@@ -48,6 +48,8 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SelfImprovement
@@ -348,13 +350,13 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize(),
                         bottomBar = {
                             NavigationBar(containerColor = BgPage, tonalElevation = 0.dp) {
-                                // Pestanas de los mockups: Inicio, Entrenamiento, Práctica, Progreso
+                                // Pestanas de los mockups: Inicio, Entrenar, Progreso, Ajustes
                                 // Iconos de linea fina (minimalistas); al estar seleccionada la pestana se rellena
                                 listOf(
                                     listOf("Inicio", Icons.Outlined.Home, Icons.Filled.Home, 0),
-                                    listOf("Entrenamiento", Icons.Outlined.SelfImprovement, Icons.Filled.SelfImprovement, 1),
-                                    listOf("Práctica", Icons.Outlined.EditNote, Icons.Filled.EditNote, 2),
-                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3)
+                                    listOf("Entrenar", Icons.Outlined.SelfImprovement, Icons.Filled.SelfImprovement, 1),
+                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 2),
+                                    listOf("Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings, 3)
                                 ).forEach { item ->
                                     val label = item[0] as String
                                     val index = item[3] as Int
@@ -386,8 +388,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                     HomeScreen(
                                         user = user,
-                                        onOpenProfile = { open(Screen.Profile) },
-                                        exercises = exercises,
+                                        onOpenProfile = { selectedTab = 3 },
+                                            exercises = exercises,
                                         streakDays = com.example.serena.data.ProgressCalculator.getStreakDays(sessions),
                                         dailySession = dailySession?.first,
                                         sessionSource = dailySession?.second,
@@ -411,30 +413,48 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 1 -> {
-                                    // Si aun no se ha pedido la sesion de hoy, se pide: trae las frases nuevas de Claude
+                                    // Entrenar: ejercicios + situaciones y diario en una sola pestana
+                                    var trainMode by remember { mutableStateOf(0) }
                                     LaunchedEffect(Unit) {
                                         if (dailySession == null) dailySession = dailyRepo.load()
                                     }
-                                    ExercisesScreen(
-                                        exercises = exercises,
-                                        onStart = { exercise ->
-                                            val fresh = dailySession?.first?.contentForExercise(exercise.shortName).orEmpty()
-                                            open(Screen.Exercise(exercise, fresh))
+                                    Column(Modifier.fillMaxSize().background(BgPage)) {
+                                        com.example.serena.ui.screens.TrainingSwitch(trainMode) { trainMode = it }
+                                        if (trainMode == 0) {
+                                            ExercisesScreen(
+                                                exercises = exercises,
+                                                onStart = { exercise ->
+                                                    val fresh = dailySession?.first?.contentForExercise(exercise.shortName).orEmpty()
+                                                    open(Screen.Exercise(exercise, fresh))
+                                                }
+                                            )
+                                        } else {
+                                            SituationsScreen(
+                                                onOpenJournal = { open(Screen.Journal) },
+                                                onStart = { situation ->
+                                                    // Por ahora se ensaya con la pantalla de Conversacion guiada
+                                                    exercises.firstOrNull { it.shortName == "Charla" }?.let {
+                                                        open(Screen.Exercise(it, situation.lines))
+                                                    }
+                                                }
+                                            )
                                         }
-                                    )
+                                    }
                                 }
-                                2 -> SituationsScreen(
-                                    onOpenJournal = { open(Screen.Journal) },
-                                    onStart = { situation ->
-                                        // Por ahora se ensaya con la pantalla de Conversacion guiada
-                                        exercises.firstOrNull { it.shortName == "Charla" }?.let {
-                                            open(Screen.Exercise(it, situation.lines))
-                                        }
+                                3 -> ProfileScreen(
+                                    user = user,
+                                    onEditProfile = { open(Screen.EditProfile) },
+                                    onChangePassword = { open(Screen.ChangePassword) },
+                                    onUserUpdated = { updated -> currentUser = updated },
+                                    onLogout = {
+                                        session.logout()
+                                        currentUser = null
+                                        backStack.clear()
+                                        selectedTab = 0
                                     }
                                 )
                                 else -> ProgressScreen(
                                     onOpenJournal = { open(Screen.Journal) },
-                                    onOpenProfile = { open(Screen.Profile) },
                                     onStartMonthly = {
                                         // La evaluacion del mes ya no sale en Practicar: se busca en la base de datos
                                         scope.launch {
