@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -45,6 +46,8 @@ fun AddBlockEntryScreen(
             .clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {
                 dismissKeyboard()
             }
+            .imePadding()
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(20.dp)
     ) {
         Text("Nueva nota", color = TextPrimary, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -62,6 +65,7 @@ fun AddBlockEntryScreen(
             BasicTextField(
                 value = note,
                 onValueChange = { note = it },
+                modifier = Modifier.fillMaxSize(),
                 textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(BlueAccent),
                 decorationBox = { inner ->
@@ -83,6 +87,8 @@ fun AddBlockEntryScreen(
             BasicTextField(
                 value = word,
                 onValueChange = { word = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
                 textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(BlueAccent),
                 decorationBox = { innerTextField ->
@@ -106,6 +112,8 @@ fun AddBlockEntryScreen(
             BasicTextField(
                 value = situation,
                 onValueChange = { situation = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
                 textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(BlueAccent),
                 decorationBox = { innerTextField ->
@@ -138,7 +146,7 @@ fun AddBlockEntryScreen(
                 }
             }
         }
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
