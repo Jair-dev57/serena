@@ -37,11 +37,16 @@ data class DailySession(
         "Charla" -> questions
         "Inicio" -> softStarts.ifEmpty { prolonged() }
         "Alargar" -> prolonged()
+        // Hablar suave junta alargar y inicio suave: las frases de cada parte van separadas por SOFT_SEPARATOR
+        "Suave" -> prolonged() + SOFT_SEPARATOR + softStarts.ifEmpty { prolonged() }
         else -> emptyList()
     }
 
     private fun prolonged() = steps.firstOrNull { it.type == "SILABAS_PROLONGADAS" }?.content.orEmpty()
 }
+
+/** Separa las frases de alargar de las de inicio suave dentro de la lista de Hablar suave. */
+const val SOFT_SEPARATOR = "\u0000"
 
 data class DailyStep(
     /** Tipo fijo, por ejemplo RESPIRACION o SILABAS_PROLONGADAS. */
@@ -246,7 +251,7 @@ class DailySessionRepository(context: Context) {
          */
         fun exerciseShortNameFor(type: String): String? = when (type) {
             "RESPIRACION" -> "Sosten"
-            "SILABAS_PROLONGADAS", "PALABRAS_DIFICILES", "FRASES_CORTAS" -> "Alargar"
+            "SILABAS_PROLONGADAS", "PALABRAS_DIFICILES", "FRASES_CORTAS" -> "Suave"
             "LECTURA" -> "Lectura"
             // Hasta que existan las pantallas de TCC y llamadas, se practica como conversacion
             "HABLA_ESPONTANEA", "PENSAMIENTO_TCC", "LLAMADA_SIMULADA" -> "Charla"

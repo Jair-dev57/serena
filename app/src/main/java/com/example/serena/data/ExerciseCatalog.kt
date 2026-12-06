@@ -7,10 +7,10 @@ package com.example.serena.data
  */
 object ExerciseCatalog {
     /** Repetidos (ahora dentro de "Leer") y Escaneo, que ahora es la evaluacion del mes en Progreso. */
-    val hidden = setOf("Ritmo", "Metronomo", "Escaneo")
+    val hidden = setOf("Ritmo", "Metronomo", "Escaneo", "Alargar", "Contacto", "Inicio")
 
     /** Orden en Practicar. */
-    val order = listOf("Sosten", "Alargar", "Inicio", "Contacto", "Lectura", "Charla", "PullOut", "Pensar")
+    val order = listOf("Sosten", "Suave", "Lectura", "Charla", "PullOut", "Pensar")
 
     /** Ejercicios que se hacen una vez por semana (cuentan como hechos 7 dias). */
     val weekly = emptySet<String>()
@@ -30,6 +30,11 @@ object ExerciseCatalog {
     )
 
     private val added = listOf(
+        ExerciseEntity(
+            name = "Hablar suave", shortName = "Suave",
+            description = "Inicio suave, alargar y contacto suave, uno tras otro",
+            durationMinutes = 6, difficulty = Difficulty.MEDIO, category = ExerciseCategory.MOLDEAMIENTO, icon = "graphic_eq"
+        ),
         ExerciseEntity(
             name = "Alargar", shortName = "Alargar",
             description = "Habla prolongada: alarga cada palabra y sube la velocidad poco a poco",

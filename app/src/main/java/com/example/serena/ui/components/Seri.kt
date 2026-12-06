@@ -93,7 +93,7 @@ fun seriPoseFor(exercise: ExerciseEntity): SeriPose = when (exercise.shortName) 
     "Inicio" -> SeriPose.SUAVE
     "Lectura", "Metronomo" -> SeriPose.LEE
     "Ritmo", "PullOut", "Alargar" -> SeriPose.ALARGA
-    "Contacto" -> SeriPose.SUAVE
+    "Contacto", "Suave" -> SeriPose.SUAVE
     "Pensar" -> SeriPose.PIENSA
     "Charla" -> SeriPose.MICROFONO
     "Escaneo" -> SeriPose.HOLA
@@ -109,6 +109,7 @@ fun friendlyName(exercise: ExerciseEntity): String = when (exercise.shortName) {
     "Charla" -> "Conversar"
     "Metronomo" -> "Leer con ritmo"
     "Alargar" -> "Alargar"
+    "Suave" -> "Hablar suave"
     "Contacto" -> "Contacto suave"
     "Pensar" -> "Pensar distinto"
     "PullOut" -> "Soltar bloqueo"
