@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BlockEntryEntity::class,
         UserEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -76,6 +76,13 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /** Hora de la notificacion del consejo del dia (por defecto 8:00 a. m.). */
+        /** El diario ahora guarda una nota libre de como te sentiste. */
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `block_entries` ADD COLUMN `note` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private val MIGRATION_10_11 = object : Migration(10, 11) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `user_preferences` ADD COLUMN `tipHour` INTEGER NOT NULL DEFAULT 8")
@@ -117,7 +124,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "serena.db"
                 )
-                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .fallbackToDestructiveMigration(false)
                     .build()
                 INSTANCE = instance

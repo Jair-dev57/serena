@@ -21,11 +21,11 @@ import com.example.serena.ui.theme.*
 @Composable
 fun AddBlockEntryScreen(
     onCancel: () -> Unit,
-    onSave: (word: String, situation: String, intensity: BlockIntensity) -> Unit
+    onSave: (word: String, situation: String, intensity: BlockIntensity, note: String) -> Unit
 ) {
     var word by remember { mutableStateOf("") }
     var situation by remember { mutableStateOf("") }
-    var showPad by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
     var intensity by remember { mutableStateOf(BlockIntensity.LEVE) }
 
     BackHandler { onCancel() }
@@ -47,23 +47,33 @@ fun AddBlockEntryScreen(
             }
             .padding(20.dp)
     ) {
-        Text("NUEVO REGISTRO", color = BlueAccent, fontSize = 11.sp)
-        Text("Registrar bloqueo", color = TextPrimary, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text("Nueva nota", color = TextPrimary, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(modifier = Modifier.height(20.dp))
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("PALABRA O FRASE", color = TextSecondary, fontSize = 10.sp, modifier = Modifier.weight(1f))
-            Text(
-                if (showPad) "Usar teclado" else "✎ Escribir con el dedo",
-                color = BlueAccent, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                modifier = Modifier.clickable { dismissKeyboard(); showPad = !showPad }
+        Text("¿CÓMO TE SENTISTE?", color = TextSecondary, fontSize = 10.sp)
+        Spacer(modifier = Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(110.dp)
+                .background(BgCard, shape = RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        ) {
+            BasicTextField(
+                value = note,
+                onValueChange = { note = it },
+                textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(BlueAccent),
+                decorationBox = { inner ->
+                    if (note.isEmpty()) Text("ej. Me bloqueé al pedir la cuenta y me dio vergüenza", color = TextSecondary, fontSize = 14.sp)
+                    inner()
+                }
             )
         }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text("PALABRA DIFÍCIL (OPCIONAL)", color = TextSecondary, fontSize = 10.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        if (showPad) {
-            HandwritingPad(onUse = { word = it; showPad = false }, onClose = { showPad = false })
-            Spacer(modifier = Modifier.height(8.dp))
-        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -85,7 +95,7 @@ fun AddBlockEntryScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("SITUACION", color = TextSecondary, fontSize = 10.sp)
+        Text("SITUACIÓN", color = TextSecondary, fontSize = 10.sp)
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
@@ -150,14 +160,14 @@ fun AddBlockEntryScreen(
                     .background(BlueAccent, shape = RoundedCornerShape(12.dp))
                     .clickable {
                         dismissKeyboard()
-                        if (word.isNotBlank()) {
-                            onSave(word.trim(), situation.trim().ifBlank { "Sin especificar" }, intensity)
+                        if (word.isNotBlank() || note.isNotBlank()) {
+                            onSave(word.trim(), situation.trim().ifBlank { "Sin especificar" }, intensity, note.trim())
                         }
                     }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Guardar registro", color = BgPage, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text("Guardar nota", color = BgPage, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             }
         }
     }

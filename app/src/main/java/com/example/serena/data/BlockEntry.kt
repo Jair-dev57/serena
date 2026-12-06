@@ -1,5 +1,6 @@
 package com.example.serena.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -15,5 +16,7 @@ data class BlockEntryEntity(
     val word: String,
     val situation: String,
     val intensity: BlockIntensity,
-    val createdAt: Long
+    val createdAt: Long,
+    /** Como te sentiste (texto libre del diario). */
+    @ColumnInfo(defaultValue = "") val note: String = ""
 )

@@ -60,14 +60,15 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
     if (showForm) {
         AddBlockEntryScreen(
             onCancel = { showForm = false },
-            onSave = { word, situation, intensity ->
+            onSave = { word, situation, intensity, note ->
                 scope.launch {
                     db.blockEntryDao().insert(
                         BlockEntryEntity(
                             word = word,
                             situation = situation,
                             intensity = intensity,
-                            createdAt = System.currentTimeMillis()
+                            createdAt = System.currentTimeMillis(),
+                            note = note
                         )
                     )
                     reload()
@@ -78,7 +79,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         return
     }
 
-    val summaries = summarize(entries)
+    val summaries = summarize(entries.filter { it.word.isNotBlank() })
     val dateFormat = remember { SimpleDateFormat("d MMM, HH:mm", Locale("es")) }
 
     Box(modifier = Modifier.fillMaxSize().background(BgPage)) {
@@ -97,18 +98,21 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                     .padding(bottom = 8.dp)
             )
         }
-        Text("Mis palabras difíciles", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Mi diario", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            if (summaries.isEmpty()) "Aquí se guardan las palabras que te cuesta decir."
-            else "${summaries.size} ${if (summaries.size == 1) "palabra" else "palabras"}, de la que más te cuesta a la que menos.",
-            color = TextSecondary, fontSize = 14.sp
-        )
-        Spacer(modifier = Modifier.height(16.dp))
 
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (entries.isEmpty()) {
+                item {
+                    Text(
+                        "Aquí guardas cómo te sientes y las palabras que te cuestan. Toca + Anotar.",
+                        color = TextSecondary, fontSize = 14.sp
+                    )
+                }
+            }
             if (summaries.isNotEmpty()) {
-                items(summaries) { summary ->
+                item { Text("Palabras que más te cuestan", color = TextSecondary, fontSize = 13.sp) }
+                items(summaries.take(5)) { summary ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -134,23 +138,35 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-            } else {
-                item {
-                    Box(
+            }
+            val notes = entries.filter { it.note.isNotBlank() }.sortedByDescending { it.createdAt }
+            if (notes.isNotEmpty()) {
+                item { Spacer(modifier = Modifier.height(6.dp)); Text("Mis notas", color = TextSecondary, fontSize = 13.sp) }
+                items(notes) { entry ->
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(12.dp))
+                            .background(BgCard, shape = RoundedCornerShape(20.dp))
                             .padding(16.dp)
                     ) {
-                        Text(
-                            "Todavía no hay palabras. Toca + Anotar cuando una te bloquee y aquí verás cuáles te cuestan más.",
-                            color = TextSecondary,
-                            fontSize = 12.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(intensityColor(entry.intensity), shape = androidx.compose.foundation.shape.CircleShape)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(dateFormat.format(Date(entry.createdAt)), color = TextSecondary, fontSize = 12.sp)
+                            if (entry.word.isNotBlank()) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("\"${entry.word}\"", color = OrangeStreak, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(entry.note, color = TextPrimary, fontSize = 15.sp)
                     }
                 }
             }
-
         }
     }
     // Boton flotante: acción principal, siempre a mano

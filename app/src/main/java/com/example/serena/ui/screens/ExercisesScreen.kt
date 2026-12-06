@@ -141,7 +141,7 @@ fun ExercisesScreen(
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     LinkCard("Situaciones", "Ensaya antes de vivirlo", onOpenSituations)
-                    LinkCard("Mis palabras difíciles", "Las que más te cuestan", onOpenJournal)
+                    LinkCard("Mi diario", "Cómo te sientes y tus palabras difíciles", onOpenJournal)
                 }
             }
         }
