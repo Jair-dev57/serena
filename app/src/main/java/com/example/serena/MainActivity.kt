@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.GraphicEq
@@ -294,8 +295,8 @@ class MainActivity : ComponentActivity() {
                             onBack = { goBack() },
                             onChanged = { updated -> currentUser = updated }
                         )
-                        Screen.Journal -> BlockJournalScreen(onBack = { goBack() })
-                        Screen.Profile -> ProfileScreen(
+                        Screen.Journal -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { BlockJournalScreen(onBack = { goBack() }) }
+                        Screen.Profile -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { ProfileScreen(
                             user = user,
                             onEditProfile = { open(Screen.EditProfile) },
                             onChangePassword = { open(Screen.ChangePassword) },
@@ -307,9 +308,9 @@ class MainActivity : ComponentActivity() {
                                 selectedTab = 0
                             },
                             onBack = { goBack() }
-                        )
-                        Screen.Warmup -> WarmupScreen(onFinish = { goBack() })
-                        Screen.Celebration -> CelebrationScreen(serverMessage = celebrationMessage, onDone = { goBack() })
+                        ) }
+                        Screen.Warmup -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { WarmupScreen(onFinish = { goBack() }) }
+                        Screen.Celebration -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { CelebrationScreen(serverMessage = celebrationMessage, onDone = { goBack() }) }
                         is Screen.Assessment -> SelfAssessmentScreen(
                             exercise = screen.exercise,
                             onSave = { answer -> saveFinishedExercise(screen.exercise, answer) },
@@ -317,7 +318,9 @@ class MainActivity : ComponentActivity() {
                         )
                         // key: si dos ejercicios de la sesion usan la misma pantalla, empieza de cero
                         is Screen.Exercise -> key(screen, dailyQueue.size) {
-                            ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
+                            Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) {
+                                ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
+                            }
                         }
                     }
                 } else {
