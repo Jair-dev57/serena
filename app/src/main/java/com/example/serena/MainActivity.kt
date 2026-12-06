@@ -43,10 +43,10 @@ import com.example.serena.ui.screens.ProgressScreen
 import com.example.serena.ui.screens.ReadingScreen
 import com.example.serena.ui.screens.SituationsScreen
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.SelfImprovement
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SelfImprovement
@@ -340,7 +340,7 @@ class MainActivity : ComponentActivity() {
                                 listOf(
                                     listOf("Inicio", Icons.Outlined.Home, Icons.Filled.Home, 0),
                                     listOf("Entrenamiento", Icons.Outlined.SelfImprovement, Icons.Filled.SelfImprovement, 1),
-                                    listOf("Práctica", Icons.Outlined.ChatBubbleOutline, Icons.Filled.ChatBubble, 2),
+                                    listOf("Práctica", Icons.Outlined.EditNote, Icons.Filled.EditNote, 2),
                                     listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3)
                                 ).forEach { item ->
                                     val label = item[0] as String
