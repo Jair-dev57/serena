@@ -31,6 +31,8 @@ data class PedidoDeInforme(
     val nivel: String,
     val meta: String = "",
     val situacionesDificiles: List<String> = emptyList(),
+    /** Palabras del diario con cuantas veces le bloquearon, por ejemplo "telefono (4)". */
+    val palabrasDificiles: List<String> = emptyList(),
     val bloqueosPorMinuto: Float,
     val pausaMasLarga: Float,
     val palabrasPorMinuto: Int,
@@ -102,6 +104,7 @@ class RedactorClaude(
         appendLine("Nivel estimado: ${p.nivel}.")
         if (p.meta.isNotBlank()) appendLine("Su meta: ${p.meta}.")
         if (p.situacionesDificiles.isNotEmpty()) appendLine("Situaciones que mas le cuestan: ${p.situacionesDificiles.joinToString(", ")}.")
+        if (p.palabrasDificiles.isNotEmpty()) appendLine("Palabras de su diario que mas le cuestan: ${p.palabrasDificiles.joinToString(", ")}.")
         appendLine("Medido en el video: ${"%.0f".format(p.bloqueosPorMinuto)} posibles bloqueos por minuto, pausa mas larga ${"%.1f".format(p.pausaMasLarga)} s, ${p.palabrasPorMinuto} palabras por minuto, ${p.repeticiones} tramos de sonidos repetidos, ${p.alargamientos} alargamientos.")
         if (p.anterior != null) {
             appendLine("Evaluacion anterior (${p.anterior.fecha}): ${"%.0f".format(p.anterior.bloqueosPorMinuto)} bloqueos por minuto, pausa mas larga ${"%.1f".format(p.anterior.pausaMasLarga)} s.")
@@ -131,6 +134,7 @@ class RedactorClaude(
               el nivel es una estimacion para armar su plan.
             - Una pausa larga puede ser un bloqueo o solo pensar: di "posible bloqueo".
             - Si hay una evaluacion anterior, di con honestidad si mejoro, esta igual o subio, sin exagerar.
+            - Si hay palabras del diario, puedes sugerir practicar una o dos en los consejos; no inventes cuantas veces se bloqueo.
             - Empieza por algo que va bien si los datos lo permiten.
             - Resumen: 2 o 3 frases. Consejos: 2 o 3, cada uno corto y con un ejercicio de esta lista:
               Respirar, Alargar, Inicio suave, Contacto suave, Leer, Conversar, Soltar bloqueo, Pensar distinto.

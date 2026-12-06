@@ -16,12 +16,14 @@ class Armador(
 ) {
     private val mutex = Mutex()
 
-    suspend fun sesionDeHoy(hoy: LocalDate = LocalDate.now()): SesionDeHoy = mutex.withLock {
+    suspend fun sesionDeHoy(hoy: LocalDate = LocalDate.now(), palabras: List<String> = emptyList()): SesionDeHoy = mutex.withLock {
         // Si Claude ya la escribio hoy, se reutiliza: una sola llamada (un solo cobro) por dia
         val guardada = almacen.datos().sesionGuardada
         // (si es de antes del tema de la semana, se vuelve a escribir para que traiga todo)
         if (guardada != null && guardada.fecha == hoy.toString() && guardada.escritaPor == "claude" &&
-            guardada.temaSemana.isNotBlank()
+            guardada.temaSemana.isNotBlank() &&
+            // Si hoy llegaron palabras dificiles y la sesion guardada no las uso, se escribe una vez mas
+            (palabras.isEmpty() || guardada.palabrasUsadas.isNotEmpty())
         ) {
             return guardada.conNiveles()
         }
@@ -35,11 +37,14 @@ class Armador(
             situacionesPosibles = SITUACIONES,
             situacionesRecientes = almacen.datos().situacionesRecientes,
             ultimoDiaDificil = ultimo != null && Niveles.fueDificil(ultimo.gravedad, ultimo.ansiedad),
-            temaSemana = temaDeLaSemana(hoy)
+            temaSemana = temaDeLaSemana(hoy),
+            palabrasDificiles = palabras
         )
         // La llamada a Claude tarda unos segundos: se hace aparte para no trabar el servidor
         val contenido = withContext(Dispatchers.IO) { escritor.escribir(pedido) }?.let { validar(it) }
-        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido)
+        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido).let {
+            if (contenido != null) it.copy(palabrasUsadas = palabras) else it
+        }
 
         if (contenido != null) {
             almacen.cambiar { datos ->

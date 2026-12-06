@@ -56,7 +56,9 @@ fun Application.serena(
 
         // La app pide aqui la sesion del dia
         get("/api/sesion-de-hoy") {
-            call.respond(armador.sesionDeHoy())
+            val palabras = call.request.queryParameters["palabras"].orEmpty()
+                .split(",").map { it.trim() }.filter { it.isNotEmpty() && it.length <= 40 }.distinct().take(5)
+            call.respond(armador.sesionDeHoy(palabras = palabras))
         }
 
         // La app manda aqui la autoevaluacion al terminar la sesion; las reglas ajustan el nivel

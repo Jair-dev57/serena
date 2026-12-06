@@ -94,6 +94,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             var exercises by remember { mutableStateOf(listOf<ExerciseEntity>()) }
             var selectedTab by remember { mutableStateOf(0) }
+            // Situacion que se esta ensayando: al terminar, tu nota va al diario
+            var situationInProgress by remember { mutableStateOf<String?>(null) }
             // Pantallas abiertas encima de las pestanas; la ultima es la que se ve
             val backStack = remember { mutableStateListOf<Screen>() }
             var currentUser by remember { mutableStateOf<UserEntity?>(null) }
@@ -180,6 +182,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val onExerciseFinish: (ExerciseEntity?) -> Unit = { finished ->
+                if (finished == null) situationInProgress = null
                 goBack()
                 if (!inDailySession) {
                     if (finished != null) open(Screen.Assessment(finished))
@@ -221,7 +224,26 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                val situationTitle = situationInProgress
+                situationInProgress = null
                 scope.launch {
+                    // Ensayo de una situacion: queda una nota en el diario con como te sentiste
+                    if (situationTitle != null && answer != null) {
+                        db.blockEntryDao().insert(
+                            com.example.serena.data.BlockEntryEntity(
+                                word = "",
+                                situation = situationTitle,
+                                intensity = when {
+                                    answer.severity >= 7 -> com.example.serena.data.BlockIntensity.FUERTE
+                                    answer.severity >= 4 -> com.example.serena.data.BlockIntensity.MEDIO
+                                    else -> com.example.serena.data.BlockIntensity.LEVE
+                                },
+                                createdAt = System.currentTimeMillis(),
+                                note = answer.note?.takeIf { it.isNotBlank() }
+                                    ?: "Ensayé esta situación. Tartamudez ${answer.severity} de 9, ansiedad ${answer.anxiety} de 10."
+                            )
+                        )
+                    }
                     db.practiceSessionDao().insert(
                         PracticeSessionEntity(
                             exerciseId = finished.id,
@@ -328,6 +350,7 @@ class MainActivity : ComponentActivity() {
                                 SituationsScreen(
                                     onOpenJournal = { open(Screen.Journal) },
                                     onStart = { situation ->
+                                        situationInProgress = situation.title
                                         exercises.firstOrNull { it.shortName == "Charla" }?.let {
                                             open(Screen.Exercise(it, situation.lines))
                                         }
@@ -438,6 +461,7 @@ class MainActivity : ComponentActivity() {
                                     ExercisesScreen(
                                         exercises = exercises,
                                         onStart = { exercise ->
+                                            situationInProgress = null
                                             val fresh = dailySession?.first?.contentForExercise(exercise.shortName).orEmpty()
                                             open(Screen.Exercise(exercise, fresh))
                                         },

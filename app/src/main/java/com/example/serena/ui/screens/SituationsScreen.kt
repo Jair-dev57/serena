@@ -68,9 +68,13 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
     val context = androidx.compose.ui.platform.LocalContext.current
     var blocks by remember { mutableStateOf(0) }
     var topWords by remember { mutableStateOf(listOf<String>()) }
+    var hardCount by remember { mutableStateOf(mapOf<String, Int>()) }
     LaunchedEffect(Unit) {
         val all = com.example.serena.data.AppDatabase.getInstance(context).blockEntryDao().getAll()
         blocks = all.size
+        // Cuenta las notas medias o fuertes de cada situacion
+        hardCount = all.filter { it.intensity != com.example.serena.data.BlockIntensity.LEVE }
+            .groupingBy { it.situation }.eachCount()
         topWords = all.groupBy { it.word.lowercase() }.entries.sortedByDescending { it.value.size }.take(3).map { it.key }
     }
     Column(
@@ -87,6 +91,10 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
         }
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Las que mas te han costado (segun tu diario) van primero
+        val ordered = remember(hardCount) {
+            defaultSituations.sortedByDescending { hardCount[it.title] ?: 0 }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Mi diario: bloqueos y palabras dificiles (adentro tiene dos pestanas)
             item {
@@ -128,7 +136,7 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
             item {
                 Text("Ensayar", color = TextSecondary, fontSize = 13.sp)
             }
-            items(defaultSituations) { situation ->
+            items(ordered) { situation ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -139,6 +147,9 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(situation.title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        if ((hardCount[situation.title] ?: 0) > 0) {
+                            Text("Te ha costado", color = OrangeStreak, fontSize = 12.sp)
+                        }
                     }
                     Box(
                         modifier = Modifier.size(34.dp).background(BgCardIcon, shape = CircleShape),

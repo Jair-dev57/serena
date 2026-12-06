@@ -31,7 +31,9 @@ data class PedidoDeContenido(
     val situacionesPosibles: List<String>,
     val situacionesRecientes: List<String>,
     val ultimoDiaDificil: Boolean,
-    val temaSemana: String = ""
+    val temaSemana: String = "",
+    /** Palabras que mas le cuestan (de su diario). */
+    val palabrasDificiles: List<String> = emptyList()
 )
 
 /** Quien escribe el contenido del dia. Devuelve null si no pudo (se usa el de respaldo). */
@@ -89,6 +91,9 @@ class EscritorClaude(
     private fun mensaje(p: PedidoDeContenido) = buildString {
         if (p.temaSemana.isNotBlank()) {
             appendLine("Tema de esta semana: ${p.temaSemana}. Todo el contenido gira alrededor de este tema.")
+        }
+        if (p.palabrasDificiles.isNotEmpty()) {
+            appendLine("Palabras que mas le cuestan decir: ${p.palabrasDificiles.joinToString(", ")}. Incluye varias de ellas, tal cual, dentro de las frases de habla prolongada, de la lectura y de los inicios suaves, de forma natural.")
         }
         appendLine("Nivel de habla prolongada: ${p.nivelHablaProlongada} de 10.")
         appendLine("Nivel de situaciones: ${p.nivelSituaciones} de 10.")

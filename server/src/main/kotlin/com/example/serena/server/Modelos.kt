@@ -22,7 +22,9 @@ data class SesionDeHoy(
     /** Para Practicar > Conversar: preguntas abiertas sobre el tema. */
     val preguntas: List<String> = emptyList(),
     /** Para Practicar > Inicio suave: frases cortas que empiezan con vocal o sonido suave. */
-    val iniciosSuaves: List<String> = emptyList()
+    val iniciosSuaves: List<String> = emptyList(),
+    /** Palabras dificiles del diario con las que Claude escribio la sesion (vacio = ninguna). */
+    val palabrasUsadas: List<String> = emptyList()
 )
 
 @Serializable

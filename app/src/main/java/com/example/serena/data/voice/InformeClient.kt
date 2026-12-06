@@ -22,6 +22,15 @@ object InformeClient {
             put("nivel", Welcome.level(answers, m))
             put("meta", answers.goal ?: "")
             put("situacionesDificiles", JSONArray(answers.hardWhen.toList()))
+            put("palabrasDificiles", JSONArray(runCatching {
+                kotlinx.coroutines.runBlocking {
+                    com.example.serena.data.AppDatabase.getInstance(context).blockEntryDao().getAll()
+                        .filter { it.word.isNotBlank() }
+                        .groupBy { it.word.trim().lowercase() }
+                        .entries.sortedByDescending { it.value.size }.take(5)
+                        .map { "${it.key} (${it.value.size})" }
+                }
+            }.getOrDefault(emptyList())))
             put("bloqueosPorMinuto", m.blocksPerMin.toDouble())
             put("pausaMasLarga", m.longestPauseSec.toDouble())
             put("palabrasPorMinuto", m.wordsPerMin)

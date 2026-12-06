@@ -64,6 +64,7 @@ enum class SessionSource(val label: String) {
  * para poder practicar aunque el servidor este apagado.
  */
 class DailySessionRepository(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.applicationContext
         .getSharedPreferences("serena_server", Context.MODE_PRIVATE)
 
@@ -76,7 +77,13 @@ class DailySessionRepository(context: Context) {
         // Si quedaron resultados sin enviar (servidor apagado), se mandan primero
         runCatching { sendPending() }
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val fromServer = runCatching { fetch() }.getOrNull()
+        val words = runCatching {
+            AppDatabase.getInstance(appContext).blockEntryDao().getAll()
+                .filter { it.word.isNotBlank() }
+                .groupBy { it.word.trim().lowercase() }
+                .entries.sortedByDescending { it.value.size }.take(5).map { it.key }
+        }.getOrDefault(emptyList())
+        val fromServer = runCatching { fetch(words) }.getOrNull()
         if (fromServer != null) {
             prefs.edit().putString(KEY_CACHE, fromServer).apply()
             return@withContext parse(fromServer) to SessionSource.SERVER
@@ -88,10 +95,10 @@ class DailySessionRepository(context: Context) {
         fallback(today) to SessionSource.FALLBACK
     }
 
-    private fun fetch(): String? {
+    private fun fetch(words: List<String> = emptyList()): String? {
         val base = serverUrl
         if (base.isBlank()) return null
-        val connection = URL("$base/api/sesion-de-hoy").openConnection() as HttpURLConnection
+        val connection = URL("$base/api/sesion-de-hoy" + if (words.isEmpty()) "" else "?palabras=" + java.net.URLEncoder.encode(words.joinToString(","), "UTF-8")).openConnection() as HttpURLConnection
         return try {
             connection.connectTimeout = 3000
             // Si Claude aun esta escribiendo la sesion, puede tardar unos segundos
