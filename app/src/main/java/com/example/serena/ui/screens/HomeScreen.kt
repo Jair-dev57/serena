@@ -28,7 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.serena.data.DailySession
 import com.example.serena.data.UserEntity
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import com.example.serena.ui.components.UserAvatar
 import com.example.serena.data.SessionSource
 import com.example.serena.ui.components.SerenaPrimaryButton
@@ -105,8 +105,13 @@ fun HomeScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(today, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            Box(modifier = Modifier.size(8.dp).background(OrangeStreak, CircleShape))
-            Spacer(modifier = Modifier.width(6.dp))
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.LocalFireDepartment,
+                contentDescription = "Racha",
+                tint = OrangeStreak,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 if (streakDays == 1) "1 día" else "$streakDays días",
                 color = OrangeStreak,
