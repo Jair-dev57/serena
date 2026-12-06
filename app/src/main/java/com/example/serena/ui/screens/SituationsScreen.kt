@@ -13,6 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment.Companion.CenterVertically
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.theme.*
 
 /** Una situacion real para ensayar: lo que vas a decir, paso a paso. */
@@ -26,7 +30,7 @@ data class Situation(
 /** Las 8 situaciones del diseno de la v1. Mas adelante las ordenaras de menor a mayor miedo. */
 val defaultSituations = listOf(
     Situation(
-        "Preguntar una direccion", "Con alguien en la calle",
+        "Preguntar una dirección", "Con alguien en la calle",
         listOf("Disculpe, como llego a la estacion mas cercana?", "Esta lejos caminando?", "Muchas gracias, que tenga buen dia.")
     ),
     Situation(
@@ -42,15 +46,15 @@ val defaultSituations = listOf(
         listOf("Hola, mucho gusto, me llamo Jair.", "Trabajo en tecnologia y me gusta programar.", "Y tu, a que te dedicas?")
     ),
     Situation(
-        "Llamar al medico", "Pedir una cita por telefono",
+        "Llamar al médico", "Pedir una cita por telefono",
         listOf("Buenas, quisiera pedir una cita con medicina general.", "Mi nombre completo es...", "Me sirve el jueves en la tarde.")
     ),
     Situation(
-        "Llamar a atencion al cliente", "Explicar un problema",
+        "Llamar a atención al cliente", "Explicar un problema",
         listOf("Hola, llamo porque tengo un problema con mi factura.", "Me cobraron dos veces el mismo mes.", "Que debo hacer para que me devuelvan el dinero?")
     ),
     Situation(
-        "Dar tu opinion en una reunion", "Hablar frente a varias personas",
+        "Dar tu opinión en una reunión", "Hablar frente a varias personas",
         listOf("Quisiera agregar algo sobre ese punto.", "Creo que podriamos probar primero con un grupo pequeno.", "Asi vemos si funciona antes de hacerlo en grande.")
     ),
     Situation(
@@ -67,30 +71,41 @@ fun SituationsScreen(onStart: (Situation) -> Unit) {
             .background(BgPage)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text("ENSAYA ANTES DE VIVIRLO", color = BlueAccent, fontSize = 11.sp)
-        Text("Situaciones", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(
-            "Elige una situacion y dila en voz alta, frase por frase. Se graba para que te escuches.",
-            color = TextSecondary,
-            fontSize = 12.sp
-        )
-        Spacer(modifier = Modifier.height(14.dp))
+        Row(verticalAlignment = CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Situaciones", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Ensaya antes de vivirlo. Elige una y dila en voz alta, frase por frase.",
+                    color = TextSecondary,
+                    fontSize = 14.sp
+                )
+            }
+            Seri(SeriPose.MICROFONO, size = 84.dp)
+        }
+        Spacer(modifier = Modifier.height(16.dp))
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(defaultSituations) { situation ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(BgCard, shape = RoundedCornerShape(18.dp))
+                        .background(BgCard, shape = RoundedCornerShape(24.dp))
                         .clickable { onStart(situation) }
-                        .padding(14.dp),
+                        .padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(situation.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text(situation.description, color = TextSecondary, fontSize = 12.sp)
+                        Text(situation.title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(situation.description, color = TextSecondary, fontSize = 13.sp)
                     }
-                    Text("›", color = BlueAccent, fontSize = 18.sp)
+                    Box(
+                        modifier = Modifier.size(34.dp).background(BgCardIcon, shape = CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("›", color = BlueAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
