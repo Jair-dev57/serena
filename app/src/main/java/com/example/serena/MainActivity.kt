@@ -421,8 +421,7 @@ class MainActivity : ComponentActivity() {
                                         currentUser = null
                                         backStack.clear()
                                         selectedTab = 0
-                                    },
-                                    onBack = { selectedTab = 0 }
+                                    }
                                 )
                                 2 -> SituationsScreen(
                                     onOpenJournal = { open(Screen.Journal) },
