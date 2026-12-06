@@ -99,11 +99,11 @@ fun SituationsScreen(onStart: (Situation) -> Unit, onOpenJournal: () -> Unit = {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Mi diario", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Mis palabras difíciles", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                if (blocks == 0) "Bloqueos y palabras difíciles"
-                                else "$blocks ${if (blocks == 1) "bloqueo anotado" else "bloqueos anotados"}",
+                                if (blocks == 0) "Anota las que te bloquean"
+                                else "$blocks ${if (blocks == 1) "registro" else "registros"}",
                                 color = TextSecondary, fontSize = 13.sp
                             )
                         }

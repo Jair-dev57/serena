@@ -78,7 +78,6 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         return
     }
 
-    var tab by remember { mutableStateOf(0) }
     val summaries = summarize(entries)
     val dateFormat = remember { SimpleDateFormat("d MMM, HH:mm", Locale("es")) }
 
@@ -98,48 +97,32 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                     .padding(bottom = 8.dp)
             )
         }
-        Text("Mi diario", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Mis palabras difíciles", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
-        // Pestanas simples: texto con una linea debajo de la activa
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf("Bloqueos" to entries.size, "Palabras difíciles" to summaries.size).forEachIndexed { i, (name, n) ->
-                Column(modifier = Modifier.weight(1f).clickable { tab = i }) {
-                    Text(
-                        "$name  $n",
-                        maxLines = 1,
-                        color = if (tab == i) TextPrimary else TextSecondary,
-                        fontSize = 14.sp,
-                        fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .height(3.dp)
-                            .fillMaxWidth()
-                            .background(if (tab == i) BlueAccent else androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(2.dp))
-                    )
-                }
-            }
-        }
+        Text(
+            if (summaries.isEmpty()) "Aquí se guardan las palabras que te cuesta decir."
+            else "${summaries.size} ${if (summaries.size == 1) "palabra" else "palabras"}, de la que más te cuesta a la que menos.",
+            color = TextSecondary, fontSize = 14.sp
+        )
         Spacer(modifier = Modifier.height(16.dp))
 
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (tab == 1 && summaries.isNotEmpty()) {
+        LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (summaries.isNotEmpty()) {
                 items(summaries) { summary ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(12.dp))
-                            .padding(12.dp),
+                            .background(BgCard, shape = RoundedCornerShape(20.dp))
+                            .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("\"${summary.word}\"", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("\"${summary.word}\"", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 "${summary.count} ${if (summary.count == 1) "vez" else "veces"} - ${summary.mostCommonSituation}",
                                 color = TextSecondary,
-                                fontSize = 10.sp
+                                fontSize = 12.sp
                             )
                         }
                         Box(
@@ -151,7 +134,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                         }
                     }
                 }
-            } else if (tab == 1) {
+            } else {
                 item {
                     Box(
                         modifier = Modifier
@@ -160,7 +143,7 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                             .padding(16.dp)
                     ) {
                         Text(
-                            "Todavía no hay palabras. Anota tu primer bloqueo y aquí verás cuáles te cuestan más.",
+                            "Todavía no hay palabras. Toca + Anotar cuando una te bloquee y aquí verás cuáles te cuestan más.",
                             color = TextSecondary,
                             fontSize = 12.sp
                         )
@@ -168,35 +151,6 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                 }
             }
 
-            if (tab == 0 && entries.isEmpty()) {
-                item {
-                    Text(
-                        "Aún no hay bloqueos. Toca + Anotar cuando te pase uno.",
-                        color = TextSecondary, fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-            }
-            if (tab == 0 && entries.isNotEmpty()) {
-                items(entries.take(50)) { entry ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "\"${entry.word}\" - ${dateFormat.format(Date(entry.createdAt))}",
-                            color = TextSecondary,
-                            fontSize = 11.sp
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(intensityColor(entry.intensity), shape = androidx.compose.foundation.shape.CircleShape)
-                        )
-                    }
-                }
-            }
         }
     }
     // Boton flotante: acción principal, siempre a mano
