@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -318,6 +319,22 @@ class MainActivity : ComponentActivity() {
                             onBack = { goBack() },
                             onChanged = { updated -> currentUser = updated }
                         )
+                        Screen.Situations -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) {
+                            Column {
+                                Text(
+                                    "< Volver", color = TextSecondary, fontSize = 13.sp,
+                                    modifier = Modifier.clickable { goBack() }.padding(start = 20.dp, top = 12.dp)
+                                )
+                                SituationsScreen(
+                                    onOpenJournal = { open(Screen.Journal) },
+                                    onStart = { situation ->
+                                        exercises.firstOrNull { it.shortName == "Charla" }?.let {
+                                            open(Screen.Exercise(it, situation.lines))
+                                        }
+                                    }
+                                )
+                            }
+                        }
                         Screen.Journal -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { BlockJournalScreen(onBack = { goBack() }) }
                         Screen.Profile -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { ProfileScreen(
                             user = user,
@@ -414,33 +431,19 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 1 -> {
-                                    // Entrenar: ejercicios + situaciones y diario en una sola pestana
-                                    var trainMode by remember { mutableStateOf(0) }
+                                    // Entrenar: ejercicios y, abajo, Situaciones y Mi diario
                                     LaunchedEffect(Unit) {
                                         if (dailySession == null) dailySession = dailyRepo.load()
                                     }
-                                    Column(Modifier.fillMaxSize().background(BgPage)) {
-                                        com.example.serena.ui.screens.TrainingSwitch(trainMode) { trainMode = it }
-                                        if (trainMode == 0) {
-                                            ExercisesScreen(
-                                                exercises = exercises,
-                                                onStart = { exercise ->
-                                                    val fresh = dailySession?.first?.contentForExercise(exercise.shortName).orEmpty()
-                                                    open(Screen.Exercise(exercise, fresh))
-                                                }
-                                            )
-                                        } else {
-                                            SituationsScreen(
-                                                onOpenJournal = { open(Screen.Journal) },
-                                                onStart = { situation ->
-                                                    // Por ahora se ensaya con la pantalla de Conversacion guiada
-                                                    exercises.firstOrNull { it.shortName == "Charla" }?.let {
-                                                        open(Screen.Exercise(it, situation.lines))
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
+                                    ExercisesScreen(
+                                        exercises = exercises,
+                                        onStart = { exercise ->
+                                            val fresh = dailySession?.first?.contentForExercise(exercise.shortName).orEmpty()
+                                            open(Screen.Exercise(exercise, fresh))
+                                        },
+                                        onOpenSituations = { open(Screen.Situations) },
+                                        onOpenJournal = { open(Screen.Journal) }
+                                    )
                                 }
                                 3 -> ProfileScreen(
                                     user = user,

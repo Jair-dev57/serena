@@ -12,6 +12,7 @@ sealed interface Screen {
     data object EditProfile : Screen
     data object ChangePassword : Screen
     data object Journal : Screen
+    data object Situations : Screen
     data object Warmup : Screen
     data object Profile : Screen
 

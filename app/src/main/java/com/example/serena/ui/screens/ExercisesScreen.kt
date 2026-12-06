@@ -37,7 +37,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExercisesScreen(
     exercises: List<ExerciseEntity>,
-    onStart: (ExerciseEntity) -> Unit
+    onStart: (ExerciseEntity) -> Unit,
+    onOpenSituations: () -> Unit = {},
+    onOpenJournal: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
@@ -135,7 +137,35 @@ fun ExercisesScreen(
                     )
                 }
             }
+            // Debajo de los ejercicios: situaciones para ensayar y el diario
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LinkCard("Situaciones", "Ensaya antes de vivirlo", onOpenSituations)
+                    LinkCard("Mi diario", "Bloqueos y palabras difíciles", onOpenJournal)
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun LinkCard(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BgCard, shape = RoundedCornerShape(24.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = TextSecondary, fontSize = 13.sp)
+        }
+        Box(
+            modifier = Modifier.size(34.dp).background(BgCardIcon, shape = CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Text("›", color = BlueAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
     }
 }
 
