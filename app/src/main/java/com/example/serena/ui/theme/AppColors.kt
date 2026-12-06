@@ -34,14 +34,14 @@ private val DarkPalette = ColorPalette(
 )
 
 private val LightPalette = ColorPalette(
-    bgPage = Color(0xFFFFFFFF),
-    bgCard = Color(0xFFEEF1FC),
-    bgCardIcon = Color(0xFFDCE5FF),
-    blueAccent = Color(0xFF2F5BD3),
-    orangeStreak = Color(0xFFF26B4F),
+    bgPage = Color(0xFFF6FBF8),
+    bgCard = Color(0xFFE6F3EC),
+    bgCardIcon = Color(0xFFD0E9DC),
+    blueAccent = Color(0xFF23895F),
+    orangeStreak = Color(0xFFC48A12),
     greenSuccess = Color(0xFF1F8A5B),
-    textPrimary = Color(0xFF151A2C),
-    textSecondary = Color(0xFF5A6178),
+    textPrimary = Color(0xFF14201B),
+    textSecondary = Color(0xFF5C6E66),
     redChallenging = Color(0xFFD03B3A),
     amberMedium = Color(0xFFD98A1F)
 )

@@ -236,6 +236,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Los recordatorios y el consejo del dia son automaticos: se pide el permiso de avisos una vez
+            val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+            ) { }
+            LaunchedEffect(currentUser?.id) {
+                if (currentUser != null && android.os.Build.VERSION.SDK_INT >= 33 &&
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        applicationContext, android.Manifest.permission.POST_NOTIFICATIONS
+                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            }
+
             LaunchedEffect(Unit) {
                 reload()
                 val prefs = db.userPreferencesDao().get()
@@ -422,6 +434,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 else -> ProgressScreen(
                                     onOpenJournal = { open(Screen.Journal) },
+                                    onOpenProfile = { open(Screen.Profile) },
                                     onStartMonthly = {
                                         // La evaluacion del mes ya no sale en Practicar: se busca en la base de datos
                                         scope.launch {

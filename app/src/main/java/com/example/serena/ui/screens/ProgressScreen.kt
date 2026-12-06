@@ -9,6 +9,7 @@ import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.WaterDrop
@@ -32,7 +33,7 @@ import com.example.serena.ui.theme.*
 private data class Achievement(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val subtitle: String, val unlocked: Boolean)
 
 @Composable
-fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
+fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, onOpenProfile: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     var sessions by remember { mutableStateOf(listOf<PracticeSessionEntity>()) }
@@ -71,7 +72,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
     ) {
         // Cabecera con Seri: te dice en una frase cómo vas
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("Tu progreso", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
@@ -81,6 +82,12 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
                     },
                     color = TextSecondary, fontSize = 14.sp
                 )
+            }
+            Box(
+                modifier = Modifier.size(40.dp).background(BgCard, shape = CircleShape).clickable { onOpenProfile() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.PersonOutline, contentDescription = "Perfil", tint = BlueAccent, modifier = Modifier.size(22.dp))
             }
         }
         Spacer(modifier = Modifier.height(16.dp))

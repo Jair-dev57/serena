@@ -113,13 +113,6 @@ fun HomeScreen(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            androidx.compose.material3.Icon(
-                androidx.compose.material.icons.Icons.Outlined.Settings,
-                contentDescription = "Perfil y ajustes",
-                tint = TextSecondary,
-                modifier = Modifier.size(24.dp).clickable { onOpenProfile() }
-            )
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(

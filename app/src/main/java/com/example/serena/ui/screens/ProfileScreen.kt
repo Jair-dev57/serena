@@ -213,8 +213,7 @@ fun ProfileScreen(
                     .padding(bottom = 8.dp)
             )
         }
-        Text("TU CUENTA", color = BlueAccent, fontSize = 11.sp)
-        Text("Perfil", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Perfil", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(16.dp))
 
         // Encabezado: avatar, nombre y estadisticas
@@ -274,13 +273,13 @@ fun ProfileScreen(
             }
             Spacer(modifier = Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatBox("$streakDays", "dias de racha", OrangeStreak, Modifier.weight(1f))
+                StatBox("$streakDays", "días de racha", OrangeStreak, Modifier.weight(1f))
                 StatBox("$totalMinutes", "minutos", BlueAccent, Modifier.weight(1f))
                 StatBox("$totalSessions", "sesiones", GreenSuccess, Modifier.weight(1f))
             }
         }
 
-        SectionTitle("Mi practica")
+        SectionTitle("Mi práctica")
         SectionCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -290,7 +289,7 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Meta diaria", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Minutos de practica", color = TextSecondary, fontSize = 11.sp)
+                    Text("Minutos de práctica", color = TextSecondary, fontSize = 11.sp)
                 }
                 IconButton(onClick = { update { it.copy(dailyGoal = (it.dailyGoal - 5).coerceAtLeast(5)) } }) {
                     Text("-", color = TextSecondary, fontSize = 18.sp)
@@ -299,36 +298,6 @@ fun ProfileScreen(
                 IconButton(onClick = { update { it.copy(dailyGoal = (it.dailyGoal + 5).coerceAtMost(60)) } }) {
                     Text("+", color = TextSecondary, fontSize = 18.sp)
                 }
-            }
-            RowSpacer()
-            ToggleRow(Icons.Filled.MusicNote, "Sonidos suaves", "Guia auditiva en ejercicios", prefs.soundsEnabled) { enabled ->
-                update { it.copy(soundsEnabled = enabled) }
-            }
-        }
-
-        SectionTitle("Recordatorios")
-        SectionCard {
-            ToggleRow(Icons.Filled.Notifications, "Recordatorio de practica", "Aviso diario para practicar", prefs.remindersEnabled) { onRemindersToggle(it) }
-            if (prefs.remindersEnabled) {
-                RowSpacer()
-                ActionRow(
-                    Icons.Filled.Schedule,
-                    "Hora del recordatorio",
-                    ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)
-                ) { timePickerFor = "reminder" }
-            }
-        }
-
-        SectionTitle("Consejo del dia")
-        SectionCard {
-            ToggleRow(Icons.Filled.Lightbulb, "Consejo del dia", "Notificacion con un consejo de motivacion", prefs.dailyTipsEnabled) { onTipsToggle(it) }
-            if (prefs.dailyTipsEnabled) {
-                RowSpacer()
-                ActionRow(
-                    Icons.Filled.Schedule,
-                    "Hora del consejo",
-                    ReminderScheduler.formatTime(prefs.tipHour, prefs.tipMinute)
-                ) { timePickerFor = "tip" }
             }
         }
 
@@ -343,15 +312,9 @@ fun ProfileScreen(
         SectionCard {
             ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
             RowSpacer()
-            ActionRow(Icons.Filled.Lock, "Cambiar contrasena", "Actualiza tu clave de acceso") { onChangePassword() }
+            ActionRow(Icons.Filled.Lock, "Cambiar contraseña", "Actualiza tu clave de acceso") { onChangePassword() }
         }
 
-        SectionTitle("Mis datos")
-        SectionCard {
-            ToggleRow(Icons.Filled.Chat, "Compartir con terapeuta", "Enviar resumen semanal", prefs.shareTherapist) { enabled ->
-                update { it.copy(shareTherapist = enabled) }
-            }
-        }
         Spacer(modifier = Modifier.height(16.dp))
 
         Box(
@@ -362,7 +325,7 @@ fun ProfileScreen(
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("Cerrar sesion", color = RedChallenging, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Cerrar sesión", color = RedChallenging, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(8.dp))
     }
