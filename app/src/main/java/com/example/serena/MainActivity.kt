@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.filled.Forum
@@ -341,7 +342,8 @@ class MainActivity : ComponentActivity() {
                                     listOf("Inicio", Icons.Outlined.Home, Icons.Filled.Home, 0),
                                     listOf("Entrenamiento", Icons.Outlined.SelfImprovement, Icons.Filled.SelfImprovement, 1),
                                     listOf("Práctica", Icons.Outlined.EditNote, Icons.Filled.EditNote, 2),
-                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3)
+                                    listOf("Progreso", Icons.Outlined.Insights, Icons.Filled.Insights, 3),
+                                    listOf("Perfil", Icons.Outlined.PersonOutline, Icons.Filled.Person, 4)
                                 ).forEach { item ->
                                     val label = item[0] as String
                                     val index = item[3] as Int
@@ -350,7 +352,7 @@ class MainActivity : ComponentActivity() {
                                         selected = selectedTab == index,
                                         onClick = { selectedTab = index },
                                         icon = { Icon(icon, contentDescription = label) },
-                                        label = { Text(label, maxLines = 1, fontSize = 11.sp) },
+                                        label = { Text(label, maxLines = 1, fontSize = 10.sp) },
                                         colors = navColors()
                                     )
                                 }
@@ -409,6 +411,19 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                 }
+                                4 -> ProfileScreen(
+                                    user = user,
+                                    onEditProfile = { open(Screen.EditProfile) },
+                                    onChangePassword = { open(Screen.ChangePassword) },
+                                    onUserUpdated = { updated -> currentUser = updated },
+                                    onLogout = {
+                                        session.logout()
+                                        currentUser = null
+                                        backStack.clear()
+                                        selectedTab = 0
+                                    },
+                                    onBack = { selectedTab = 0 }
+                                )
                                 2 -> SituationsScreen(
                                     onOpenJournal = { open(Screen.Journal) },
                                     onStart = { situation ->

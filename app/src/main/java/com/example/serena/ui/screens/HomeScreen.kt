@@ -112,8 +112,6 @@ fun HomeScreen(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            UserAvatar(user = user, size = 36.dp, modifier = Modifier.clickable { onOpenProfile() })
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
