@@ -71,8 +71,6 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
     ) {
         // Cabecera con Seri: te dice en una frase cómo vas
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Seri(SeriPose.HOLA, size = 96.dp)
-            Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text("Tu progreso", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(
@@ -91,12 +89,12 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
         MonthlyEvaluationCard(sessions = sessions, onStart = onStartMonthly)
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(streakDays.toString(), "DIAS SEGUIDOS", Modifier.weight(1f))
-            StatCard(minutesThisWeek.toString(), "MIN. ESTA SEMANA", Modifier.weight(1f))
+        Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard(streakDays.toString(), "DÍAS\nSEGUIDOS", Modifier.weight(1f))
+            StatCard(minutesThisWeek.toString(), "MINUTOS\nESTA SEMANA", Modifier.weight(1f))
             StatCard(
                 averageSeverity?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "-",
-                "TARTAMUDEZ (0-9)\nULTIMAS 7",
+                "TARTAMUDEZ\n(0 A 9)",
                 Modifier.weight(1f)
             )
         }
@@ -209,9 +207,11 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}) {
 private fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
+            .fillMaxHeight()
             .background(BgCard, shape = RoundedCornerShape(20.dp))
             .padding(vertical = 16.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Text(value, color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Text(label, color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
