@@ -36,7 +36,8 @@ fun Application.serena(
     almacen: Almacen = Almacen.enArchivo(),
     escritor: EscritorDeContenido = EscritorClaude(),
     prepararAlEncender: Boolean = true,
-    redactor: RedactorDeInforme = RedactorClaude()
+    redactor: RedactorDeInforme = RedactorClaude(),
+    conversador: ConversadorDeSeri = ConversadorClaude()
 ) {
     val armador = Armador(almacen, escritor)
 
@@ -81,6 +82,18 @@ fun Application.serena(
             val texto = withContext(Dispatchers.IO) { redactor.redactar(pedido) }
             if (texto == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
             else call.respond(texto)
+        }
+
+        // Conversar: Seri contesta lo que dijiste y hace otra pregunta
+        post("/api/conversar") {
+            val pedido = runCatching { call.receive<PedidoDeConversacion>() }.getOrNull()
+            if (pedido == null) {
+                call.respond(HttpStatusCode.BadRequest, "Conversacion con formato incorrecto")
+                return@post
+            }
+            val respuesta = withContext(Dispatchers.IO) { conversador.responder(pedido) }
+            if (respuesta == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
+            else call.respond(respuesta)
         }
 
         // Para ver tus niveles en el navegador

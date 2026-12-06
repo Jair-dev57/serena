@@ -1,0 +1,242 @@
+package com.example.serena.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.example.serena.audio.SeriVoice
+import com.example.serena.data.ChatClient
+import com.example.serena.data.ExerciseEntity
+import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.hapticTick
+import com.example.serena.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private enum class ChatPhase { SERI_HABLA, ESCUCHA, PENSANDO }
+
+private const val MAX_ANSWERS = 6
+/** Cuánto silencio se espera antes de dar por terminada tu respuesta (con tartamudez, hay que dar tiempo). */
+private const val SILENCE_MS = 5000L
+
+/**
+ * Conversar con Seri: Seri pregunta con voz, te escucha sin prisa, entiende lo que dijiste
+ * (reconocimiento de voz del teléfono) y responde con Claude (por el servidor).
+ */
+@Composable
+fun ChatWithSeriScreen(
+    exercise: ExerciseEntity,
+    topic: String,
+    firstQuestion: String,
+    onFinish: (ExerciseEntity?) -> Unit,
+    onFallback: () -> Unit
+) {
+    val context = LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val voice = remember { SeriVoice(context) }
+    val scope = rememberCoroutineScope()
+    val turns = remember { mutableStateListOf<Pair<String, String>>() }
+    var phase by remember { mutableStateOf(ChatPhase.SERI_HABLA) }
+    var seriLine by remember { mutableStateOf("") }
+    var heard by remember { mutableStateOf("") }
+    var partial by remember { mutableStateOf("") }
+    var lastHeardAt by remember { mutableStateOf(0L) }
+    var answers by remember { mutableStateOf(0) }
+    var closing by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var hasMic by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasMic = it }
+
+    val recognizer = remember {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null
+    }
+    val intent = remember {
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-CO")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+        }
+    }
+
+    fun listen() {
+        if (phase != ChatPhase.ESCUCHA) return
+        runCatching { recognizer?.startListening(intent) }
+    }
+
+    fun beginListening() {
+        heard = ""; partial = ""; lastHeardAt = 0L
+        phase = ChatPhase.ESCUCHA
+        view.hapticTick()
+        listen()
+    }
+
+    fun seriSays(text: String, thenListen: Boolean) {
+        seriLine = text
+        turns.add("seri" to text)
+        phase = ChatPhase.SERI_HABLA
+        voice.speak(text) {
+            if (thenListen) beginListening() else onFinish(exercise)
+        }
+    }
+
+    // Reconocimiento: junta lo que vas diciendo; si se corta por una pausa, vuelve a escuchar
+    DisposableEffect(recognizer) {
+        recognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (partial.isNotBlank()) lastHeardAt = System.currentTimeMillis()
+            }
+            override fun onResults(results: Bundle?) {
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (text.isNotBlank()) {
+                    heard = (heard + " " + text).trim()
+                    lastHeardAt = System.currentTimeMillis()
+                }
+                partial = ""
+                listen()
+            }
+            override fun onError(error: Int) {
+                partial = ""
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> listen()
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> { /* se reintenta en el ciclo */ }
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> message = "Falta el permiso del micrófono"
+                    else -> message = "No pude escucharte bien. Toca Listo o intenta de nuevo."
+                }
+            }
+        })
+        onDispose {
+            recognizer?.destroy()
+            voice.shutdown()
+        }
+    }
+
+    fun send() {
+        val said = (heard + " " + partial).trim()
+        if (said.isBlank() || phase != ChatPhase.ESCUCHA) return
+        runCatching { recognizer?.stopListening() }
+        phase = ChatPhase.PENSANDO
+        turns.add("tu" to said)
+        answers += 1
+        val snapshot = turns.toList()
+        val count = answers
+        scope.launch {
+            val reply = withContext(Dispatchers.IO) {
+                ChatClient.reply(context, topic, snapshot, count, MAX_ANSWERS)
+            }
+            if (reply == null) {
+                onFallback()
+            } else {
+                closing = reply.ends
+                seriSays(reply.text, thenListen = !reply.ends)
+            }
+        }
+    }
+
+    // Empieza: pide el micrófono y Seri hace la primera pregunta
+    LaunchedEffect(hasMic) {
+        if (!hasMic) { permission.launch(Manifest.permission.RECORD_AUDIO); return@LaunchedEffect }
+        if (recognizer == null) { onFallback(); return@LaunchedEffect }
+        if (turns.isEmpty()) seriSays(firstQuestion, thenListen = true)
+    }
+
+    // Si ya dijiste algo y pasan unos segundos de silencio, se manda solo
+    LaunchedEffect(phase) {
+        if (phase != ChatPhase.ESCUCHA) return@LaunchedEffect
+        while (true) {
+            delay(500)
+            val said = (heard + " " + partial).trim()
+            if (said.isNotBlank() && lastHeardAt > 0 && System.currentTimeMillis() - lastHeardAt > SILENCE_MS) {
+                send()
+                break
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(BgPage).padding(20.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = TextSecondary,
+                modifier = Modifier.clickable { voice.stop(); onFinish(null) })
+            Text("${minOf(answers + 1, MAX_ANSWERS)} de $MAX_ANSWERS", color = TextSecondary, fontSize = 13.sp)
+        }
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Seri(if (phase == ChatPhase.ESCUCHA) SeriPose.MICROFONO else SeriPose.QUIETO, size = 190.dp)
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                seriLine, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            val live = (heard + " " + partial).trim()
+            if (live.isNotBlank()) {
+                Text(
+                    live, color = BlueAccent, fontSize = 16.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(20.dp)).padding(16.dp)
+                )
+            }
+        }
+        Text(
+            message ?: when (phase) {
+                ChatPhase.SERI_HABLA -> if (closing) "Seri se despide…" else "Seri está hablando…"
+                ChatPhase.ESCUCHA -> "Te escucho. Habla sin prisa; toca Listo cuando termines."
+                ChatPhase.PENSANDO -> "Seri está pensando…"
+            },
+            color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        val canSend = phase == ChatPhase.ESCUCHA && (heard + partial).isNotBlank()
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (canSend) BlueAccent else BgCard, shape = RoundedCornerShape(24.dp))
+                .clickable(enabled = canSend) { send() }
+                .padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Listo", color = if (canSend) BgPage else TextSecondary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}

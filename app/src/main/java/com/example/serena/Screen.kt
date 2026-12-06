@@ -23,7 +23,9 @@ sealed interface Screen {
     data class Exercise(
         val exercise: ExerciseEntity,
         /** Frases o temas de la sesion del dia (vacio = los de siempre). */
-        val content: List<String> = emptyList()
+        val content: List<String> = emptyList(),
+        /** true = las frases son un guion de una situacion (se leen, no se conversa con Seri). */
+        val script: Boolean = false
     ) : Screen
 
     /** Autoevaluacion de un ejercicio recien terminado. */

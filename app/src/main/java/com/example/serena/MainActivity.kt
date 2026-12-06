@@ -371,7 +371,7 @@ class MainActivity : ComponentActivity() {
                                     onStart = { situation ->
                                         situationInProgress = situation.title
                                         exercises.firstOrNull { it.shortName == "Charla" }?.let {
-                                            open(Screen.Exercise(it, situation.lines))
+                                            open(Screen.Exercise(it, situation.lines, script = true))
                                         }
                                     }
                                 )
@@ -413,7 +413,7 @@ class MainActivity : ComponentActivity() {
                                         onClose = { onExerciseFinish(null) }
                                     )
                                 } else {
-                                    ExerciseScreen(screen.exercise, screen.content, onExerciseFinish)
+                                    ExerciseScreen(screen.exercise, screen.content, onExerciseFinish, screen.script)
                                 }
                             }
                         }
@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity() {
                                             val steps = dailySession?.first?.steps.orEmpty().mapNotNull { step ->
                                                 val shortName = DailySessionRepository.exerciseShortNameFor(step.type)
                                                 exercises.firstOrNull { it.shortName == shortName }
-                                                    ?.let { Screen.Exercise(it, step.content) }
+                                                    ?.let { Screen.Exercise(it, step.content, script = step.type == "PENSAMIENTO_TCC") }
                                             }
                                             dailyInProgress = dailySession?.first
                                             startDailySession(steps)
@@ -546,9 +546,25 @@ private fun navColors() = NavigationBarItemDefaults.colors(
 
 /** Elige la pantalla que corresponde a cada ejercicio. */
 @Composable
-private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFinish: (ExerciseEntity?) -> Unit) {
+private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFinish: (ExerciseEntity?) -> Unit, script: Boolean = false) {
     // Los ejercicios nuevos tienen su propia pantalla
     when (exercise.shortName) {
+        // Conversar: Seri habla, te escucha y responde (si algo falla, la charla de siempre)
+        "Charla" -> {
+            var fallback by remember { mutableStateOf(script) }
+            if (!fallback) {
+                com.example.serena.ui.screens.ChatWithSeriScreen(
+                    exercise = exercise,
+                    topic = "",
+                    firstQuestion = content.firstOrNull() ?: "Hola, soy Seri. ¿Cómo ha estado tu día?",
+                    onFinish = onFinish,
+                    onFallback = { fallback = true }
+                )
+            } else {
+                TalkScreen(exercise = exercise, onFinish = onFinish, content = content)
+            }
+            return
+        }
         "Suave" -> { SoftSpeechScreen(exercise = exercise, onFinish = onFinish, content = content); return }
         "Alargar" -> { PacerScreen(exercise = exercise, mode = PacerMode.ALARGAR, onFinish = onFinish, content = content); return }
         "Contacto" -> { PacerScreen(exercise = exercise, mode = PacerMode.CONTACTO, onFinish = onFinish, content = content); return }
