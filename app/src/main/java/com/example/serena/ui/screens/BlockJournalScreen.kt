@@ -82,10 +82,10 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
     val summaries = summarize(entries)
     val dateFormat = remember { SimpleDateFormat("d MMM, HH:mm", Locale("es")) }
 
+    Box(modifier = Modifier.fillMaxSize().background(BgPage)) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BgPage)
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         if (onBack != null) {
@@ -100,33 +100,25 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         }
         Text("Mi diario", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(20.dp)).padding(4.dp)
-        ) {
+        // Pestanas simples: texto con una linea debajo de la activa
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             listOf("Bloqueos" to entries.size, "Palabras difíciles" to summaries.size).forEachIndexed { i, (name, n) ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(if (tab == i) BlueAccent else BgCard, shape = RoundedCornerShape(16.dp))
-                        .clickable { tab = i }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("$name ($n)", color = if (tab == i) BgPage else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.clickable { tab = i }) {
+                    Text(
+                        "$name  $n",
+                        color = if (tab == i) TextPrimary else TextSecondary,
+                        fontSize = 15.sp,
+                        fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(3.dp)
+                            .fillMaxWidth()
+                            .background(if (tab == i) BlueAccent else androidx.compose.ui.graphics.Color.Transparent, shape = RoundedCornerShape(2.dp))
+                    )
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BlueAccent, shape = RoundedCornerShape(12.dp))
-                .clickable { showForm = true }
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("+ Registrar bloqueo", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -175,6 +167,15 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                 }
             }
 
+            if (tab == 0 && entries.isEmpty()) {
+                item {
+                    Text(
+                        "Aún no hay bloqueos. Toca + Anotar cuando te pase uno.",
+                        color = TextSecondary, fontSize = 14.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+            }
             if (tab == 0 && entries.isNotEmpty()) {
                 items(entries.take(50)) { entry ->
                     Row(
@@ -196,5 +197,20 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                 }
             }
         }
+    }
+    // Boton flotante: acción principal, siempre a mano
+    Row(
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(20.dp)
+            .background(BlueAccent, shape = RoundedCornerShape(28.dp))
+            .clickable { showForm = true }
+            .padding(horizontal = 22.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("+", color = BgPage, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("Anotar", color = BgPage, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
     }
 }
