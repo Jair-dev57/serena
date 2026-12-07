@@ -64,6 +64,9 @@ class SeriVoice(context: Context) {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "seri")
     }
 
+    /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */
+    fun setRate(rate: Float) { tts.setSpeechRate(rate) }
+
     fun stop() { onDone = null; tts.stop() }
 
     fun shutdown() {

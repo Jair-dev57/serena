@@ -41,7 +41,7 @@ private val defaultPhrases = listOf(
 )
 
 private enum class ReadMode(val hint: String) {
-    SOLO("Lee a tu ritmo, siguiendo el pulso"),
+    SOLO("Di una palabra por cada bip"),
     PAUSAS("Haz una pausa corta en cada /"),
     ECO("Escucha a Seri y repite la frase")
 }
@@ -86,6 +86,7 @@ fun ReadingScreen(
         listening = false
         if (mode == ReadMode.ECO) {
             listening = true
+            voice.setRate(0.55f) // despacio, para que puedas imitarla
             voice.speak(phrases[phraseIndex]) { listening = false }
         }
     }
@@ -104,7 +105,7 @@ fun ReadingScreen(
                 msInPhrase = 0L
             }
             pulse = (pulse + 1) % 3
-            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
+            if (mode == ReadMode.SOLO) toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
             msInPhrase += beatMs
             // Cada frase dura segun su largo: unos 0,7 s por palabra mas 2 s, minimo 5 s
             val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L) + if (mode == ReadMode.PAUSAS) 1_500L else 0L
@@ -180,6 +181,7 @@ fun ReadingScreen(
         }
         Spacer(modifier = Modifier.height(20.dp))
 
+        if (mode == ReadMode.SOLO) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
@@ -208,6 +210,7 @@ fun ReadingScreen(
                 modifier = Modifier.width(150.dp)
             )
             BpmButton("+", enabled = bpm < 120) { bpm = (bpm + 5).coerceAtMost(120) }
+        }
         }
         Spacer(modifier = Modifier.height(20.dp))
 
