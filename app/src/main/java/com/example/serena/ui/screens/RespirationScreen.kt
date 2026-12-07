@@ -248,29 +248,19 @@ fun BreathingScreen(
         Text(currentPhase.instruction, color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(20.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
-                    .clickable {
-                        paused = !paused
-                        if (paused) com.example.serena.audio.BreathSound.stop()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null, tint = TextSecondary)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
-                    .clickable { advance() }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Siguiente paso", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
+        // Todo corre solo; solo se puede pausar (o cerrar con la X)
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(56.dp)
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
+                .clickable {
+                    paused = !paused
+                    if (paused) com.example.serena.audio.BreathSound.stop()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = if (paused) "Seguir" else "Pausar", tint = TextSecondary)
         }
     }
 }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -66,20 +68,26 @@ fun PacerScreen(
     }
     var phraseIndex by remember { mutableStateOf(0) }
     var wordIndex by remember { mutableStateOf(-1) }
-    var running by remember { mutableStateOf(false) }
-    var speed by remember { mutableStateOf(0) }
+    var paused by remember { mutableStateOf(false) }
 
     val words = remember(phraseIndex) { phrases[phraseIndex].split(" ").filter { it.isNotBlank() } }
 
-    // Ilumina una palabra a la vez
-    LaunchedEffect(running, phraseIndex) {
-        if (!running) return@LaunchedEffect
+    // Empieza muy lento y sube la velocidad poco a poco a lo largo de las frases
+    val speed = (phraseIndex * speeds.size / phrases.size).coerceIn(0, speeds.lastIndex)
+
+    // Todo corre solo: ilumina una palabra a la vez, descansa un momento y pasa a la siguiente frase
+    LaunchedEffect(phraseIndex) {
+        wordIndex = -1
+        delay(1500)
         for (i in words.indices) {
+            while (paused) delay(100)
             wordIndex = i
             delay(speeds[speed].second)
         }
         wordIndex = words.size
-        running = false
+        delay(2200)
+        while (paused) delay(100)
+        if (phraseIndex < phrases.size - 1) phraseIndex += 1 else onFinish(exercise)
     }
 
     Column(
@@ -154,69 +162,22 @@ fun PacerScreen(
             )
         }
 
-        // Velocidad: empieza muy lento y sube cuando te salga fluido
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            speeds.forEachIndexed { i, (label, _) ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(if (speed == i) BlueAccent else BgCard, RoundedCornerShape(14.dp))
-                        .clickable(enabled = !running) { speed = i }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, color = if (speed == i) BgPage else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val started = wordIndex >= 0
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(if (running) BgCardIcon else BgCard, RoundedCornerShape(18.dp))
-                    .clickable(enabled = !running) {
-                        wordIndex = -1
-                        running = true
-                    }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    when {
-                        running -> "Dilo ahora..."
-                        started -> "Otra vez"
-                        else -> "Empezar"
-                    },
-                    color = TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(BlueAccent, RoundedCornerShape(18.dp))
-                    .clickable(enabled = !running) {
-                        if (phraseIndex < phrases.size - 1) {
-                            phraseIndex += 1
-                            wordIndex = -1
-                        } else {
-                            onFinish(exercise)
-                        }
-                    }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (phraseIndex < phrases.size - 1) "Siguiente" else "Terminar",
-                    color = BgPage,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+        // Velocidad actual (sube sola) y pausa
+        Text(
+            speeds[speed].first,
+            color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(56.dp)
+                .background(BgCard, RoundedCornerShape(20.dp))
+                .clickable { paused = !paused },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = if (paused) "Seguir" else "Pausar", tint = TextSecondary)
         }
     }
 }
