@@ -58,7 +58,7 @@ fun ReadingScreen(
     var pulse by remember { mutableStateOf(0) }
     var paused by remember { mutableStateOf(false) }
     // La variante cambia cada dia (sin gastar IA): solo, con pausas marcadas o eco con Seri
-    val mode = remember { ReadMode.values()[java.time.LocalDate.now().dayOfYear % ReadMode.values().size] }
+    var mode by remember { mutableStateOf(ReadMode.values()[java.time.LocalDate.now().dayOfYear % ReadMode.values().size]) }
     val context = LocalContext.current
     val voice = remember { SeriVoice(context) }
     var listening by remember { mutableStateOf(false) }
@@ -81,7 +81,9 @@ fun ReadingScreen(
         return false
     }
 
-    LaunchedEffect(phraseIndex) {
+    LaunchedEffect(phraseIndex, mode) {
+        voice.stop()
+        listening = false
         if (mode == ReadMode.ECO) {
             listening = true
             voice.speak(phrases[phraseIndex]) { listening = false }
@@ -146,6 +148,16 @@ fun ReadingScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            listOf(ReadMode.SOLO to "Solo", ReadMode.PAUSAS to "Pausas", ReadMode.ECO to "Eco con Seri").forEach { (m, label) ->
+                Box(
+                    modifier = Modifier
+                        .background(if (m == mode) BlueAccent else BgCard, RoundedCornerShape(14.dp))
+                        .clickable { mode = m }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) { Text(label, color = if (m == mode) BgPage else TextSecondary, fontSize = 12.sp) }
+            }
+        }
         Text(mode.hint, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         // Seri lee contigo
         Seri(SeriPose.LEE, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
