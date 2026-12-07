@@ -69,7 +69,7 @@ fun ReadingScreen(
     }
 
     LaunchedEffect(Unit) {
-        // Cada frase dura 6 segundos; luego pasa sola a la siguiente.
+        // Cada frase pasa sola a la siguiente cuando termina su tiempo.
         var msInPhrase = 0L
         var lastPhrase = phraseIndex
         while (true) {
@@ -84,7 +84,9 @@ fun ReadingScreen(
             pulse = (pulse + 1) % 3
             toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
             msInPhrase += beatMs
-            if (msInPhrase >= 6_000L) {
+            // Cada frase dura segun su largo: unos 0,7 s por palabra mas 2 s, minimo 5 s
+            val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L)
+            if (msInPhrase >= phraseMs) {
                 msInPhrase = 0L
                 advance()
                 lastPhrase = phraseIndex
@@ -176,26 +178,15 @@ fun ReadingScreen(
         }
         Spacer(modifier = Modifier.height(20.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
-                    .clickable { paused = !paused },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null, tint = TextSecondary)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
-                    .clickable { advance() }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Siguiente frase", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(56.dp)
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
+                .clickable { paused = !paused },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = if (paused) "Seguir" else "Pausar", tint = TextSecondary)
         }
     }
 }

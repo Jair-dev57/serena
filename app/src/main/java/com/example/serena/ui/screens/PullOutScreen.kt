@@ -364,7 +364,7 @@ fun PullOutScreen(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
                     .size(52.dp)
@@ -373,16 +373,6 @@ fun PullOutScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null, tint = TextSecondary)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
-                    .clickable { advance() }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Siguiente palabra", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
