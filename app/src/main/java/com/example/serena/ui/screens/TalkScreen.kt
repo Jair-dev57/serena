@@ -208,6 +208,11 @@ fun TalkScreen(
         }
     }
 
+    // Cada frase se graba solita 25 segundos y pasa a la siguiente (pausa y X siguen disponibles)
+    LaunchedEffect(secondsElapsed) {
+        if (secondsElapsed >= 25 && !isPaused && recorder != null && !showSummary) saveAndAdvance()
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             try {
@@ -278,26 +283,6 @@ fun TalkScreen(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (lastRecordingPath != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(BgCard, shape = RoundedCornerShape(12.dp))
-                    .clickable { playLastRecording() }
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = BlueAccent)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    if (isPlaying) "Reproduciendo tu respuesta anterior..." else "Escuchar tu respuesta anterior",
-                    color = TextSecondary,
-                    fontSize = 12.sp
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
-
         Box(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center
@@ -335,7 +320,7 @@ fun TalkScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
                     .size(52.dp)
@@ -344,25 +329,6 @@ fun TalkScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null, tint = TextSecondary)
-            }
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
-                    .clickable { cancelAndReRecord() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Cancelar y regrabar", tint = TextSecondary)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(BlueAccent, shape = RoundedCornerShape(18.dp))
-                    .clickable { saveAndAdvance() }
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Guardar y continuar", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

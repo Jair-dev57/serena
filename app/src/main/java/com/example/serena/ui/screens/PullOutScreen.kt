@@ -355,12 +355,6 @@ fun PullOutScreen(
                 fontSize = 12.sp,
                 modifier = Modifier.weight(1f)
             )
-            Icon(
-                Icons.Filled.PlayArrow,
-                contentDescription = "Escuchar intento anterior",
-                tint = if (lastRecordingPath != null) TextSecondary else BgCardIcon,
-                modifier = Modifier.clickable(enabled = lastRecordingPath != null) { playLastRecording() }
-            )
         }
         Spacer(modifier = Modifier.height(12.dp))
 
