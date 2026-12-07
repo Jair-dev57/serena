@@ -558,6 +558,7 @@ private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFi
                     exercise = exercise,
                     topic = "",
                     firstQuestion = content.firstOrNull() ?: "Hola, soy Seri. ¿Cómo ha estado tu día?",
+                    questions = content,
                     onFinish = onFinish,
                     onFallback = { fallback = true }
                 )

@@ -44,6 +44,15 @@ import kotlinx.coroutines.withContext
 private enum class ChatPhase { SERI_HABLA, ESCUCHA, PENSANDO }
 
 private const val MAX_ANSWERS = 6
+
+private val backupQuestions = listOf(
+    "¿Qué hiciste hoy que te gustó?",
+    "¿Qué plan tienes para este fin de semana?",
+    "¿Qué comida te hace sentir en casa?",
+    "¿A quién le contarías algo bueno que te pasó?",
+    "¿Qué te gustaría aprender este año?",
+    "¿Cuál es tu lugar favorito de la ciudad?"
+)
 /** Cuánto silencio se espera antes de dar por terminada tu respuesta (con tartamudez, hay que dar tiempo). */
 private const val SILENCE_MS = 5000L
 
@@ -56,6 +65,8 @@ fun ChatWithSeriScreen(
     exercise: ExerciseEntity,
     topic: String,
     firstQuestion: String,
+    /** Preguntas de respaldo para seguir la charla si no hay conexion con el servidor. */
+    questions: List<String> = emptyList(),
     onFinish: (ExerciseEntity?) -> Unit,
     onFallback: () -> Unit
 ) {
@@ -71,6 +82,7 @@ fun ChatWithSeriScreen(
     var lastHeardAt by remember { mutableStateOf(0L) }
     var answers by remember { mutableStateOf(0) }
     var closing by remember { mutableStateOf(false) }
+    var offlineWarned by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -163,8 +175,19 @@ fun ChatWithSeriScreen(
                 ChatClient.reply(context, topic, snapshot, count, MAX_ANSWERS)
             }
             if (reply == null) {
-                android.widget.Toast.makeText(context, "Seri no pudo conectarse al servidor. ¿Está encendido y puesta la IP?", android.widget.Toast.LENGTH_LONG).show()
-                onFallback()
+                // Sin servidor la charla sigue: Seri te hace la siguiente pregunta de la lista
+                if (!offlineWarned) {
+                    offlineWarned = true
+                    android.widget.Toast.makeText(context, "Sin conexión con el servidor: Seri sigue con preguntas guardadas.", android.widget.Toast.LENGTH_LONG).show()
+                }
+                if (count >= MAX_ANSWERS) {
+                    closing = true
+                    seriSays("Muy bien, terminamos. Gracias por conversar conmigo.", thenListen = false)
+                } else {
+                    val bank = (questions.drop(1) + backupQuestions).filter { it != firstQuestion }
+                    val next = bank.getOrNull(count - 1) ?: backupQuestions[(count - 1) % backupQuestions.size]
+                    seriSays("Gracias por contarme. $next", thenListen = true)
+                }
             } else {
                 closing = reply.ends
                 seriSays(reply.text, thenListen = !reply.ends)
