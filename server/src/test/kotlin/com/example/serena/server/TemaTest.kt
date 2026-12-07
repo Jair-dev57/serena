@@ -36,3 +36,13 @@ class TemaTest {
         assertEquals(Armador.temaDeLaSemana(LocalDate.of(2026, 12, 7)), sesion.temaSemana)
     }
 }
+
+class RespiracionTest {
+    @Test
+    fun `el patron de respiracion rota y se alarga tras un dia dificil`() {
+        val dia = java.time.LocalDate.of(2026, 12, 7)
+        val patrones = (0..5).map { Armador.patronDeRespiracion(dia.plusDays(it.toLong()), false) }.toSet()
+        assertTrue(patrones.size == 3)
+        assertEquals("4-0-7-6", Armador.patronDeRespiracion(dia, true))
+    }
+}

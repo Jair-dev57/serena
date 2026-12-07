@@ -42,7 +42,8 @@ class Armador(
         )
         // La llamada a Claude tarda unos segundos: se hace aparte para no trabar el servidor
         val contenido = withContext(Dispatchers.IO) { escritor.escribir(pedido) }?.let { validar(it) }
-        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido).let {
+        val dificil = ultimo != null && Niveles.fueDificil(ultimo.gravedad, ultimo.ansiedad)
+        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido, patronDeRespiracion(hoy, dificil)).let {
             if (contenido != null) it.copy(palabrasUsadas = palabras) else it
         }
 
@@ -64,7 +65,7 @@ class Armador(
         }
     )
 
-    private fun armar(hoy: LocalDate, nivelHabla: Int, nivelSituaciones: Int, contenido: ContenidoDelDia?): SesionDeHoy {
+    private fun armar(hoy: LocalDate, nivelHabla: Int, nivelSituaciones: Int, contenido: ContenidoDelDia?, respiracion: String): SesionDeHoy {
         val respaldo = SesionFija.para(hoy).copy(temaSemana = temaDeLaSemana(hoy))
         if (contenido == null) {
             // Contenido fijo, pero con tus niveles de verdad
@@ -73,6 +74,7 @@ class Armador(
                     when (paso.tipo) {
                         TipoEjercicio.SILABAS_PROLONGADAS -> paso.copy(nivel = nivelHabla)
                         TipoEjercicio.PENSAMIENTO_TCC -> paso.copy(nivel = nivelSituaciones)
+                        TipoEjercicio.RESPIRACION -> paso.copy(contenido = listOf(respiracion))
                         else -> paso
                     }
                 }
@@ -80,6 +82,7 @@ class Armador(
         }
         val pasos = respaldo.pasos.map { paso ->
             when (paso.tipo) {
+                TipoEjercicio.RESPIRACION -> paso.copy(contenido = listOf(respiracion))
                 TipoEjercicio.SILABAS_PROLONGADAS ->
                     paso.copy(nivel = nivelHabla, contenido = contenido.frasesHablaProlongada)
                 TipoEjercicio.PENSAMIENTO_TCC -> paso.copy(
@@ -100,6 +103,14 @@ class Armador(
     }
 
     companion object {
+        /**
+         * El patron de respiracion del dia, "inhala-sosten-exhala-ciclos" en segundos.
+         * Rota entre tres para variar; despues de un dia dificil usa una exhalacion mas larga.
+         */
+        fun patronDeRespiracion(dia: LocalDate, ultimoDiaDificil: Boolean): String =
+            if (ultimoDiaDificil) "4-0-7-6"
+            else listOf("3-0-5-7", "4-0-6-6", "4-2-6-5")[dia.dayOfYear % 3]
+
         /** Un tema por semana; se repiten en orden. Asi el contenido cambia y no aburre. */
         val TEMAS = listOf(
             "Restaurantes y comida",

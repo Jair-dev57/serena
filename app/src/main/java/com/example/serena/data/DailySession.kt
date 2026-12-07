@@ -37,6 +37,8 @@ data class DailySession(
         "Charla" -> questions
         "Inicio" -> softStarts.ifEmpty { prolonged() }
         "Alargar" -> prolonged()
+        // El patron de respiracion de hoy ("3-0-5-7") viene en el paso de respiracion de la sesion
+        "Sosten" -> steps.firstOrNull { it.type == "RESPIRACION" }?.content.orEmpty()
         // Hablar suave junta alargar y inicio suave: las frases de cada parte van separadas por SOFT_SEPARATOR
         "Suave" -> prolonged() + SOFT_SEPARATOR + softStarts.ifEmpty { prolonged() }
         else -> emptyList()

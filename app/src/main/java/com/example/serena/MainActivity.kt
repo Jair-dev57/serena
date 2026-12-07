@@ -573,7 +573,7 @@ private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFi
         "Pensar" -> { ThinkScreen(exercise = exercise, onFinish = onFinish, situation = content.firstOrNull()); return }
     }
     when (exercise.category) {
-        ExerciseCategory.RESPIRACION -> BreathingScreen(exercise = exercise, onFinish = onFinish)
+        ExerciseCategory.RESPIRACION -> BreathingScreen(exercise = exercise, onFinish = onFinish, content = content)
         ExerciseCategory.MOLDEAMIENTO -> when (exercise.shortName) {
             "Lectura", "Metronomo" -> ReadingScreen(exercise = exercise, onFinish = onFinish, content = content)
             else -> TalkScreen(exercise = exercise, onFinish = onFinish, content = content)
