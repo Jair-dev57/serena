@@ -19,7 +19,9 @@ data class PedidoDeConversacion(
     val turnos: List<Turno> = emptyList(),
     /** Cuantas veces ya respondio la persona (para saber cuando cerrar). */
     val respuestasDadas: Int = 0,
-    val maxRespuestas: Int = 6
+    val maxRespuestas: Int = 6,
+    /** Nivel de conversacion de 1 a 10 (lo pone el servidor). A mayor nivel, Seri habla un poco mas. */
+    val nivel: Int = 1
 )
 
 @Serializable
@@ -27,7 +29,7 @@ data class RespuestaDeSeri(val texto: String, val termina: Boolean = false)
 
 /** Lo que Claude devuelve. */
 data class RespuestaDeClaude(
-    @field:JsonPropertyDescription("Lo que Seri dice ahora: una reaccion corta y calida a lo que la persona dijo, y luego una pregunta nueva. Maximo 2 frases cortas.")
+    @field:JsonPropertyDescription("Lo que Seri dice ahora, siguiendo el largo que se pide en el mensaje: una reaccion muy breve y una pregunta corta.")
     val texto: String = "",
     @field:JsonPropertyDescription("true solo si es buen momento de cerrar la charla con una despedida amable (sin pregunta).")
     val termina: Boolean = false
@@ -78,6 +80,7 @@ class ConversadorClaude(
 
     private fun mensaje(p: PedidoDeConversacion) = buildString {
         if (p.tema.isNotBlank()) appendLine("Tema de la charla: ${p.tema}.")
+        appendLine(largoPedido(p.nivel))
         appendLine("La persona ha respondido ${p.respuestasDadas} de ${p.maxRespuestas} veces.")
         if (p.respuestasDadas >= p.maxRespuestas) appendLine("Ya es hora de cerrar: despidete con calidez y marca termina=true.")
         appendLine("Charla hasta ahora:")
@@ -86,6 +89,13 @@ class ConversadorClaude(
     }
 
     companion object {
+        /** Que tan larga puede ser la respuesta de Seri segun el nivel. Mas nivel, mas conversacion. */
+        fun largoPedido(nivel: Int): String = when {
+            nivel <= 3 -> "Nivel $nivel (inicial): reaccion de 2 a 5 palabras y una pregunta de maximo 10 palabras. Nada mas."
+            nivel <= 6 -> "Nivel $nivel (medio): reaccion de una frase corta y una pregunta de maximo 15 palabras."
+            else -> "Nivel $nivel (avanzado): puedes comentar con 1 o 2 frases y hacer una pregunta de maximo 20 palabras, que pida contar algo."
+        }
+
         /** Recorta lo que Claude devuelva: nada vacio, nada larguisimo. */
         fun limpiar(r: RespuestaDeClaude, p: PedidoDeConversacion): RespuestaDeSeri? {
             val texto = r.texto.trim().take(300)
@@ -99,7 +109,8 @@ class ConversadorClaude(
             Escribes en espanol de Colombia, con tildes, calido, natural y sin tecnicismos.
 
             Reglas:
-            - Maximo 2 frases cortas por turno: primero reaccionas a lo que dijo, luego haces UNA pregunta abierta.
+            - Respuestas MUY cortas, siguiendo el largo del nivel que se indica. Primero una reaccion breve, luego UNA pregunta concreta y facil de responder.
+            - Si la persona responde con poco, no la presiones: hazle una pregunta mas simple.
             - Nunca corrijas como habla, ni menciones tartamudez, bloqueos ni su manera de pronunciar.
               Lo que te llega es una transcripcion y puede tener errores o repeticiones: ignoralos.
             - No hagas listas ni uses emojis. No des consejos medicos.

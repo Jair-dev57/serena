@@ -91,7 +91,7 @@ fun Application.serena(
                 call.respond(HttpStatusCode.BadRequest, "Conversacion con formato incorrecto")
                 return@post
             }
-            val respuesta = withContext(Dispatchers.IO) { conversador.responder(pedido) }
+            val respuesta = withContext(Dispatchers.IO) { conversador.responder(pedido.copy(nivel = almacen.nivel(TipoEjercicio.HABLA_ESPONTANEA))) }
             if (respuesta == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
             else call.respond(respuesta)
         }

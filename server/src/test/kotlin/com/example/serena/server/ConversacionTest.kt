@@ -51,3 +51,12 @@ class ConversacionTest {
         assertEquals(true, fin?.termina)
     }
 }
+
+class LargoDeConversacionTest {
+    @Test
+    fun `a mas nivel Seri puede hablar mas`() {
+        assertTrue(ConversadorClaude.largoPedido(1).contains("10 palabras"))
+        assertTrue(ConversadorClaude.largoPedido(5).contains("15 palabras"))
+        assertTrue(ConversadorClaude.largoPedido(9).contains("20 palabras"))
+    }
+}

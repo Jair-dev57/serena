@@ -81,6 +81,7 @@ fun ChatWithSeriScreen(
     var partial by remember { mutableStateOf("") }
     var lastHeardAt by remember { mutableStateOf(0L) }
     var answers by remember { mutableStateOf(0) }
+    var silenceProgress by remember { mutableStateOf(0f) }
     var closing by remember { mutableStateOf(false) }
     var offlineWarned by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -205,13 +206,16 @@ fun ChatWithSeriScreen(
         if (turns.isEmpty()) seriSays(firstQuestion, thenListen = true)
     }
 
-    // Si ya dijiste algo y pasan unos segundos de silencio, se manda solo
+    // Cuando ya dijiste algo y haces una pausa, una barrita se llena y al completarse Seri responde
     LaunchedEffect(phase) {
+        silenceProgress = 0f
         if (phase != ChatPhase.ESCUCHA) return@LaunchedEffect
         while (true) {
-            delay(500)
+            delay(100)
             val said = (heard + " " + partial).trim()
-            if (said.isNotBlank() && lastHeardAt > 0 && System.currentTimeMillis() - lastHeardAt > SILENCE_MS) {
+            if (said.isBlank() || lastHeardAt == 0L) { silenceProgress = 0f; continue }
+            silenceProgress = ((System.currentTimeMillis() - lastHeardAt).toFloat() / SILENCE_MS).coerceIn(0f, 1f)
+            if (silenceProgress >= 1f) {
                 send()
                 break
             }
@@ -246,7 +250,9 @@ fun ChatWithSeriScreen(
                 )
                 Seri(
                     SeriPose.MICROFONO, size = youSize, body = com.example.serena.ui.components.SeriDorado,
-                    modifier = Modifier.alpha(if (seriTurn) 0.45f else 1f)
+                    modifier = Modifier
+                        .alpha(if (seriTurn) 0.45f else 1f)
+                        .clickable(enabled = !seriTurn && (heard + partial).isNotBlank()) { send() }
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -265,27 +271,25 @@ fun ChatWithSeriScreen(
                     live, color = BlueAccent, fontSize = 16.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(20.dp)).padding(16.dp)
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                // Barrita de pausa: al llenarse, Seri responde
+                Box(
+                    modifier = Modifier.fillMaxWidth(0.6f).height(4.dp).background(BgCardIcon, shape = RoundedCornerShape(2.dp))
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(silenceProgress).fillMaxHeight()
+                            .background(BlueAccent, shape = RoundedCornerShape(2.dp))
+                    )
+                }
             }
         }
         Text(
             message ?: when (phase) {
                 ChatPhase.SERI_HABLA -> if (closing) "Seri se despide…" else "Seri está hablando…"
-                ChatPhase.ESCUCHA -> "Te escucho. Habla sin prisa; toca Listo cuando termines."
+                ChatPhase.ESCUCHA -> "Te escucho. Habla sin prisa: cuando haces una pausa larga, Seri responde."
                 ChatPhase.PENSANDO -> "Seri está pensando…"
             },
             color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        val canSend = phase == ChatPhase.ESCUCHA && (heard + partial).isNotBlank()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(if (canSend) BlueAccent else BgCard, shape = RoundedCornerShape(24.dp))
-                .clickable(enabled = canSend) { send() }
-                .padding(vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Listo", color = if (canSend) BgPage else TextSecondary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        }
     }
 }
