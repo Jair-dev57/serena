@@ -162,6 +162,7 @@ fun ChatWithSeriScreen(
                 ChatClient.reply(context, topic, snapshot, count, MAX_ANSWERS)
             }
             if (reply == null) {
+                android.widget.Toast.makeText(context, "Seri no pudo conectarse al servidor. ¿Está encendido y puesta la IP?", android.widget.Toast.LENGTH_LONG).show()
                 onFallback()
             } else {
                 closing = reply.ends
@@ -173,7 +174,10 @@ fun ChatWithSeriScreen(
     // Empieza: pide el micrófono y Seri hace la primera pregunta
     LaunchedEffect(hasMic) {
         if (!hasMic) { permission.launch(Manifest.permission.RECORD_AUDIO); return@LaunchedEffect }
-        if (recognizer == null) { onFallback(); return@LaunchedEffect }
+        if (recognizer == null) {
+            android.widget.Toast.makeText(context, "Este teléfono no tiene reconocimiento de voz (instala Google o Servicios de voz).", android.widget.Toast.LENGTH_LONG).show()
+            onFallback(); return@LaunchedEffect
+        }
         if (turns.isEmpty()) seriSays(firstQuestion, thenListen = true)
     }
 

@@ -12,6 +12,9 @@ import java.util.Locale
  * Más adelante se puede cambiar por una voz de mejor calidad sin tocar las pantallas.
  */
 class SeriVoice(context: Context) {
+    private val appContext = context.applicationContext
+    private fun warn(text: String) = main.post { android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show() }
+
     private var ready = false
     private var pending: String? = null
     private var pendingDone: (() -> Unit)? = null
@@ -22,7 +25,10 @@ class SeriVoice(context: Context) {
             val t = tts
             val colombia = t.setLanguage(Locale("es", "CO"))
             if (colombia == TextToSpeech.LANG_MISSING_DATA || colombia == TextToSpeech.LANG_NOT_SUPPORTED) {
-                t.setLanguage(Locale("es"))
+                val es = t.setLanguage(Locale("es"))
+                if (es == TextToSpeech.LANG_MISSING_DATA || es == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    warn("Tu teléfono no tiene voz en español. Ve a Ajustes > Texto a voz y descarga español.")
+                }
             }
             // Un poco más lenta y cálida
             t.setSpeechRate(0.9f)
@@ -36,6 +42,11 @@ class SeriVoice(context: Context) {
             ready = true
             pending?.let { speak(it, pendingDone) }
             pending = null
+            pendingDone = null
+        } else {
+            warn("Seri no puede hablar: el teléfono no tiene motor de texto a voz (Ajustes > Texto a voz).")
+            // Para que la pantalla no se quede esperando, se da por terminado lo que iba a decir
+            pendingDone?.let { cb -> main.post { cb() } }
             pendingDone = null
         }
     }
