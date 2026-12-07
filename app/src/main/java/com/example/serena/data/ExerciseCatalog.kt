@@ -10,7 +10,7 @@ object ExerciseCatalog {
     val hidden = setOf("Ritmo", "Metronomo", "Escaneo", "Alargar", "Contacto", "Inicio")
 
     /** Orden en Practicar. */
-    val order = listOf("Sosten", "Suave", "Lectura", "Charla", "PullOut", "Pensar")
+    val order = listOf("Sosten", "Suave", "Lectura", "Charla", "PullOut", "Voluntario", "Pensar")
 
     /** Ejercicios que se hacen una vez por semana (cuentan como hechos 7 dias). */
     val weekly = emptySet<String>()
@@ -44,6 +44,11 @@ object ExerciseCatalog {
             name = "Contacto suave", shortName = "Contacto",
             description = "Toca suave labios y lengua en p, t, k, b, d, g",
             durationMinutes = 4, difficulty = Difficulty.MEDIO, category = ExerciseCategory.MOLDEAMIENTO, icon = "mic"
+        ),
+        ExerciseEntity(
+            name = "Tartamudeo suave", shortName = "Voluntario",
+            description = "Repite a proposito la primera silaba, suave y sin tension, para perderle el miedo",
+            durationMinutes = 4, difficulty = Difficulty.SUAVE, category = ExerciseCategory.DESENSIBILIZACION, icon = "mic"
         ),
         ExerciseEntity(
             name = "Pensar distinto", shortName = "Pensar",

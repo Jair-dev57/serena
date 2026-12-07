@@ -565,6 +565,7 @@ private fun ExerciseScreen(exercise: ExerciseEntity, content: List<String>, onFi
         "Suave" -> { SoftSpeechScreen(exercise = exercise, onFinish = onFinish, content = content); return }
         "Alargar" -> { PacerScreen(exercise = exercise, mode = PacerMode.ALARGAR, onFinish = onFinish, content = content); return }
         "Contacto" -> { PacerScreen(exercise = exercise, mode = PacerMode.CONTACTO, onFinish = onFinish, content = content); return }
+        "Voluntario" -> { PacerScreen(exercise = exercise, mode = PacerMode.VOLUNTARIO, onFinish = onFinish, content = content); return }
         "Pensar" -> { ThinkScreen(exercise = exercise, onFinish = onFinish, situation = content.firstOrNull()); return }
     }
     when (exercise.category) {

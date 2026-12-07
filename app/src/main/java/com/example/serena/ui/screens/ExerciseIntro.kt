@@ -53,6 +53,11 @@ private fun stepsFor(shortName: String): List<String> = when (shortName) {
         "Suelta la tensión y desliza el sonido hacia afuera.",
         "Sigue con la palabra, sin repetir."
     )
+    "Voluntario" -> listOf(
+        "Verás cada palabra con su primera sílaba repetida, como ma-mañana.",
+        "Repítela tú a propósito, suave y sin tensión, y sigue la palabra.",
+        "Así le pierdes el miedo a trabarte: si lo haces tú, tú tienes el control."
+    )
     "Pensar" -> listOf(
         "Escribe lo que te dice el miedo antes de hablar.",
         "Mira qué tan cierto es.",

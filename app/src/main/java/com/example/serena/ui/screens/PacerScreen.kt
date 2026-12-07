@@ -30,7 +30,14 @@ import com.example.serena.ui.theme.*
 import kotlinx.coroutines.delay
 
 /** Alargar = habla prolongada. Contacto = contacto suave en p, t, k, b, d, g. */
-enum class PacerMode { ALARGAR, CONTACTO }
+enum class PacerMode { ALARGAR, CONTACTO, VOLUNTARIO }
+
+/** Primera silaba aproximada: hasta la primera vocal (y la que sigue si es otra vocal no, solo una). */
+private fun firstSyllable(word: String): String {
+    val vowels = "aeiouáéíóúüAEIOUÁÉÍÓÚ"
+    val i = word.indexOfFirst { it in vowels }
+    return if (i < 0) word.take(2) else word.take(i + 1)
+}
 
 private val defaultProlonged = listOf(
     "Me llamo Jair",
@@ -63,7 +70,11 @@ fun PacerScreen(
 ) {
     val phrases = remember(content, mode) {
         content.ifEmpty {
-            if (mode == PacerMode.ALARGAR) defaultProlonged else defaultContact.shuffled().take(8)
+            when (mode) {
+                PacerMode.ALARGAR -> defaultProlonged
+                PacerMode.CONTACTO -> defaultContact.shuffled().take(8)
+                PacerMode.VOLUNTARIO -> defaultProlonged
+            }
         }
     }
     var phraseIndex by remember { mutableStateOf(0) }
@@ -130,6 +141,7 @@ fun PacerScreen(
         )
         Text(
             if (mode == PacerMode.ALARGAR) "Alarga cada palabra mientras se ilumina, sin cortar la voz"
+            else if (mode == PacerMode.VOLUNTARIO) "Repite la primera sílaba a propósito, suave y sin tensión"
             else "Toca suave labios y lengua en la primera letra, como una pluma",
             color = TextSecondary,
             fontSize = 14.sp,
@@ -155,6 +167,8 @@ fun PacerScreen(
                                 // La primera letra subrayada: ahí va el toque suave
                                 withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(word.first()) }
                                 append(word.drop(1))
+                            } else if (mode == PacerMode.VOLUNTARIO && word.length > 2) {
+                                append(firstSyllable(word)); append("-"); append(word)
                             } else {
                                 append(word)
                             }
