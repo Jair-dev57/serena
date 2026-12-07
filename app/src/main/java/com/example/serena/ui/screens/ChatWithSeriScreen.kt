@@ -41,6 +41,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Globo de dialogo redondeado con una colita abajo a la izquierda, hacia Seri. */
+private val SpeechBubbleShape = androidx.compose.foundation.shape.GenericShape { size, _ ->
+    val tail = 14f * 2.2f
+    val body = size.height - tail
+    val r = 52f
+    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, body, androidx.compose.ui.geometry.CornerRadius(r, r)))
+    moveTo(size.width * 0.18f, body - 1f)
+    lineTo(size.width * 0.18f + 22f, body + tail)
+    lineTo(size.width * 0.18f + 70f, body - 1f)
+    close()
+}
+
 private enum class ChatPhase { SERI_HABLA, ESCUCHA, PENSANDO }
 
 private const val MAX_ANSWERS = 6
@@ -243,12 +255,22 @@ fun ChatWithSeriScreen(
             val seriTurn = phase != ChatPhase.ESCUCHA
             val seriSize by androidx.compose.animation.core.animateDpAsState(if (seriTurn) 170.dp else 90.dp, label = "seriSize")
             val youSize by androidx.compose.animation.core.animateDpAsState(if (seriTurn) 90.dp else 170.dp, label = "youSize")
-            // Lo que dice Seri: una burbuja corta que solo aparece mientras Seri habla
-            Box(modifier = Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
-                if (seriTurn && seriLine.isNotBlank()) {
+            // Lo que dice Seri: globo de dialogo con colita hacia Seri; solo aparece mientras Seri habla
+            Box(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 130.dp),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = seriTurn && seriLine.isNotBlank(),
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.9f),
+                    exit = androidx.compose.animation.fadeOut()
+                ) {
                     Text(
-                        seriLine, color = TextPrimary, fontSize = 17.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.background(BgCard, shape = RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 12.dp)
+                        seriLine, color = TextPrimary, fontSize = 16.sp, lineHeight = 22.sp,
+                        modifier = Modifier
+                            .fillMaxWidth(0.88f)
+                            .background(BgCard, shape = SpeechBubbleShape)
+                            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp)
                     )
                 }
             }
