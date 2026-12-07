@@ -42,18 +42,35 @@ import java.io.File
 
 private data class PullPhase(val name: String, val seconds: Int, val instruction: String, val targetFill: Float, val color: Color)
 
-private val pullPhases = listOf(
+private val slidePhases = listOf(
     PullPhase("Bloqueo", 3, "Finge el bloqueo: alarga el primer sonido", 0.08f, AmberMedium),
     PullPhase("Desliza y termina", 8, "Baja la tension y desliza hasta completar la palabra", 1f, BlueAccent)
 )
 
+// Cancelar: si te bloqueas, paras, sueltas la tension y repites la palabra mas suave
+private val cancelPhases = listOf(
+    PullPhase("Bloqueo", 3, "Di la palabra y finge un bloqueo al empezar", 0.08f, AmberMedium),
+    PullPhase("Suelta", 3, "Para. Suelta la tension y respira", 0.3f, GreenSuccess),
+    PullPhase("Repite suave", 6, "Dila otra vez, mas suave y sin prisa", 1f, BlueAccent)
+)
+
+// Preparar: antes de hablar, respira y piensa el primer sonido
+private val preparePhases = listOf(
+    PullPhase("Prepara", 4, "Respira y piensa como empieza la palabra", 0.3f, AmberMedium),
+    PullPhase("Dila", 6, "Dila con aire, empezando suave", 1f, BlueAccent)
+)
+
+/** Dos palabras por tecnica: deslizar, cancelar, preparar. */
+private fun phasesFor(wordIndex: Int): List<PullPhase> = when ((wordIndex / 2) % 3) {
+    0 -> slidePhases
+    1 -> cancelPhases
+    else -> preparePhases
+}
+
 private val pullOutWords = listOf("Colombia", "Computadora", "Restaurante", "Bicicleta", "Telefono", "Perro")
 
-private fun displayWord(phaseIndex: Int, word: String): String {
-    return when (phaseIndex) {
-        1 -> word.take(1) + "~" + word.drop(1)
-        else -> word
-    }
+private fun displayWord(technique: Int, phaseIndex: Int, word: String): String {
+    return if (technique == 0 && phaseIndex == 1) word.take(1) + "~" + word.drop(1) else word
 }
 
 @Composable
@@ -67,7 +84,7 @@ fun PullOutScreen(
 
     var wordIndex by remember { mutableStateOf(0) }
     var phaseIndex by remember { mutableStateOf(0) }
-    var secondsLeft by remember { mutableStateOf(pullPhases[0].seconds) }
+    var secondsLeft by remember { mutableStateOf(slidePhases[0].seconds) }
     var paused by remember { mutableStateOf(false) }
     val fillAnim = remember { Animatable(0.08f) }
 
@@ -152,25 +169,26 @@ fun PullOutScreen(
     fun goToPhase(newWord: Int, newPhase: Int) {
         wordIndex = newWord
         phaseIndex = newPhase
-        secondsLeft = pullPhases[newPhase].seconds
+        val ph = phasesFor(newWord)[newPhase]
+        secondsLeft = ph.seconds
         scope.launch {
             fillAnim.animateTo(
-                pullPhases[newPhase].targetFill,
-                animationSpec = tween(durationMillis = pullPhases[newPhase].seconds * 1000)
+                ph.targetFill,
+                animationSpec = tween(durationMillis = ph.seconds * 1000)
             )
         }
     }
 
     fun advance(): Boolean {
         val nextPhase = phaseIndex + 1
-        if (nextPhase < pullPhases.size) {
+        if (nextPhase < phasesFor(wordIndex).size) {
             goToPhase(wordIndex, nextPhase)
             return true
         }
         stopAndSaveRecording()
         val nextWord = wordIndex + 1
         if (nextWord < pullOutWords.size) {
-            scope.launch { fillAnim.snapTo(pullPhases[0].targetFill) }
+            scope.launch { fillAnim.snapTo(phasesFor(nextWord)[0].targetFill) }
             goToPhase(nextWord, 0)
             startRecordingForWord()
             return true
@@ -193,7 +211,7 @@ fun PullOutScreen(
 
     LaunchedEffect(Unit) {
         scope.launch {
-            fillAnim.animateTo(pullPhases[0].targetFill, animationSpec = tween(durationMillis = pullPhases[0].seconds * 1000))
+            fillAnim.animateTo(slidePhases[0].targetFill, animationSpec = tween(durationMillis = slidePhases[0].seconds * 1000))
         }
         while (true) {
             delay(1000)
@@ -225,7 +243,8 @@ fun PullOutScreen(
         return
     }
 
-    val currentPhase = pullPhases[phaseIndex]
+    val phasesNow = phasesFor(wordIndex)
+    val currentPhase = phasesNow[phaseIndex]
 
     Column(
         modifier = Modifier
@@ -272,7 +291,7 @@ fun PullOutScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
         ) {
-            pullPhases.forEachIndexed { index, phase ->
+            phasesNow.forEachIndexed { index, phase ->
                 val isActive = index == phaseIndex
                 Box(
                     modifier = Modifier
@@ -295,7 +314,7 @@ fun PullOutScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            displayWord(phaseIndex, pullOutWords[wordIndex]),
+            displayWord((wordIndex / 2) % 3, phaseIndex, pullOutWords[wordIndex]),
             color = if (phaseIndex == 0) currentPhase.color else TextPrimary,
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
