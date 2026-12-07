@@ -1,5 +1,6 @@
 package com.example.serena.ui.screens
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -252,6 +253,9 @@ fun HomeScreen(
         }
         HorizontalDivider(color = BgCardIcon)
 
+        Spacer(modifier = Modifier.height(16.dp))
+        DailyMission()
+
         // Servidor: pequeño, al final
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -316,4 +320,74 @@ private fun ServerDialog(current: String, onDismiss: () -> Unit, onSave: (String
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
+}
+
+
+private val missions = listOf(
+    "Saluda a alguien que no conoces, por ejemplo al vecino o al vigilante.",
+    "Pregunta la hora o una dirección a una persona.",
+    "Pide algo en una tienda hablando despacio.",
+    "Llama a alguien de confianza y cuéntale algo de tu día.",
+    "Di tu nombre completo en voz alta a alguien nuevo.",
+    "Pide un café o un jugo en voz alta, sin señalar.",
+    "Haz una pregunta en una conversación en grupo."
+)
+
+/** Misión de la vida real del día y autorregistro: cómo te fue se guarda en el diario. */
+@Composable
+private fun DailyMission() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("serena_mision", android.content.Context.MODE_PRIVATE) }
+    val todayKey = remember { java.time.LocalDate.now().toString() }
+    val mission = remember { missions[java.time.LocalDate.now().dayOfYear % missions.size] }
+    var doneResult by remember { mutableStateOf(if (prefs.getString("fecha", "") == todayKey) prefs.getString("resultado", "") else "") }
+    var asking by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    fun save(label: String, intensity: com.example.serena.data.BlockIntensity) {
+        prefs.edit().putString("fecha", todayKey).putString("resultado", label).apply()
+        doneResult = label
+        asking = false
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.example.serena.data.AppDatabase.getInstance(context).blockEntryDao().insert(
+                com.example.serena.data.BlockEntryEntity(
+                    word = "", situation = "Misión: $mission", intensity = intensity,
+                    createdAt = System.currentTimeMillis(), note = "Me fue: $label"
+                )
+            )
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(16.dp)
+    ) {
+        Text("Misión de hoy", color = TextSecondary, fontSize = 12.sp)
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(mission, color = TextPrimary, fontSize = 15.sp)
+        Spacer(modifier = Modifier.height(10.dp))
+        when {
+            doneResult.orEmpty().isNotBlank() ->
+                Text("Hecha · $doneResult. Quedó en tu diario.", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            asking -> {
+                Text("¿Cómo te fue?", color = TextSecondary, fontSize = 13.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        "Bien" to com.example.serena.data.BlockIntensity.LEVE,
+                        "Más o menos" to com.example.serena.data.BlockIntensity.MEDIO,
+                        "Me costó" to com.example.serena.data.BlockIntensity.FUERTE
+                    ).forEach { (label, intensity) ->
+                        Box(
+                            modifier = Modifier.background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { save(label, intensity) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) { Text(label, color = TextPrimary, fontSize = 13.sp) }
+                    }
+                }
+            }
+            else -> Box(
+                modifier = Modifier.background(BlueAccent, RoundedCornerShape(14.dp)).clickable { asking = true }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) { Text("Ya lo hice", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
 }
