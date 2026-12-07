@@ -73,7 +73,13 @@ fun PacerScreen(
     val words = remember(phraseIndex) { phrases[phraseIndex].split(" ").filter { it.isNotBlank() } }
 
     // Empieza muy lento y sube la velocidad poco a poco a lo largo de las frases
-    val speed = (phraseIndex * speeds.size / phrases.size).coerceIn(0, speeds.lastIndex)
+    // Si Hablar suave sono "muy robot" la ultima vez, se empieza un nivel mas rapido (menos exagerado)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val bonus = remember {
+        if (mode == PacerMode.ALARGAR &&
+            ctx.getSharedPreferences("serena_suave", android.content.Context.MODE_PRIVATE).getInt("naturalidad", 0) == 1) 1 else 0
+    }
+    val speed = (phraseIndex * speeds.size / phrases.size + bonus).coerceIn(0, speeds.lastIndex)
 
     // Todo corre solo: ilumina una palabra a la vez, descansa un momento y pasa a la siguiente frase
     LaunchedEffect(phraseIndex) {

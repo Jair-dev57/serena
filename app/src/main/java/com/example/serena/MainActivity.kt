@@ -187,17 +187,12 @@ class MainActivity : ComponentActivity() {
             val hapticView = androidx.compose.ui.platform.LocalView.current
 
             val onExerciseFinish: (ExerciseEntity?) -> Unit = { reported ->
-                // Muy rapido (menos de la cuarta parte del tiempo del ejercicio, minimo 20 s) = se salto los pasos
-                val minMs = reported?.let { maxOf(20_000L, it.durationMinutes * 60_000L / 4) } ?: 0L
-                val tooFast = reported != null && exerciseStartMs > 0 &&
-                    System.currentTimeMillis() - exerciseStartMs < minMs
-                val finished = if (tooFast) null else reported
-                if (reported == null || tooFast) {
+                val finished = reported
+                if (reported == null) {
                     // Aviso pequeno y una vibracion corta: no cuenta para la racha
                     android.widget.Toast.makeText(
                         applicationContext,
-                        if (tooFast) "Fue muy rápido: este ejercicio no cuenta para tu racha"
-                        else "Saliste a la mitad: no se contará tu racha",
+                        "Saliste a la mitad: no se contará tu racha",
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                     hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
