@@ -66,6 +66,7 @@ import com.example.serena.ui.components.LocalSeriMood
 import com.example.serena.ui.components.LocalSeriDaysSince
 import com.example.serena.ui.screens.PacerMode
 import com.example.serena.ui.screens.PacerScreen
+import com.example.serena.ui.screens.SoftSpeechScreen
 import com.example.serena.ui.screens.ThinkScreen
 import com.example.serena.ui.screens.SelfAssessmentScreen
 import com.example.serena.ui.screens.TalkScreen
