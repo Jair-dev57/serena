@@ -43,7 +43,7 @@ class Armador(
         // La llamada a Claude tarda unos segundos: se hace aparte para no trabar el servidor
         val contenido = withContext(Dispatchers.IO) { escritor.escribir(pedido) }?.let { validar(it) }
         val dificil = ultimo != null && Niveles.fueDificil(ultimo.gravedad, ultimo.ansiedad)
-        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido, patronDeRespiracion(hoy, dificil)).let {
+        val sesion = armar(hoy, nivelHabla, nivelSituaciones, contenido, contenido?.patronDeRespiracion() ?: patronDeRespiracion(hoy, dificil)).let {
             if (contenido != null) it.copy(palabrasUsadas = palabras) else it
         }
 
@@ -156,6 +156,8 @@ class Armador(
                 frasesHablaProlongada = frases,
                 situacion = situacion!!,
                 frasesSituacion = dialogo,
+                respiraInhalar = c.respiraInhalar, respiraSostener = c.respiraSostener,
+                respiraExhalar = c.respiraExhalar, respiraCiclos = c.respiraCiclos,
                 lectura = extra(c.lectura, 2..6),
                 preguntas = extra(c.preguntas, 2..5),
                 iniciosSuaves = extra(c.iniciosSuaves, 3..8)

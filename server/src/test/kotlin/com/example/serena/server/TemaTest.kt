@@ -46,3 +46,14 @@ class RespiracionTest {
         assertEquals("4-0-7-6", Armador.patronDeRespiracion(dia, true))
     }
 }
+
+class RespiracionDeClaudeTest {
+    @Test
+    fun `usa el patron de Claude si es razonable y descarta el raro`() {
+        val bueno = ContenidoDelDia(respiraInhalar = 4, respiraSostener = 2, respiraExhalar = 6, respiraCiclos = 5)
+        assertEquals("4-2-6-5", bueno.patronDeRespiracion())
+        assertEquals(null, ContenidoDelDia(respiraInhalar = 9, respiraSostener = 0, respiraExhalar = 3, respiraCiclos = 5).patronDeRespiracion())
+        assertEquals(null, ContenidoDelDia(respiraInhalar = 5, respiraSostener = 0, respiraExhalar = 4, respiraCiclos = 5).patronDeRespiracion())
+        assertEquals(null, ContenidoDelDia().patronDeRespiracion())
+    }
+}

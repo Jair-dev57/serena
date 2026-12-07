@@ -21,8 +21,23 @@ data class ContenidoDelDia(
     @field:JsonPropertyDescription("3 preguntas abiertas y personales sobre el tema de la semana, para responder hablando 1 minuto.")
     val preguntas: List<String> = emptyList(),
     @field:JsonPropertyDescription("5 frases cortas sobre el tema de la semana que empiecen con vocal o con m, l, s, n, para practicar inicio suave.")
-    val iniciosSuaves: List<String> = emptyList()
-)
+    val iniciosSuaves: List<String> = emptyList(),
+    @field:JsonPropertyDescription("Segundos para inhalar en la respiracion de hoy (2 a 6).")
+    val respiraInhalar: Int = 0,
+    @field:JsonPropertyDescription("Segundos sosteniendo el aire (0 a 4).")
+    val respiraSostener: Int = 0,
+    @field:JsonPropertyDescription("Segundos para exhalar (3 a 10). Nunca menos que inhalar.")
+    val respiraExhalar: Int = 0,
+    @field:JsonPropertyDescription("Cuantas respiraciones seguidas (4 a 8).")
+    val respiraCiclos: Int = 0
+) {
+    /** "inhala-sosten-exhala-ciclos" si los numeros son razonables; si no, null (se usa el de las reglas). */
+    fun patronDeRespiracion(): String? {
+        val ok = respiraInhalar in 2..6 && respiraSostener in 0..4 && respiraExhalar in 3..10 &&
+            respiraExhalar >= respiraInhalar && respiraCiclos in 4..8
+        return if (ok) "$respiraInhalar-$respiraSostener-$respiraExhalar-$respiraCiclos" else null
+    }
+}
 
 /** Lo que se le pide a quien escriba el contenido (Claude o nadie). */
 data class PedidoDeContenido(
@@ -102,6 +117,7 @@ class EscritorClaude(
         if (p.situacionesRecientes.isNotEmpty()) {
             appendLine("Ya ensayo hace poco (elige otra si puedes): ${p.situacionesRecientes.joinToString(", ")}.")
         }
+        appendLine("Para la respiracion de hoy elige tu: inhalar, sostener, exhalar y ciclos (ejemplo 4, 2, 6, 5).")
         if (p.ultimoDiaDificil) {
             appendLine("Su ultima sesion fue dificil (mucha tartamudez o ansiedad): hoy elige una situacion facil y frases tranquilas.")
         }
@@ -112,6 +128,10 @@ class EscritorClaude(
             Escribes el contenido diario de Serena, una app de ejercicios de habla para un adulto
             con tartamudez que vive en Bogota, Colombia. Escribe en espanol de Colombia, con frases
             de la vida diaria (trabajo, familia, compras, transporte, comida). Usa tildes normales.
+
+            Respiracion: elige segundos de inhalar (2 a 6), sostener (0 a 4), exhalar (3 a 10, siempre
+            igual o mayor que inhalar) y ciclos (4 a 8). Varia de un dia a otro. Si su ultima sesion fue
+            dificil, una exhalacion bien larga y calmada. Nada de aguantar el aire mucho tiempo.
 
             Habla prolongada (nivel 1 a 10). La persona lee cada frase despacio, alargando las
             silabas con un metronomo:
