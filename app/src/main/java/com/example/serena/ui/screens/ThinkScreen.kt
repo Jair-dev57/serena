@@ -41,10 +41,23 @@ private val steps = listOf(
         listOf("Trabarme y que se rían", "Que piensen que soy raro", "Que no me entiendan", "Quedarme callado")
     ),
     ThinkStep(
+        "¿Cómo se llama ese pensamiento?",
+        listOf("Adivino el futuro", "Exagero lo malo", "Leo la mente de los demás", "Todo o nada")
+    ),
+    ThinkStep(
         "¿Qué le dirías a un amigo que piensa eso?",
         listOf("Trabarse no es tan grave", "La mayoría ni lo nota", "Lo importante es lo que digo", "Puedo tomarme mi tiempo")
     )
 )
+
+/** Mini experimento para comprobar el pensamiento en la vida real, segun su tipo. */
+private fun experimentFor(type: String) = when (type) {
+    "Adivino el futuro" -> "Antes de la situación anota qué crees que pasará. Después anota qué pasó de verdad."
+    "Exagero lo malo" -> "Después de la situación califica de 0 a 10 qué tan grave fue de verdad."
+    "Leo la mente de los demás" -> "Si puedes, pregunta a alguien de confianza si notó algo. Casi nadie nota tanto."
+    "Todo o nada" -> "Cuenta cuántas frases salieron bien, no solo las que se trabaron."
+    else -> "Anota qué pasó de verdad y compáralo con lo que temías."
+}
 
 /**
  * Pensar distinto (TCC): Seri pregunta qué situación da nervios, qué temes y qué le dirías
@@ -62,7 +75,7 @@ fun ThinkScreen(
     val last = remember { runCatching { JSONObject(prefs.getString("ultimo", "") ?: "") }.getOrNull() }
 
     var step by remember { mutableStateOf(0) }
-    val answers = remember { mutableStateListOf(situation.orEmpty(), "", "") }
+    val answers = remember { mutableStateListOf(situation.orEmpty(), "", "", "") }
 
     Column(
         modifier = Modifier
@@ -107,7 +120,11 @@ fun ThinkScreen(
                     ) {
                         Text("La vez pasada temías", color = TextSecondary, fontSize = 12.sp)
                         Text("\"${last.optString("miedo")}\"", color = TextPrimary, fontSize = 15.sp)
-                        Text("¿Pasó de verdad? Casi nunca es tan grave.", color = BlueAccent, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                        val exp = last.optString("experimento")
+                        Text(
+                            if (exp.isNotBlank()) "Tu experimento era: $exp" else "¿Pasó de verdad? Casi nunca es tan grave.",
+                            color = BlueAccent, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)
+                        )
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -154,7 +171,14 @@ fun ThinkScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(answers[2], color = BlueAccent, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                Text(answers[3], color = BlueAccent, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(14.dp)
+                ) {
+                    Text("Mini experimento", color = TextSecondary, fontSize = 12.sp)
+                    Text(experimentFor(answers[2]), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 Text("Dila en voz alta, despacio, antes de la situación.", color = TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
             }
@@ -174,7 +198,9 @@ fun ThinkScreen(
                             JSONObject()
                                 .put("situacion", answers[0])
                                 .put("miedo", answers[1])
-                                .put("frase", answers[2])
+                                .put("tipo", answers[2])
+                                .put("frase", answers[3])
+                                .put("experimento", experimentFor(answers[2]))
                                 .put("fecha", System.currentTimeMillis())
                                 .toString()
                         ).apply()
