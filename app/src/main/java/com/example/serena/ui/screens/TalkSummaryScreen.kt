@@ -132,7 +132,7 @@ fun TalkSummaryScreen(
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Text("Volver a Inicio", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Continuar", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
