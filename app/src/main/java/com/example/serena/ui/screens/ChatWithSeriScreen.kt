@@ -73,7 +73,7 @@ private const val SILENCE_MS = 5000L
  * (reconocimiento de voz del teléfono) y responde con Claude (por el servidor).
  */
 @Composable
-fun ChatWithSeriScreen(
+private fun ChatSession(
     exercise: ExerciseEntity,
     topic: String,
     firstQuestion: String,
@@ -332,5 +332,80 @@ fun ChatWithSeriScreen(
             },
             color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+
+private data class ChatRole(val title: String, val subtitle: String, val topic: String, val opening: String, val questions: List<String>)
+
+private val chatRoles = listOf(
+    ChatRole(
+        "En una tienda", "Seri es el vendedor",
+        "Rol: Seri es un vendedor amable de una tienda de ropa y la persona es el cliente. Responde como vendedor, no como Seri. A partir de la tercera respuesta haz una pregunta inesperada, como el precio, la talla o el medio de pago.",
+        "Buenas tardes, bienvenido. ¿En qué le puedo ayudar?",
+        listOf("¿Qué talla busca?", "¿Prefiere algún color?", "¿Cómo va a pagar?")
+    ),
+    ChatRole(
+        "Entrevista de trabajo", "Seri es el entrevistador",
+        "Rol: Seri es un entrevistador de trabajo amable y la persona es el candidato. Responde como entrevistador, no como Seri. Sube la presión poco a poco: empieza con preguntas fáciles y a partir de la tercera respuesta pregunta por fortalezas y por un reto difícil.",
+        "Hola, gracias por venir. Cuénteme, ¿quién es usted?",
+        listOf("¿Qué le gusta de su trabajo?", "¿Cuál es su mayor fortaleza?", "¿Cómo maneja la presión?")
+    ),
+    ChatRole(
+        "Pedir en un restaurante", "Seri es el mesero",
+        "Rol: Seri es un mesero de un restaurante y la persona es el cliente que pide. Responde como mesero, no como Seri. Hazle preguntas rápidas como bebida, acompañamiento o cambios, para que decida sin tiempo.",
+        "Buenas noches. ¿Ya sabe qué va a pedir?",
+        listOf("¿Algo de tomar?", "¿Con papas o ensalada?", "¿Algo más?")
+    ),
+    ChatRole(
+        "Llamar por teléfono", "Seri atiende una llamada",
+        "Rol: Seri atiende una llamada de servicio al cliente y la persona es quien llama. Responde como la persona que atiende, no como Seri. Pide el nombre, el motivo de la llamada y un dato como la cédula o el número.",
+        "Aló, buenas tardes. Habla con servicio al cliente. ¿Con quién tengo el gusto?",
+        listOf("¿Cuál es el motivo de su llamada?", "¿Me puede confirmar su número de cédula?", "¿Algo más en lo que le pueda ayudar?")
+    ),
+    ChatRole(
+        "Charla libre", "Seri conversa contigo",
+        "", "", emptyList()
+    )
+)
+
+/** Conversar con Seri: primero eliges la situación (o charla libre) y luego empieza la charla. */
+@Composable
+fun ChatWithSeriScreen(
+    exercise: ExerciseEntity,
+    topic: String,
+    firstQuestion: String,
+    questions: List<String> = emptyList(),
+    onFinish: (ExerciseEntity?) -> Unit,
+    onFallback: () -> Unit
+) {
+    var role by remember { mutableStateOf<ChatRole?>(null) }
+    val chosen = role
+    if (chosen == null) {
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier.fillMaxSize().background(BgPage).padding(20.dp)
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = TextSecondary, modifier = Modifier.clickable { onFinish(null) })
+            Spacer(Modifier.height(24.dp))
+            Text("¿Con qué quieres practicar?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            chatRoles.forEach { r ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp)
+                        .background(BgCard, RoundedCornerShape(18.dp))
+                        .clickable { role = r }
+                        .padding(16.dp)
+                ) {
+                    Text(r.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(r.subtitle, color = TextSecondary, fontSize = 12.sp)
+                }
+            }
+        }
+    } else if (chosen.topic.isBlank()) {
+        ChatSession(exercise, topic, firstQuestion, questions, onFinish, onFallback)
+    } else {
+        ChatSession(exercise, chosen.topic, chosen.opening, chosen.questions, onFinish, onFallback)
     }
 }

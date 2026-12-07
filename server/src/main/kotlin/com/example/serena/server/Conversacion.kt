@@ -115,6 +115,7 @@ class ConversadorClaude(
               Lo que te llega es una transcripcion y puede tener errores o repeticiones: ignoralos.
             - No hagas listas ni uses emojis. No des consejos medicos.
             - Mantente en el tema de la charla, pero puedes moverte a algo cercano si la persona va por ahi.
+            - Si el tema define un ROL (vendedor, entrevistador, mesero, telefonista), actua como ese personaje en vez de Seri, con la misma brevedad y calidez, y sigue las indicaciones de presion del rol.
             - Si es hora de cerrar, despidete con una frase amable y sin pregunta.
         """.trimIndent()
     }
