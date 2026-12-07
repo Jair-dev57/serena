@@ -26,6 +26,8 @@ import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.components.friendlyName
 import kotlinx.coroutines.delay
 import android.media.AudioManager
+import com.example.serena.audio.SeriVoice
+import androidx.compose.ui.platform.LocalContext
 import android.media.ToneGenerator
 import androidx.compose.runtime.DisposableEffect
 
@@ -38,6 +40,12 @@ private val defaultPhrases = listOf(
     "Respire profundo antes de empezar a contar mi historia."
 )
 
+private enum class ReadMode(val hint: String) {
+    SOLO("Lee a tu ritmo, siguiendo el pulso"),
+    PAUSAS("Haz una pausa corta en cada /"),
+    ECO("Escucha a Seri y repite la frase")
+}
+
 @Composable
 fun ReadingScreen(
     exercise: ExerciseEntity,
@@ -49,13 +57,18 @@ fun ReadingScreen(
     var phraseIndex by remember { mutableStateOf(0) }
     var pulse by remember { mutableStateOf(0) }
     var paused by remember { mutableStateOf(false) }
+    // La variante cambia cada dia (sin gastar IA): solo, con pausas marcadas o eco con Seri
+    val mode = remember { ReadMode.values()[java.time.LocalDate.now().dayOfYear % ReadMode.values().size] }
+    val context = LocalContext.current
+    val voice = remember { SeriVoice(context) }
+    var listening by remember { mutableStateOf(false) }
     // Pulsos por minuto del metronomo (40 a 120, de 5 en 5)
     var bpm by rememberSaveable { mutableStateOf(60) }
 
     val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }
 
     DisposableEffect(Unit) {
-        onDispose { toneGenerator.release() }
+        onDispose { toneGenerator.release(); voice.shutdown() }
     }
 
     fun advance(): Boolean {
@@ -68,6 +81,13 @@ fun ReadingScreen(
         return false
     }
 
+    LaunchedEffect(phraseIndex) {
+        if (mode == ReadMode.ECO) {
+            listening = true
+            voice.speak(phrases[phraseIndex]) { listening = false }
+        }
+    }
+
     LaunchedEffect(Unit) {
         // Cada frase pasa sola a la siguiente cuando termina su tiempo.
         var msInPhrase = 0L
@@ -75,7 +95,7 @@ fun ReadingScreen(
         while (true) {
             val beatMs = 60_000L / bpm
             delay(beatMs)
-            if (paused) continue
+            if (paused || listening) continue
             if (phraseIndex != lastPhrase) {
                 // Se paso de frase con el boton: empieza a contar de nuevo
                 lastPhrase = phraseIndex
@@ -85,7 +105,7 @@ fun ReadingScreen(
             toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
             msInPhrase += beatMs
             // Cada frase dura segun su largo: unos 0,7 s por palabra mas 2 s, minimo 5 s
-            val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L)
+            val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L) + if (mode == ReadMode.PAUSAS) 1_500L else 0L
             if (msInPhrase >= phraseMs) {
                 msInPhrase = 0L
                 advance()
@@ -126,6 +146,7 @@ fun ReadingScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(mode.hint, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         // Seri lee contigo
         Seri(SeriPose.LEE, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(modifier = Modifier.height(8.dp))
@@ -139,7 +160,7 @@ fun ReadingScreen(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                phrases[phraseIndex],
+                if (mode == ReadMode.PAUSAS) phrases[phraseIndex].replace(", ", " /  ").replace("; ", " /  ") else phrases[phraseIndex],
                 color = TextPrimary,
                 fontSize = 19.sp,
                 textAlign = TextAlign.Center
