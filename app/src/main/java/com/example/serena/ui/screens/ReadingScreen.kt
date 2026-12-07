@@ -42,8 +42,7 @@ private val defaultPhrases = listOf(
 
 private enum class ReadMode(val hint: String) {
     SOLO("Di una palabra por cada bip"),
-    PAUSAS("Haz una pausa corta en cada /"),
-    ECO("Escucha a Seri y repite la frase")
+    ECO("Seri dice una palabra por pulso. Luego repites tú")
 }
 
 @Composable
@@ -59,6 +58,7 @@ fun ReadingScreen(
     var paused by remember { mutableStateOf(false) }
     // La variante cambia cada dia (sin gastar IA): solo, con pausas marcadas o eco con Seri
     var mode by remember { mutableStateOf(ReadMode.values()[java.time.LocalDate.now().dayOfYear % ReadMode.values().size]) }
+    var echoIdx by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val voice = remember { SeriVoice(context) }
     var listening by remember { mutableStateOf(false) }
@@ -83,12 +83,10 @@ fun ReadingScreen(
 
     LaunchedEffect(phraseIndex, mode) {
         voice.stop()
-        listening = false
-        if (mode == ReadMode.ECO) {
-            listening = true
-            voice.setRate(0.55f) // despacio, para que puedas imitarla
-            voice.speak(phrases[phraseIndex]) { listening = false }
-        }
+        echoIdx = 0
+        // En Eco, Seri va primero: dice una palabra por cada pulso del metronomo
+        listening = mode == ReadMode.ECO
+        voice.setRate(0.8f)
     }
 
     LaunchedEffect(Unit) {
@@ -98,17 +96,23 @@ fun ReadingScreen(
         while (true) {
             val beatMs = 60_000L / bpm
             delay(beatMs)
-            if (paused || listening) continue
+            if (paused) continue
+            if (listening) {
+                val w = phrases[phraseIndex].split(" ").filter { it.isNotBlank() }
+                if (echoIdx < w.size) { voice.speak(w[echoIdx]); echoIdx += 1 } else listening = false
+                pulse = (pulse + 1) % 3
+                continue
+            }
             if (phraseIndex != lastPhrase) {
                 // Se paso de frase con el boton: empieza a contar de nuevo
                 lastPhrase = phraseIndex
                 msInPhrase = 0L
             }
             pulse = (pulse + 1) % 3
-            if (mode == ReadMode.SOLO) toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
             msInPhrase += beatMs
             // Cada frase dura segun su largo: unos 0,7 s por palabra mas 2 s, minimo 5 s
-            val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L) + if (mode == ReadMode.PAUSAS) 1_500L else 0L
+            val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L)
             if (msInPhrase >= phraseMs) {
                 msInPhrase = 0L
                 advance()
@@ -150,7 +154,7 @@ fun ReadingScreen(
 
         Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            listOf(ReadMode.SOLO to "Solo", ReadMode.PAUSAS to "Pausas", ReadMode.ECO to "Eco con Seri").forEach { (m, label) ->
+            listOf(ReadMode.SOLO to "Solo", ReadMode.ECO to "Eco con Seri").forEach { (m, label) ->
                 Box(
                     modifier = Modifier
                         .background(if (m == mode) BlueAccent else BgCard, RoundedCornerShape(14.dp))
@@ -173,7 +177,7 @@ fun ReadingScreen(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                if (mode == ReadMode.PAUSAS) phrases[phraseIndex].replace(", ", " /  ").replace("; ", " /  ") else phrases[phraseIndex],
+                phrases[phraseIndex],
                 color = TextPrimary,
                 fontSize = 19.sp,
                 textAlign = TextAlign.Center
@@ -181,7 +185,7 @@ fun ReadingScreen(
         }
         Spacer(modifier = Modifier.height(20.dp))
 
-        if (mode == ReadMode.SOLO) {
+        run {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
