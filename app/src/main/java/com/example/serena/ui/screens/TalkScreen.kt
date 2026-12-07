@@ -208,11 +208,6 @@ fun TalkScreen(
         }
     }
 
-    // Cada frase se graba solita 25 segundos y pasa a la siguiente (pausa y X siguen disponibles)
-    LaunchedEffect(secondsElapsed) {
-        if (secondsElapsed >= 25 && !isPaused && recorder != null && !showSummary) saveAndAdvance()
-    }
-
     DisposableEffect(Unit) {
         onDispose {
             try {
@@ -290,7 +285,15 @@ fun TalkScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // Seri habla contigo: abre la boca y hace ondas según tu voz
                 val voiceLevel = if (isPaused || recorder == null) 0f else barHeights.average().toFloat()
-                Seri(seriPoseFor(exercise), size = 190.dp, voice = voiceLevel)
+                // Tocar a Seri = terminaste esta frase y pasas a la siguiente
+                Box(
+                    modifier = Modifier.clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { if (!isPaused && recorder != null) saveAndAdvance() }
+                ) {
+                    Seri(seriPoseFor(exercise), size = 190.dp, voice = voiceLevel)
+                }
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -311,7 +314,7 @@ fun TalkScreen(
                     when {
                         !hasPermission -> "Se necesita permiso de microfono"
                         isPaused -> "Pausado - ${secondsElapsed / 60}:${(secondsElapsed % 60).toString().padStart(2, '0')}"
-                        else -> "Grabando... ${secondsElapsed / 60}:${(secondsElapsed % 60).toString().padStart(2, '0')}"
+                        else -> "Toca a Seri cuando termines · ${secondsElapsed / 60}:${(secondsElapsed % 60).toString().padStart(2, '0')}"
                     },
                     color = TextSecondary,
                     fontSize = 13.sp
