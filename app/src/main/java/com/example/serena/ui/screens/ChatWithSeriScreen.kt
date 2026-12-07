@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -207,7 +208,28 @@ fun ChatWithSeriScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(8.dp))
-            Seri(if (phase == ChatPhase.ESCUCHA) SeriPose.MICROFONO else SeriPose.QUIETO, size = 190.dp)
+            // Dos personajes: Seri (menta) y tú (dorado). El que habla ahora se ve grande; el otro, chico y atenuado.
+            val seriTurn = phase != ChatPhase.ESCUCHA
+            val seriSize by androidx.compose.animation.core.animateDpAsState(if (seriTurn) 170.dp else 90.dp, label = "seriSize")
+            val youSize by androidx.compose.animation.core.animateDpAsState(if (seriTurn) 90.dp else 170.dp, label = "youSize")
+            Row(
+                modifier = Modifier.fillMaxWidth().height(190.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Seri(
+                    SeriPose.QUIETO, size = seriSize,
+                    modifier = Modifier.alpha(if (seriTurn) 1f else 0.45f)
+                )
+                Seri(
+                    SeriPose.MICROFONO, size = youSize, body = com.example.serena.ui.components.SeriDorado,
+                    modifier = Modifier.alpha(if (seriTurn) 0.45f else 1f)
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Text("Seri", color = if (seriTurn) TextPrimary else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Tú", color = if (seriTurn) TextSecondary else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 seriLine, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Medium,
