@@ -82,6 +82,7 @@ fun ChatWithSeriScreen(
     var lastHeardAt by remember { mutableStateOf(0L) }
     var answers by remember { mutableStateOf(0) }
     var silenceProgress by remember { mutableStateOf(0f) }
+    var level by remember { mutableStateOf(0f) }
     var closing by remember { mutableStateOf(false) }
     var offlineWarned by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -129,7 +130,10 @@ fun ChatWithSeriScreen(
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                // Volumen de tu voz (0 a 1), suavizado, para las ondas
+                level = level * 0.6f + ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) * 0.4f
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -239,6 +243,15 @@ fun ChatWithSeriScreen(
             val seriTurn = phase != ChatPhase.ESCUCHA
             val seriSize by androidx.compose.animation.core.animateDpAsState(if (seriTurn) 170.dp else 90.dp, label = "seriSize")
             val youSize by androidx.compose.animation.core.animateDpAsState(if (seriTurn) 90.dp else 170.dp, label = "youSize")
+            // Lo que dice Seri: una burbuja corta que solo aparece mientras Seri habla
+            Box(modifier = Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
+                if (seriTurn && seriLine.isNotBlank()) {
+                    Text(
+                        seriLine, color = TextPrimary, fontSize = 17.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.background(BgCard, shape = RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 12.dp)
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().height(190.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -259,18 +272,24 @@ fun ChatWithSeriScreen(
                 Text("Seri", color = if (seriTurn) TextPrimary else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Tú", color = if (seriTurn) TextSecondary else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                seriLine, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             val live = (heard + " " + partial).trim()
-            if (live.isNotBlank()) {
-                Text(
-                    live, color = BlueAccent, fontSize = 16.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(20.dp)).padding(16.dp)
-                )
+            if (!seriTurn) {
+                // Ondas que se mueven con tu voz (no se muestra lo que dices, solo que te escucha)
+                Row(
+                    modifier = Modifier.height(48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(0.5f, 0.8f, 1f, 0.8f, 0.5f).forEach { f ->
+                        Box(
+                            modifier = Modifier
+                                .width(6.dp)
+                                .height((8f + 40f * level * f).dp)
+                                .background(com.example.serena.ui.components.SeriDorado, shape = RoundedCornerShape(3.dp))
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 // Barrita de pausa: al llenarse, Seri responde
                 Box(
