@@ -320,11 +320,8 @@ private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int,
     ) {
         Text("¿Estás mejorando?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (!trend.enough) {
-            Text(
-                "Todavía no hay datos para saberlo. Necesito al menos 3 prácticas con autoevaluación en las últimas 2 semanas y 3 en las 2 anteriores. " +
-                    "Llevas ${trend.countNow} y ${trend.countBefore}.",
-                color = TextSecondary, fontSize = 13.sp
-            )
+            // Todavía no hay base para comparar: un mensaje corto y amable, sin números confusos
+            Text("Aún es pronto para comparar. Sigue practicando y calificando cómo te fue: en unas semanas verás aquí tu cambio.", color = TextSecondary, fontSize = 13.sp)
         } else {
             Text(change(trend.severityNow, trend.severityBefore, "Tartamudez"), color = TextPrimary, fontSize = 14.sp)
             Text(change(trend.anxietyNow, trend.anxietyBefore, "Ansiedad"), color = TextPrimary, fontSize = 14.sp)
@@ -336,6 +333,6 @@ private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int,
                 color = TextPrimary, fontSize = 14.sp
             )
         }
-        Text("Esto sale de lo que tú calificas después de practicar. No mide tu voz ni es un diagnóstico.", color = TextSecondary, fontSize = 11.sp)
+        if (trend.enough) Text("Sale de lo que tú calificas, no mide tu voz.", color = TextSecondary, fontSize = 11.sp)
     }
 }
