@@ -30,10 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.serena.audio.SeriVoice
-import com.example.serena.ui.components.seriTalkLevel
 import com.example.serena.data.ChatClient
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriMotion
 import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.components.hapticTick
 import com.example.serena.ui.theme.*
@@ -281,7 +281,8 @@ private fun ChatSession(
                 verticalAlignment = Alignment.Bottom
             ) {
                 Seri(
-                    SeriPose.QUIETO, size = seriSize, voice = seriTalkLevel(voice.speaking),
+                    SeriPose.QUIETO, size = seriSize, speech = voice,
+                    motion = SeriMotion(lean = if (voice.speaking) 1.2f else 0f, gazeX = if (seriTurn) 0f else -0.4f),
                     modifier = Modifier.alpha(if (seriTurn) 1f else 0.45f)
                 )
                 Seri(

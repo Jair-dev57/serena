@@ -27,7 +27,7 @@ import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriDorado
 import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.components.friendlyName
-import com.example.serena.ui.components.seriTalkLevel
+import com.example.serena.ui.components.SeriMotion
 import com.example.serena.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -109,6 +109,39 @@ fun PacerScreen(
         else -> phrase
     }
 
+    // Gestos de Seri en tu turno (cuando una palabra se ilumina)
+    //  Alargar: se inclina hacia adelante, como estirando el sonido
+    //  Contacto: los labios se acercan, se tocan suave (sale un anillo) y se abren
+    //  Voluntario: dos saltitos blandos, uno por cada repetición de la primera sílaba
+    val gesture = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(wordIndex) {
+        if (wordIndex !in words.indices) { gesture.animateTo(0f, androidx.compose.animation.core.tween(500)); return@LaunchedEffect }
+        when (mode) {
+            PacerMode.ALARGAR -> gesture.animateTo(1f, androidx.compose.animation.core.tween(500, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            PacerMode.CONTACTO -> {
+                gesture.snapTo(0f)
+                gesture.animateTo(1f, androidx.compose.animation.core.tween(speeds[speed].second.toInt() / 2, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                gesture.animateTo(0f, androidx.compose.animation.core.tween(speeds[speed].second.toInt() / 2, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+            PacerMode.VOLUNTARIO -> {
+                repeat(2) {
+                    gesture.snapTo(0f)
+                    gesture.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    gesture.animateTo(0f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                }
+            }
+        }
+    }
+    val g = gesture.value
+    val myTurn = !voice.speaking && wordIndex in words.indices
+    val motionNow = when {
+        !myTurn -> SeriMotion(gazeX = 0f)
+        mode == PacerMode.ALARGAR -> SeriMotion(lean = 3.5f * g, happy = false)
+        // lips: 1 = abiertos, 0 = se tocan
+        mode == PacerMode.CONTACTO -> SeriMotion(lips = 1f - g, ring = if (g > 0.85f) (g - 0.85f) / 0.15f else 0f, tongue = if (words[wordIndex].firstOrNull()?.lowercaseChar() in listOf('t', 'd')) g else 0f)
+        else -> SeriMotion(lift = g, squash = if (g < 0.15f) 0.6f * (1f - g / 0.15f) else 0f)
+    }
+
     // Todo corre solo: Seri dice la frase, ilumina una palabra a la vez, descansa y pasa a la siguiente
     LaunchedEffect(phraseIndex) {
         wordIndex = -1
@@ -161,7 +194,8 @@ fun PacerScreen(
         Seri(
             if (mode == PacerMode.ALARGAR) SeriPose.ALARGA else SeriPose.SUAVE,
             size = 170.dp,
-            voice = seriTalkLevel(voice.speaking),
+            speech = voice,
+            motion = motionNow,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
         Text(

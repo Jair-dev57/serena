@@ -20,7 +20,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.serena.audio.SeriVoice
-import com.example.serena.ui.components.seriTalkLevel
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.friendlyName
@@ -100,7 +99,7 @@ fun ExerciseIntro(exercise: ExerciseEntity, onStart: () -> Unit, onClose: () -> 
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(8.dp))
-            Seri(seriPoseFor(exercise), size = 170.dp, voice = seriTalkLevel(voice.speaking))
+            Seri(seriPoseFor(exercise), size = 170.dp, speech = voice)
             Spacer(modifier = Modifier.height(8.dp))
             Text(title, color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.height(18.dp))

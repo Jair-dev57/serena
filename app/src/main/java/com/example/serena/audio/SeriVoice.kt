@@ -3,6 +3,7 @@ package com.example.serena.audio
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.getValue
@@ -16,6 +17,11 @@ import kotlin.coroutines.resume
 /**
  * La voz de Seri: usa la voz en español que ya trae el teléfono (gratis y sin internet).
  * Más adelante se puede cambiar por una voz de mejor calidad sin tocar las pantallas.
+ *
+ * También calcula cómo debe moverse la boca de Seri según lo que dice:
+ * cada sílaba abre la boca según su vocal (a muy abierta, i y u poco), entre sílabas y entre
+ * palabras se cierra, y en las comas y puntos descansa. Si el teléfono avisa en qué palabra va
+ * (onRangeStart), la boca se sincroniza con ella; si no, sigue un ritmo calculado del texto.
  */
 class SeriVoice(context: Context) {
     private val appContext = context.applicationContext
@@ -23,14 +29,30 @@ class SeriVoice(context: Context) {
 
     private var ready = false
     private var rate = 0.9f
-
-    /** true mientras Seri está hablando: las pantallas lo usan para mover su boca. */
-    var speaking by mutableStateOf(false)
-        private set
     private var pending: String? = null
     private var pendingDone: (() -> Unit)? = null
     private var onDone: (() -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
+
+    /** true mientras Seri está hablando. */
+    var speaking by mutableStateOf(false)
+        private set
+    /** 0..1: qué tan abierta está la boca ahora (sigue las sílabas). */
+    var mouth by mutableStateOf(0f)
+        private set
+    /** 0..1: forma de la boca: 0 = redonda (o, u), 1 = ancha (i, e). */
+    var wide by mutableStateOf(0.5f)
+        private set
+
+    private class Word(val start: Int, val text: String, val sylls: List<Float>, val wides: List<Float>, val pauseMs: Long, val ms: Long)
+    private var words: List<Word> = emptyList()
+    private var wordIdx = 0
+    private var wordT0 = 0L
+    private var rangeSeen = false
+    private var targetMouth = 0f
+    private var targetWide = 0.5f
+    private var loopOn = false
+
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         if (status == TextToSpeech.SUCCESS) {
             val t = tts
@@ -45,10 +67,14 @@ class SeriVoice(context: Context) {
             t.setSpeechRate(rate)
             t.setPitch(1.05f)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { main.post { speaking = true } }
+                override fun onStart(utteranceId: String?) { main.post { beginMouth() } }
                 override fun onDone(utteranceId: String?) { fire() }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { fire() }
+                // Android 8+: avisa en qué parte del texto va la voz, palabra por palabra
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    main.post { syncWord(start) }
+                }
             })
             ready = true
             pending?.let { speak(it, pendingDone) }
@@ -63,16 +89,113 @@ class SeriVoice(context: Context) {
     }
 
     private fun fire() {
-        main.post { speaking = false }
+        main.post { endMouth() }
         val cb = onDone
         onDone = null
         if (cb != null) main.post { cb() }
+    }
+
+    // ---- Boca ----
+
+    private fun buildWords(text: String): List<Word> {
+        val out = ArrayList<Word>()
+        val msPerSyll = 175f / rate.coerceAtLeast(0.4f)
+        var i = 0
+        while (i < text.length) {
+            while (i < text.length && !text[i].isLetterOrDigit()) i++
+            if (i >= text.length) break
+            val s = i
+            while (i < text.length && (text[i].isLetterOrDigit())) i++
+            val w = text.substring(s, i)
+            // puntuación que sigue: coma = pausa corta, punto = pausa larga
+            var j = i
+            var pause = 0L
+            while (j < text.length && !text[j].isLetterOrDigit()) {
+                pause = maxOf(pause, when (text[j]) {
+                    ',', ';', ':' -> 260L
+                    '.', '?', '!', '…' -> 420L
+                    else -> 0L
+                })
+                j++
+            }
+            val (op, wd) = syllables(w)
+            out.add(Word(s, w, op, wd, (pause / rate).toLong(), (op.size * msPerSyll).toLong().coerceAtLeast(120L)))
+        }
+        return out
+    }
+
+    private fun startLoop() {
+        if (loopOn) return
+        loopOn = true
+        main.post(object : Runnable {
+            override fun run() {
+                if (!speaking) { loopOn = false; mouth = 0f; return }
+                tickMouth()
+                main.postDelayed(this, 16)
+            }
+        })
+    }
+
+    private fun beginMouth() {
+        speaking = true
+        wordIdx = 0
+        wordT0 = SystemClock.uptimeMillis()
+        rangeSeen = false
+        startLoop()
+    }
+
+    private fun endMouth() {
+        speaking = false
+        targetMouth = 0f
+        mouth = 0f
+    }
+
+    private fun syncWord(charStart: Int) {
+        rangeSeen = true
+        val idx = words.indexOfFirst { it.start >= charStart }.let { if (it < 0) words.lastIndex else it }
+        if (idx >= 0) { wordIdx = idx; wordT0 = SystemClock.uptimeMillis() }
+    }
+
+    private fun tickMouth() {
+        val now = SystemClock.uptimeMillis()
+        var target = 0f
+        var wd = targetWide
+        if (words.isNotEmpty() && wordIdx < words.size) {
+            var w = words[wordIdx]
+            var el = now - wordT0
+            // Sin avisos del motor: se avanza sola, palabra tras palabra
+            while (!rangeSeen && el >= w.ms + w.pauseMs && wordIdx < words.lastIndex) {
+                wordT0 += w.ms + w.pauseMs
+                wordIdx++
+                w = words[wordIdx]
+                el = now - wordT0
+            }
+            if (el in 0 until w.ms) {
+                val per = w.ms.toFloat() / w.sylls.size
+                val si = (el / per).toInt().coerceIn(0, w.sylls.size - 1)
+                val p = (el - si * per) / per
+                // sube rápido al empezar la sílaba y se cierra casi del todo antes de la siguiente
+                val env = kotlin.math.sin(Math.PI * p.coerceIn(0f, 1f)).toFloat()
+                target = w.sylls[si] * (0.25f + 0.75f * env)
+                wd = w.wides[si]
+            }
+        }
+        targetMouth = target
+        targetWide = wd
+        // Suaviza: la boca no salta, se mueve como un labio de verdad (abre más rápido de lo que cierra)
+        val k = if (target > mouth) 0.45f else 0.28f
+        mouth += (targetMouth - mouth) * k
+        wide += (targetWide - wide) * 0.3f
     }
 
     /** Dice el texto; [done] se llama (en el hilo principal) cuando Seri termina de hablar. */
     fun speak(text: String, done: (() -> Unit)? = null) {
         if (!ready) { pending = text; pendingDone = done; return }
         onDone = done
+        words = buildWords(text)
+        wordIdx = 0
+        wordT0 = SystemClock.uptimeMillis()
+        rangeSeen = false
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "seri")
     }
 
@@ -88,7 +211,7 @@ class SeriVoice(context: Context) {
                 cont.invokeOnCancellation { stop() }
             }
         }
-        speaking = false
+        endMouth()
     }
 
     /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */
@@ -97,10 +220,65 @@ class SeriVoice(context: Context) {
         if (ready) tts.setSpeechRate(rate)
     }
 
-    fun stop() { onDone = null; tts.stop(); main.post { speaking = false } }
+    fun stop() { onDone = null; tts.stop(); main.post { endMouth() } }
 
     fun shutdown() {
         tts.stop()
         tts.shutdown()
+        endMouth()
+    }
+
+    companion object {
+        private const val STRONG = "aeoáéóàèò"
+        private fun openness(c: Char): Float = when (c.lowercaseChar()) {
+            'a', 'á' -> 1f
+            'e', 'é' -> 0.7f
+            'o', 'ó' -> 0.75f
+            'i', 'í', 'ï' -> 0.4f
+            'u', 'ú', 'ü' -> 0.45f
+            else -> 0.5f
+        }
+        private fun wideness(c: Char): Float = when (c.lowercaseChar()) {
+            'a', 'á' -> 0.6f
+            'e', 'é' -> 0.8f
+            'i', 'í', 'ï' -> 1f
+            'o', 'ó' -> 0.15f
+            'u', 'ú', 'ü' -> 0f
+            else -> 0.5f
+        }
+        private fun isVowel(c: Char) = c.lowercaseChar() in "aeiouáéíóúüï"
+
+        /**
+         * Sílabas aproximadas del español: cada grupo de vocales es una sílaba
+         * (a, e, o seguidas se separan; i y u se pegan a la vocal vecina).
+         * Devuelve la apertura y el ancho de la boca de cada sílaba. La vocal con tilde abre más (énfasis).
+         */
+        fun syllables(word: String): Pair<List<Float>, List<Float>> {
+            val opens = ArrayList<Float>()
+            val wides = ArrayList<Float>()
+            var i = 0
+            while (i < word.length) {
+                if (!isVowel(word[i])) { i++; continue }
+                var main = word[i]
+                var j = i + 1
+                while (j < word.length && isVowel(word[j])) {
+                    val prev = word[j - 1]
+                    val strongBoth = prev.lowercaseChar() in STRONG && word[j].lowercaseChar() in STRONG
+                    val accentedWeak = word[j] in "íú"
+                    if (strongBoth || accentedWeak) break
+                    if (word[j].lowercaseChar() in STRONG) main = word[j]
+                    j++
+                }
+                var o = openness(main)
+                if (main in "áéíóú") o = (o + 0.25f).coerceAtMost(1f)
+                opens.add(o)
+                wides.add(wideness(main))
+                i = j
+            }
+            if (opens.isEmpty()) { opens.add(0.5f); wides.add(0.5f) }
+            // una "m", "b" o "p" al empezar cierra los labios: la primera sílaba abre un poco menos
+            if (word.first().lowercaseChar() in "mbp" && opens.size > 1) opens[0] = opens[0] * 0.85f
+            return opens to wides
+        }
     }
 }

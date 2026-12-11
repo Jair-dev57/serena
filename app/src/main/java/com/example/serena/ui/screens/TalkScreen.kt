@@ -36,7 +36,6 @@ import com.example.serena.ui.theme.*
 import com.example.serena.ui.components.friendlyName
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.seriPoseFor
-import com.example.serena.ui.components.seriTalkLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -313,7 +312,7 @@ fun TalkScreen(
                         indication = null
                     ) { if (!isPaused && recorder != null && !seriTalking) saveAndAdvance() }
                 ) {
-                    Seri(seriPoseFor(exercise), size = 190.dp, voice = seriTalkLevel(seriTalking) ?: voiceLevel)
+                    Seri(seriPoseFor(exercise), size = 190.dp, voice = if (seriTalking) null else voiceLevel, speech = voice)
                 }
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(

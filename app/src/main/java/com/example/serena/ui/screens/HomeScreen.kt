@@ -358,12 +358,23 @@ private fun DailyMission() {
         }
     }
 
+    // Seri te saluda con la misión; al marcarla como hecha, le sale una hojita dorada en el brote
+    val done = doneResult.orEmpty().isNotBlank()
+    val leaf by androidx.compose.animation.core.animateFloatAsState(
+        if (done) 1f else 0f, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "hojita"
+    )
+    Box(modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp))) {
+    Seri(
+        SeriPose.HOLA, size = 84.dp,
+        motion = com.example.serena.ui.components.SeriMotion(waving = !done, happy = done, goldLeaf = leaf),
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp)
+    )
     Column(
-        modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(16.dp)
+        modifier = Modifier.fillMaxWidth().padding(16.dp)
     ) {
         Text("Misión de hoy", color = TextSecondary, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(mission, color = TextPrimary, fontSize = 15.sp)
+        Text(mission, color = TextPrimary, fontSize = 15.sp, modifier = Modifier.padding(end = 70.dp))
         Spacer(modifier = Modifier.height(10.dp))
         when {
             doneResult.orEmpty().isNotBlank() ->
@@ -389,5 +400,6 @@ private fun DailyMission() {
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) { Text("Ya lo hice", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         }
+    }
     }
 }

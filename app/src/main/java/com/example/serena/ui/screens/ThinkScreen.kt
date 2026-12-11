@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.sp
 import com.example.serena.audio.SeriVoice
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriMotion
 import com.example.serena.ui.components.SeriPose
-import com.example.serena.ui.components.seriTalkLevel
 import com.example.serena.ui.theme.*
 import org.json.JSONObject
 
@@ -86,7 +86,9 @@ fun ThinkScreen(
         if (step < steps.size) voice.say(steps[step].question)
         else voice.say("Tu pensamiento nuevo: " + answers[3] + ". Dilo conmigo, despacio.")
     }
-    val talk = seriTalkLevel(voice.speaking)
+    // La nube del miedo se aclara a medida que avanzas: gris con lluvia al empezar, menta al terminar
+    val cloudTarget = if (step >= steps.size) 1f else step / steps.size.toFloat() * 0.85f
+    val cloud by androidx.compose.animation.core.animateFloatAsState(cloudTarget, androidx.compose.animation.core.tween(1800, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "nube")
 
     Column(
         modifier = Modifier
@@ -116,7 +118,7 @@ fun ThinkScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             if (step < steps.size) {
-                Seri(if (talk != null) SeriPose.QUIETO else SeriPose.PIENSA, size = 170.dp, voice = talk)
+                Seri(if (voice.speaking) SeriPose.QUIETO else SeriPose.PIENSA, size = 170.dp, speech = voice, motion = SeriMotion(cloud = cloud, gazeX = 0.6f, gazeY = -0.6f))
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(steps[step].question, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(16.dp))
@@ -170,7 +172,7 @@ fun ThinkScreen(
                 }
             } else {
                 // Resumen: el miedo tachado y tu frase nueva en grande
-                Seri(SeriPose.HOLA, size = 170.dp, voice = talk)
+                Seri(SeriPose.HOLA, size = 170.dp, speech = voice, motion = SeriMotion(cloud = 1f, happy = !voice.speaking, waving = !voice.speaking))
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(answers[0], color = TextSecondary, fontSize = 15.sp, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(16.dp))

@@ -27,7 +27,7 @@ import com.example.serena.ui.components.friendlyName
 import kotlinx.coroutines.delay
 import android.media.AudioManager
 import com.example.serena.audio.SeriVoice
-import com.example.serena.ui.components.seriTalkLevel
+import com.example.serena.ui.components.SeriMotion
 import androidx.compose.ui.platform.LocalContext
 import android.media.ToneGenerator
 import androidx.compose.runtime.DisposableEffect
@@ -166,7 +166,18 @@ fun ReadingScreen(
         }
         Text(mode.hint, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         // Seri lee contigo
-        Seri(SeriPose.LEE, size = 120.dp, voice = seriTalkLevel(voice.speaking), modifier = Modifier.align(Alignment.CenterHorizontally))
+        // Seri marca el pulso con un cabeceo suave; en Eco te mira cuando es tu turno
+        val bob = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(pulse, paused) {
+            if (!paused) {
+                bob.snapTo(1f)
+                bob.animateTo(0f, androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+        }
+        Seri(
+            SeriPose.LEE, size = 120.dp, speech = voice,
+            motion = SeriMotion(lean = bob.value * 2.2f, lift = bob.value * 0.25f, gazeY = 0.6f, gazeX = if (mode == ReadMode.ECO && !listening) 0.8f else 0f, happy = false),
+            modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(modifier = Modifier.height(8.dp))
 
         Box(

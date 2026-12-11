@@ -35,12 +35,51 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import com.example.serena.data.ExerciseEntity
+import com.example.serena.audio.SeriVoice
 
 /**
  * Seri: el personaje de Serena. Un muñequito verde menta con un brote en la cabeza
  * que muestra con su cuerpo cómo se hace cada ejercicio.
  * Se dibuja con código (sin imágenes), en una cuadrícula de 160 x 140.
  */
+/**
+ * Gestos de Seri para cada ejercicio (todo entre 0 y 1 salvo lo que se indique).
+ * La pantalla los mueve con animaciones suaves; Seri solo los dibuja.
+ */
+data class SeriMotion(
+    /** Inclinación del cuerpo en grados (+ = hacia adelante, a la derecha). */
+    val lean: Float = 0f,
+    /** Salto: 0 en el piso, 1 arriba. */
+    val lift: Float = 0f,
+    /** Aplastarse al caer o al soltar la tensión (se ensancha y baja). Puede ser negativo: se estira. */
+    val squash: Float = 0f,
+    /** Tensión de bloqueo: ojos y boca apretados. */
+    val tense: Float = 0f,
+    /** Ojos contentos (^ ^) y sonrisa grande. */
+    val happy: Boolean = false,
+    /** Si no es null, saluda con el brazo derecho; el valor (-1..1) es el vaivén de la mano. */
+    val wave: Float? = null,
+    /** Si no es null, se dibujan los labios; 0 = cerrados (se tocan), 1 = abiertos. */
+    val lips: Float? = null,
+    /** Lengua arriba tocando (para la t y la d), 0..1. */
+    val tongue: Float = 0f,
+    /** Anillo suave que sale de la boca al tocar o soltar, 0..1 (0 = no hay). */
+    val ring: Float = 0f,
+    /** Hacia dónde mira: -1 izquierda, 1 derecha / -1 arriba, 1 abajo. */
+    val gazeX: Float = 0f,
+    val gazeY: Float = 0f,
+    /** Nube sobre la cabeza: null = sin nube; 0 = gris con lluvia, 1 = menta y tranquila. */
+    val cloud: Float? = null,
+    /** Hojita dorada en el brote (0..1 = qué tan crecida). */
+    val goldLeaf: Float = 0f,
+    /** Tiembla rápido (bloqueo). */
+    val shaking: Boolean = false,
+    /** Saluda moviendo la mano sola. */
+    val waving: Boolean = false
+) {
+    companion object { val Still = SeriMotion() }
+}
+
 enum class SeriPose { HOLA, RESPIRA, SUAVE, ALARGA, LEE, LLAMA, MICROFONO, PIENSA, QUIETO }
 
 /**
@@ -136,6 +175,10 @@ fun Seri(
     breathLevel: Float? = null,
     /** Con breathLevel: true mientras exhala (sale un soplo de aire). */
     exhaling: Boolean = false,
+    /** Gestos del ejercicio (saltos, labios, tensión, nube...). */
+    motion: SeriMotion = SeriMotion.Still,
+    /** La voz de Seri: si está hablando, su boca sigue las sílabas de lo que dice. */
+    speech: SeriVoice? = null,
     stage: SeriStage = LocalSeriStage.current,
     mood: SeriMood = LocalSeriMood.current
 ) {
@@ -173,6 +216,13 @@ fun Seri(
         animationSpec = infiniteRepeatable(tween(1300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "sway"
     )
+    // Temblor y saludo rápidos (solo si el ejercicio los pide)
+    val fast by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(170, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "fast"
+    )
     val blink by transition.animateFloat(
         initialValue = 1f,
         targetValue = 1f,
@@ -189,10 +239,19 @@ fun Seri(
 
     Canvas(modifier = modifier.size(width = size, height = size * (140f / 160f))) {
         val s = this.size.width / 160f
+        val mo = if (motion.shaking || motion.waving)
+            motion.copy(
+                wave = if (motion.waving) fast else motion.wave,
+                lean = motion.lean + if (motion.shaking) fast * 0.9f else 0f
+            ) else motion
         // El Guardián (Legendario) tiene alas y corona: se dibuja un poco más pequeño para que quepa
         val fit = if (stage == SeriStage.LEGENDARIO && mood == SeriMood.NORMAL) 0.84f else 1f
         scale(scale = s, pivot = Offset.Zero) {
             scale(fit, pivot = Offset(80f, 84f)) {
+              // Gestos del ejercicio: saltito, inclinación y aplastarse al caer
+              translate(top = -mo.lift * 9f) {
+               rotate(mo.lean, pivot = Offset(80f, 118f)) {
+                scale(scaleX = 1f + 0.06f * mo.squash, scaleY = 1f - 0.06f * mo.squash, pivot = Offset(80f, 118f)) {
                 idleMotion(if (animate) phase else 0f, if (mood == SeriMood.NORMAL) stage else null) {
                     // Respiración real: el cuerpo se ensancha y el pecho sube al inhalar, y baja al exhalar
                     val b = bl ?: 0f
@@ -201,10 +260,16 @@ fun Seri(
                             pose, body, belly, voice, ribbonProgress, stage, mood, flame,
                             if (bl != null) (b * 2f - 1f) * 0.6f else if (animate) sway else 0f,
                             animate && blink < 0.5f && bl == null,
-                            bl, exhaling
+                            bl, exhaling, mo,
+                            // La boca sigue lo que Seri dice (sílaba por sílaba); si no habla, usa el volumen de tu voz
+                            if (speech != null && speech.speaking) speech.mouth else null,
+                            speech?.wide ?: 0.5f
                         )
                     }
                 }
+                }
+               }
+              }
             }
         }
     }
@@ -240,22 +305,6 @@ private inline fun DrawScope.idleMotion(phase: Float, stage: SeriStage?, block: 
     }
 }
 
-/**
- * Movimiento de la boca cuando Seri habla con su propia voz (texto a voz).
- * Devuelve null si no está hablando, para que Seri siga con su pose normal.
- */
-@Composable
-fun seriTalkLevel(talking: Boolean): Float? {
-    val transition = rememberInfiniteTransition(label = "talk")
-    val level by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(tween(170, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "mouth"
-    )
-    return if (talking) level else null
-}
-
 /** Dos personajes conversando (Seri y un amigo dorado). */
 @Composable
 fun SeriConversando(modifier: Modifier = Modifier, size: Dp = 120.dp) {
@@ -285,7 +334,10 @@ private fun DrawScope.drawSeri(
     sway: Float = 0f,
     blinking: Boolean = false,
     breathLevel: Float? = null,
-    exhaling: Boolean = false
+    exhaling: Boolean = false,
+    motion: SeriMotion = SeriMotion.Still,
+    mouthOpen: Float? = null,
+    mouthWide: Float = 0.5f
 ) {
     // Débil o dormido: se ve flaco aunque haya crecido; las llamas y la flor se apagan
     val stage = if (mood == SeriMood.NORMAL) stageIn else SeriStage.BROTE
@@ -400,10 +452,11 @@ private fun DrawScope.drawSeri(
         SeriPose.PIENSA -> quad(108f, 84f, 106f, 94f, 90f, 84f)
         else -> quad(108f, 80f, 118f, 88f, 116f, 98f)
     }
-    val armsInFront = pose == SeriPose.RESPIRA || pose == SeriPose.LEE || pose == SeriPose.PIENSA
+    val rightArmFinal = motion.wave?.let { quad(108f, 80f, 122f + 3f * it, 76f, 116f + 7f * it, 60f) } ?: rightArm
+    val armsInFront = (motion.wave == null) && (pose == SeriPose.RESPIRA || pose == SeriPose.LEE || pose == SeriPose.PIENSA)
     if (!armsInFront) {
         translate(left = -dx) { limb(leftArm, body, armWidth) }
-        translate(left = dx) { limb(rightArm, body, armWidth) }
+        translate(left = dx) { limb(rightArmFinal, body, armWidth) }
         if (hero) {
             // Bíceps
             drawOval(body, topLeft = Offset(39f - dx, 81f), size = Size(14f, 11f))
@@ -457,6 +510,13 @@ private fun DrawScope.drawSeri(
     if (mood == SeriMood.DORMIDO) {
         limb(quad(66f, 63f, 70f, 66f, 74f, 63f), Oscuro, 2.5f)
         limb(quad(86f, 63f, 90f, 66f, 94f, 63f), Oscuro, 2.5f)
+    } else if (motion.tense > 0.5f) {
+        // Apretado: ojos como > <
+        limb(Path().apply { moveTo(66f, 59f); lineTo(73f, 62f); lineTo(66f, 65f) }, Oscuro, 2.5f)
+        limb(Path().apply { moveTo(94f, 59f); lineTo(87f, 62f); lineTo(94f, 65f) }, Oscuro, 2.5f)
+    } else if (motion.happy) {
+        limb(quad(66f, 63f, 70f, 58f, 74f, 63f), Oscuro, 2.5f)
+        limb(quad(86f, 63f, 90f, 58f, 94f, 63f), Oscuro, 2.5f)
     } else when (pose) {
         SeriPose.RESPIRA -> {
             // Los ojos cerrados suben un poquito al inhalar y se relajan al exhalar
@@ -476,8 +536,12 @@ private fun DrawScope.drawSeri(
             limb(quad(66f, 62f, 70f, 64f, 74f, 62f), Oscuro, 2.5f)
             limb(quad(86f, 62f, 90f, 64f, 94f, 62f), Oscuro, 2.5f)
         } else {
-            drawCircle(Oscuro, 4f, Offset(70f, 62f))
-            drawCircle(Oscuro, 4f, Offset(90f, 62f))
+            val gx = motion.gazeX * 2.2f
+            val gy = motion.gazeY * 2f
+            drawCircle(Oscuro, 4f, Offset(70f + gx, 62f + gy))
+            drawCircle(Oscuro, 4f, Offset(90f + gx, 62f + gy))
+            drawCircle(Color.White.copy(alpha = 0.8f), 1.2f, Offset(71.3f + gx, 60.6f + gy))
+            drawCircle(Color.White.copy(alpha = 0.8f), 1.2f, Offset(91.3f + gx, 60.6f + gy))
         }
     }
 
@@ -529,6 +593,26 @@ private fun DrawScope.drawSeri(
     // Boca: si hablas, se abre más
     val talking = voice != null && v > 0.2f
     when {
+        mouthOpen != null -> {
+            // Habla de verdad: la boca sigue las sílabas (abre según la vocal, se cierra entre palabras)
+            if (mouthOpen < 0.07f) limb(quad(74f, 74f, 80f, 78f, 86f, 74f), Oscuro, 2.5f)
+            else {
+                val rx = 2.8f + (1.4f + 3f * mouthWide) * (0.5f + mouthOpen)
+                val ry = 0.9f + 6.2f * mouthOpen
+                drawOval(Oscuro, topLeft = Offset(80f - rx, 76f - ry * 0.6f), size = Size(rx * 2, ry * 1.6f))
+            }
+        }
+        motion.lips != null -> {
+            // Labios: se acercan, se tocan (suave, como una pluma) y se abren; con la lengua para t y d
+            val g = 0.3f + 3.7f * motion.lips
+            val lip = Color(0xFFC46F6A)
+            drawPath(Path().apply { moveTo(73f, 76f - g); quadraticTo(80f, 72f - g, 87f, 76f - g); quadraticTo(80f, 77f - g, 73f, 76f - g); close() }, lip)
+            drawPath(Path().apply { moveTo(73f, 76f + g); quadraticTo(80f, 81f + g, 87f, 76f + g); quadraticTo(80f, 77f + g, 73f, 76f + g); close() }, lip)
+            if (g > 1f) drawOval(Oscuro, topLeft = Offset(74f, 76f - g + 1f), size = Size(12f, 2f * g - 1f))
+            if (motion.tongue > 0.01f && g > 1.2f) drawOval(Color(0xFFE98B86), topLeft = Offset(76.4f, 76f + g - 3.5f - 3f * motion.tongue), size = Size(7.2f, 4.4f))
+        }
+        motion.tense > 0.5f -> limb(Path().apply { moveTo(73f, 76f); lineTo(76f, 74f); lineTo(79f, 77f); lineTo(82f, 74f); lineTo(85f, 77f); lineTo(87f, 75f) }, Oscuro, 2.2f)
+        motion.happy -> limb(quad(73f, 73f, 80f, 82f, 87f, 73f), Oscuro, 2.8f)
         pose == SeriPose.SUAVE && !talking -> drawCircle(Oscuro, 3.5f, Offset(80f, 76f))
         pose == SeriPose.ALARGA || pose == SeriPose.MICROFONO || talking -> {
             val rx = 4f + 2f * v
@@ -546,7 +630,7 @@ private fun DrawScope.drawSeri(
             drawLine(Color(0xFFB8963F), Offset(80f, 84f), Offset(80f, 110f), strokeWidth = 2f)
         }
         translate(left = -dx) { limb(leftArm, body, armWidth) }
-        translate(left = dx) { limb(rightArm, body, armWidth) }
+        translate(left = dx) { limb(rightArmFinal, body, armWidth) }
     }
 
     val waveAlpha = if (voice != null) 0.25f + 0.6f * v else 0.55f
@@ -603,6 +687,30 @@ private fun DrawScope.drawSeri(
             drawCircle(Color(0xFFEDEDED).copy(alpha = 0.7f), 9f, Offset(140f, 20f))
         }
         SeriPose.HOLA, SeriPose.LEE, SeriPose.QUIETO -> Unit
+    }
+    if (motion.ring > 0.01f) {
+        drawCircle(SeriMenta.copy(alpha = 0.55f * (1f - motion.ring)), 4f + 28f * motion.ring, Offset(80f, 76f), style = Stroke(width = 2f))
+    }
+    if (motion.goldLeaf > 0.01f) {
+        translate(left = 88f, top = 26f - 8f) { rotate(-20f, pivot = Offset.Zero) { scale(motion.goldLeaf, pivot = Offset.Zero) {
+            drawPath(Path().apply { moveTo(0f, 8f); quadraticTo(4f, 0f, 12f, 2f); quadraticTo(8f, 10f, 0f, 8f); close() }, SeriDorado)
+        } } }
+    }
+    motion.cloud?.let { k ->
+        // Pensamiento: nube gris con lluvia que se aclara y se vuelve menta
+        val c = Color(0xFF4D5551).let { g -> Color(g.red + (SeriMenta.red - g.red) * k, g.green + (SeriMenta.green - g.green) * k, g.blue + (SeriMenta.blue - g.blue) * k) }
+        drawCircle(c, 3f, Offset(118f, 46f)); drawCircle(c, 5f, Offset(127f, 35f))
+        translate(left = 146f, top = 14f) {
+            scale(0.9f + 0.08f * k, pivot = Offset.Zero) {
+                drawCircle(c, 10f, Offset(-12f, 4f)); drawCircle(c, 13f, Offset(0f, -4f)); drawCircle(c, 10f, Offset(13f, 3f))
+                drawRoundRect(c, topLeft = Offset(-20f, 2f), size = Size(40f, 11f), cornerRadius = CornerRadius(5.5f, 5.5f))
+            }
+        }
+        val rain = 1f - k
+        if (rain > 0.02f) for (n in 0 until 4) {
+            val y = ((System.nanoTime() / 33_000_000L).toInt() * 1.1f + n * 7f) % 14f
+            drawLine(Color(0xFF8FB8D6).copy(alpha = 0.7f * rain), Offset(136f + n * 7f, 30f + y), Offset(134f + n * 7f, 34f + y), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        }
     }
     if (mood == SeriMood.DORMIDO) {
         // "Z z" dibujadas con líneas

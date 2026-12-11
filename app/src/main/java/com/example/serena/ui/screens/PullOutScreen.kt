@@ -36,8 +36,8 @@ import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
 import com.example.serena.ui.theme.*
 import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.SeriMotion
 import com.example.serena.ui.components.SeriPose
-import com.example.serena.ui.components.seriTalkLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -348,7 +348,27 @@ fun PullOutScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Seri desliza el sonido: le sale una cinta larga y suave
-                Seri(SeriPose.ALARGA, size = 170.dp, voice = seriTalkLevel(seriTalking), modifier = Modifier.align(Alignment.CenterHorizontally))
+                // Seri vive cada paso: Bloqueo = se aprieta y tiembla; Suelta = rebote suave y respira; Desliza = sonido largo
+                val soltar = currentPhase.name == "Suelta"
+                val bloqueo = currentPhase.name == "Bloqueo"
+                val rebote = remember { androidx.compose.animation.core.Animatable(0f) }
+                LaunchedEffect(currentPhase.name, wordIndex) {
+                    if (soltar) {
+                        rebote.snapTo(1f)
+                        rebote.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 140f))
+                    } else rebote.snapTo(0f)
+                }
+                Seri(
+                    SeriPose.ALARGA, size = 170.dp, speech = voice,
+                    motion = SeriMotion(
+                        tense = if (bloqueo && !seriTalking) 1f else 0f,
+                        squash = if (bloqueo && !seriTalking) 0.8f else rebote.value * -1f,
+                        shaking = bloqueo && !seriTalking,
+                        happy = false,
+                        ring = if (soltar) 1f - rebote.value else 0f
+                    ),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
