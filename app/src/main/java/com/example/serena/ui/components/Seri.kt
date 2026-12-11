@@ -281,27 +281,18 @@ fun Seri(
  * Súper Héroe flota con pose de héroe y el Guardián levita despacio. Débil o dormido: solo respira.
  */
 private inline fun DrawScope.idleMotion(phase: Float, stage: SeriStage?, block: DrawScope.() -> Unit) {
+    // Movimiento de reposo calmado y orgánico (antes cada etapa daba saltitos y bamboleos mecánicos).
+    // Dos ondas lentas que no coinciden entre sí: una respiración suave del pecho y un balanceo
+    // muy leve, para que nunca se vea como un reloj repitiéndose.
     val t = phase * 2f * PI.toFloat()
     val feet = Offset(80f, 118f)
-    when (stage) {
-        SeriStage.BROTE -> rotate(sin(t) * 4f, pivot = feet) { block() }
-        SeriStage.CRECIENDO -> {
-            // Dos saltitos por ciclo; se aplasta un poco al caer
-            val hop = abs(sin(t * 2f))
-            val squash = (1f - hop).let { it * it * it * it }
-            translate(top = -hop * 6f) {
-                scale(scaleX = 1f + 0.05f * squash, scaleY = 1f - 0.05f * squash, pivot = feet) { block() }
-            }
+    val breathe = (1f - cos(t)) / 2f                    // 0..1, un ciclo cada 4 s
+    val drift = sin(t * 0.5f + 1.3f) * 0.8f + sin(t * 0.25f) * 0.4f  // grados, muy lento
+    val float = if (stage == SeriStage.LEGENDARIO) sin(t * 0.5f) * 5f else 0f
+    translate(top = float) {
+        rotate(drift, pivot = feet) {
+            scale(scaleX = 1f + 0.012f * breathe, scaleY = 1f + 0.022f * breathe, pivot = feet) { block() }
         }
-        SeriStage.FUERTE -> {
-            val b = (1f - cos(t)) / 2f
-            scale(scaleX = 1f + 0.04f * b, scaleY = 1f + 0.02f * b, pivot = feet) { block() }
-        }
-        SeriStage.SUPER -> translate(top = sin(t) * 3f) {
-            rotate(cos(t) * 2f, pivot = feet) { block() }
-        }
-        SeriStage.LEGENDARIO -> translate(top = sin(t) * 6f) { block() }
-        null -> scale(scaleX = 1f, scaleY = 1f + 0.02f * sin(t), pivot = feet) { block() }
     }
 }
 
