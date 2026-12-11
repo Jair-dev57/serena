@@ -43,7 +43,7 @@ object SpeechAnalyzer {
     const val LONG_PAUSE_SEC = 0.6f
     const val BLOCK_SEC = 1.0f
 
-    fun analyze(samples: ShortArray, sampleRate: Int): VoiceMetrics {
+    fun analyze(samples: ShortArray, sampleRate: Int, minSpanSec: Float = 5f): VoiceMetrics {
         val duration = samples.size / sampleRate.toFloat()
         val hop = sampleRate * HOP_MS / 1000
         val win = hop * 2
@@ -77,7 +77,7 @@ object SpeechAnalyzer {
         val spanStart = segs.first().first
         val spanEnd = segs.last().second
         val spanSec = (spanEnd - spanStart + 1) * HOP_MS / 1000f
-        if (spanSec < 5f) return unusable(duration, "Hablaste muy poco tiempo. Intenta hablar al menos 20 segundos.")
+        if (spanSec < minSpanSec) return unusable(duration, "Hablaste muy poco tiempo. Intenta hablar al menos 20 segundos.")
         fun sec(frame: Int) = frame * HOP_MS / 1000f
 
         val events = mutableListOf<VoiceEvent>()

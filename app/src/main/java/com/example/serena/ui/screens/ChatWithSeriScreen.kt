@@ -109,13 +109,22 @@ private fun ChatSession(
     // En qué milisegundo de la grabación se marcó cada palabra (para poder oír ese momento al final)
     val candidateTimes = remember { mutableStateMapOf<String, Long>() }
     val recorder = remember { com.example.serena.audio.ChatRecorder(context) }
+    // Tus turnos de habla (ms de la grabación): solo ahí se buscan bloqueos con el sonido
+    val turnRanges = remember { mutableListOf<LongRange>() }
+    var turnStartMs by remember { mutableStateOf(-1L) }
+    var audioMoments by remember { mutableStateOf<List<com.example.serena.audio.ChatRecorder.Moment>>(emptyList()) }
+    fun closeTurn() {
+        if (turnStartMs >= 0) { turnRanges.add(turnStartMs..recorder.elapsedMs()); turnStartMs = -1L }
+    }
     DisposableEffect(Unit) { onDispose { recorder.delete() } }
     var prevPartialWords by remember { mutableStateOf(listOf<String>()) }
     var lastPartialChangeAt by remember { mutableStateOf(0L) }
     var reviewResult by remember { mutableStateOf<Pair<Boolean, ExerciseEntity?>?>(null) }
     fun finishChat(result: ExerciseEntity?) {
+        closeTurn()
         recorder.stop()
-        if (result != null && candidates.isNotEmpty()) reviewResult = true to result else onFinish(result)
+        if (recorder.heardSomething) audioMoments = recorder.analyzeTurns(turnRanges.toList())
+        if (result != null && (candidates.isNotEmpty() || audioMoments.isNotEmpty())) reviewResult = true to result else onFinish(result)
     }
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -184,19 +193,29 @@ private fun ChatSession(
         if (phase != ChatPhase.ESCUCHA) return
         recActive = true
         recStartedAt = System.currentTimeMillis()
-        runCatching { recognizer?.startListening(intent) }.onFailure { recActive = false }
+        val feed = if (recorder.canShareNow) recorder.newFeed() else null
+        val feedIntent = if (feed != null) Intent(intent).apply {
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, feed)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, com.example.serena.audio.ChatRecorder.RATE)
+        } else intent
+        runCatching { recognizer?.startListening(feedIntent) }.onFailure { recActive = false }
     }
 
     fun beginListening() {
         heard = ""; partial = ""; lastHeardAt = 0L
         setBeepMuted(true)
-        // recorder.start() desactivado: grabar a la vez que el reconocimiento le quitaba el micrófono y Seri no escuchaba
+        if (com.example.serena.audio.ChatRecorder.canShare && !recorder.running) recorder.start()
+        if (turnStartMs < 0 && recorder.running) turnStartMs = recorder.elapsedMs()
         phase = ChatPhase.ESCUCHA
         view.hapticTick()
         listen()
     }
 
     fun seriSays(text: String, thenListen: Boolean) {
+        closeTurn()
+        recorder.endFeed()
         setBeepMuted(false)
         seriLine = text
         turns.add("seri" to text)
@@ -358,6 +377,7 @@ private fun ChatSession(
             words = candidates.toList(),
             recorder = recorder,
             times = candidateTimes.toMap(),
+            moments = audioMoments,
             onDone = { chosen ->
                 if (chosen.isNotEmpty()) com.example.serena.data.HardWords.add(context, chosen)
                 onFinish(res)
@@ -547,6 +567,7 @@ private fun BlockReview(
     words: List<String>,
     recorder: com.example.serena.audio.ChatRecorder,
     times: Map<String, Long>,
+    moments: List<com.example.serena.audio.ChatRecorder.Moment>,
     onDone: (List<String>) -> Unit
 ) {
     val ctx = LocalContext.current
@@ -554,22 +575,35 @@ private fun BlockReview(
     val answered = remember { mutableStateMapOf<String, Boolean>() }
     var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
     DisposableEffect(Unit) { onDispose { runCatching { player?.release() } } }
-    // Corta el clip de cada palabra (2,5 s antes, 1,5 s después) y lo guarda solo si tú lo etiquetas
+    // Cada tarjeta es un momento. Con audio: los que marcó el sonido (y la palabra más cercana que oyó el reconocimiento).
+    // Sin audio: las palabras donde el reconocimiento notó una pausa o repetición.
+    class Item(val key: String, val title: String, val word: String?, val tMs: Long)
+    val items = remember {
+        if (moments.isNotEmpty()) moments.take(12).mapIndexed { i, m ->
+            val near = times.entries.minByOrNull { Math.abs(it.value - m.startMs) }?.takeIf { Math.abs(it.value - m.startMs) < 3500 }?.key
+            val what = when (m.type) {
+                com.example.serena.data.voice.VoiceEvent.Type.POSIBLE_BLOQUEO -> "Pausa larga"
+                com.example.serena.data.voice.VoiceEvent.Type.REPETICION -> "Sonidos repetidos"
+                else -> "Sonido alargado"
+            }
+            Item("m$i", if (near != null) "$what · \"$near\"" else what, near, (m.startMs + m.endMs) / 2)
+        } else words.map { Item(it, it, it, times[it] ?: 0L) }
+    }
     val clips = remember {
-        words.associateWith { w ->
-            val t = times[w] ?: 0L
-            val f = java.io.File(ctx.filesDir, "etiquetas/clip_${System.currentTimeMillis()}_${w.hashCode()}.wav")
-            if (recorder.clip(t - 2500, t + 1500, f)) f else null
-        }
+        items.associate { it.key to run {
+            val f = java.io.File(ctx.filesDir, "etiquetas/clip_${System.currentTimeMillis()}_${it.key.hashCode()}.wav")
+            if (recorder.clip(it.tMs - 2500, it.tMs + 2000, f)) f else null
+        } }
     }
     fun play(f: java.io.File) {
         runCatching { player?.release() }
         player = android.media.MediaPlayer().apply { setDataSource(f.path); prepare(); start() }
     }
-    fun label(w: String, real: Boolean) {
-        answered[w] = real
-        if (real) { if (w !in picked) picked.add(w) } else picked.remove(w)
-        clips[w]?.let { com.example.serena.data.voice.LabelStore.saveClip(ctx, it.path, w, real, "CONVERSAR") }
+    fun label(item: Item, real: Boolean) {
+        answered[item.key] = real
+        val w = item.word
+        if (w != null) { if (real) { if (w !in picked) picked.add(w) } else picked.remove(w) }
+        clips[item.key]?.let { com.example.serena.data.voice.LabelStore.saveClip(ctx, it.path, item.title, real, "CONVERSAR") }
     }
     Column(
         modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -588,11 +622,11 @@ private fun BlockReview(
             Spacer(Modifier.height(10.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            words.forEach { w ->
-                val ans = answered[w]
-                val clip = clips[w]
+            items.forEach { item ->
+                val ans = answered[item.key]
+                val clip = clips[item.key]
                 Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(w, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(item.title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (clip != null && recorder.heardSomething) {
                             Text("▶ Oír", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold,
@@ -601,7 +635,7 @@ private fun BlockReview(
                         listOf(true to "Sí me trabé", false to "No").forEach { (v, txt) ->
                             val sel = ans == v
                             Text(txt, color = if (sel) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.background(if (sel) BlueAccent else androidx.compose.ui.graphics.Color(0x22FFFFFF), RoundedCornerShape(50)).clickable { label(w, v) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                                modifier = Modifier.background(if (sel) BlueAccent else androidx.compose.ui.graphics.Color(0x22FFFFFF), RoundedCornerShape(50)).clickable { label(item, v) }.padding(horizontal = 14.dp, vertical = 8.dp))
                         }
                     }
                 }
