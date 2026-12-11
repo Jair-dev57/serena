@@ -38,8 +38,10 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
     val db = remember { AppDatabase.getInstance(context) }
     var sessions by remember { mutableStateOf(listOf<PracticeSessionEntity>()) }
 
+    var blockEntries by remember { mutableStateOf(listOf<com.example.serena.data.BlockEntryEntity>()) }
     LaunchedEffect(Unit) {
         sessions = db.practiceSessionDao().getAll()
+        blockEntries = db.blockEntryDao().getAll()
     }
 
     val streakDays = ProgressCalculator.getStreakDays(sessions)
@@ -84,6 +86,13 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
                 )
             }
         }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // ¿Estás mejorando? Comparación honesta de dos semanas contra las dos anteriores
+        HonestTrendCard(
+            trend = ProgressCalculator.trend(sessions),
+            missions = ProgressCalculator.missionsLast30(blockEntries)
+        )
         Spacer(modifier = Modifier.height(16.dp))
 
         // Evaluación del mes: video leyendo el mismo texto, para ver cuánto mejoraste
@@ -288,3 +297,45 @@ private fun AssessmentChart(severity: List<Int>, anxiety: List<Int>, modifier: M
     }
 }
 
+
+
+/**
+ * Progreso honesto: no inventa mejoras. Compara lo que TÚ calificaste (tartamudez 0 a 9, ansiedad 0 a 10)
+ * en las últimas 2 semanas con las 2 anteriores, y solo habla de cambio si hay al menos 3 prácticas en cada una.
+ */
+@Composable
+private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int, Int>) {
+    fun change(now: Double?, before: Double?, what: String): String {
+        if (now == null || before == null) return ""
+        val d = now - before
+        return when {
+            kotlin.math.abs(d) < 0.5 -> "$what: igual que antes (${"%.1f".format(java.util.Locale.US, now)})."
+            d < 0 -> "$what: bajó ${"%.1f".format(java.util.Locale.US, -d)} puntos, de ${"%.1f".format(java.util.Locale.US, before)} a ${"%.1f".format(java.util.Locale.US, now)}."
+            else -> "$what: subió ${"%.1f".format(java.util.Locale.US, d)} puntos, de ${"%.1f".format(java.util.Locale.US, before)} a ${"%.1f".format(java.util.Locale.US, now)}."
+        }
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(24.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text("¿Estás mejorando?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (!trend.enough) {
+            Text(
+                "Todavía no hay datos para saberlo. Necesito al menos 3 prácticas con autoevaluación en las últimas 2 semanas y 3 en las 2 anteriores. " +
+                    "Llevas ${trend.countNow} y ${trend.countBefore}.",
+                color = TextSecondary, fontSize = 13.sp
+            )
+        } else {
+            Text(change(trend.severityNow, trend.severityBefore, "Tartamudez"), color = TextPrimary, fontSize = 14.sp)
+            Text(change(trend.anxietyNow, trend.anxietyBefore, "Ansiedad"), color = TextPrimary, fontSize = 14.sp)
+            Text("Un día malo no es un retroceso: mira varias semanas seguidas.", color = TextSecondary, fontSize = 12.sp)
+        }
+        if (missions.first > 0) {
+            Text(
+                "Misiones de la vida real este mes: ${missions.first} hechas, ${missions.second} te salieron bien.",
+                color = TextPrimary, fontSize = 14.sp
+            )
+        }
+        Text("Esto sale de lo que tú calificas después de practicar. No mide tu voz ni es un diagnóstico.", color = TextSecondary, fontSize = 11.sp)
+    }
+}

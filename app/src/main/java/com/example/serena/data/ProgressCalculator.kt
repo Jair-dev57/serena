@@ -69,6 +69,39 @@ object ProgressCalculator {
         return if (values.isEmpty()) null else values.average()
     }
 
+    /**
+     * Compara tus autoevaluaciones de las últimas 2 semanas con las 2 anteriores.
+     * Solo cuenta prácticas donde tú calificaste; no mide tu voz.
+     */
+    data class Trend(
+        val severityNow: Double?, val severityBefore: Double?,
+        val anxietyNow: Double?, val anxietyBefore: Double?,
+        val countNow: Int, val countBefore: Int
+    ) {
+        /** Hay base suficiente para comparar (al menos 3 autoevaluaciones en cada periodo). */
+        val enough: Boolean get() = countNow >= 3 && countBefore >= 3
+    }
+
+    fun trend(sessions: List<PracticeSessionEntity>, now: Long = System.currentTimeMillis()): Trend {
+        val twoWeeks = 14L * 24 * 60 * 60 * 1000
+        val a = sessions.filter { it.severity != null && it.anxiety != null }
+        val nowList = a.filter { it.completedAt > now - twoWeeks }
+        val beforeList = a.filter { it.completedAt <= now - twoWeeks && it.completedAt > now - 2 * twoWeeks }
+        fun avg(l: List<Int>) = if (l.isEmpty()) null else l.average()
+        return Trend(
+            avg(nowList.mapNotNull { it.severity }), avg(beforeList.mapNotNull { it.severity }),
+            avg(nowList.mapNotNull { it.anxiety }), avg(beforeList.mapNotNull { it.anxiety }),
+            nowList.size, beforeList.size
+        )
+    }
+
+    /** Misiones de la vida real de los últimos 30 días: (hechas, las que te salieron "Bien"). */
+    fun missionsLast30(entries: List<BlockEntryEntity>, now: Long = System.currentTimeMillis()): Pair<Int, Int> {
+        val from = now - 30L * 24 * 60 * 60 * 1000
+        val m = entries.filter { it.situation.startsWith("Misión:") && it.createdAt >= from }
+        return m.size to m.count { it.intensity == BlockIntensity.LEVE }
+    }
+
     /** Días distintos con práctica en el mes actual (no tienen que ser seguidos). Seri crece con esto. */
     fun daysPracticedThisMonth(sessions: List<PracticeSessionEntity>, now: Long = System.currentTimeMillis()): Int {
         val key = monthKey(now)
