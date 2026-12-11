@@ -354,6 +354,8 @@ private fun HardWordsCard() {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Mis palabras difíciles", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        val saved = remember { com.example.serena.data.voice.LabelStore.count(context) }
+        Text("Ejemplos guardados para entrenar: $saved", color = BlueAccent, fontSize = 12.sp)
         if (words.isEmpty()) {
             Text("Cuando termines una charla o una llamada, marca las palabras donde te trabaste y aparecerán aquí.", color = TextSecondary, fontSize = 13.sp)
         } else {
