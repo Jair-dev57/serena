@@ -36,6 +36,7 @@ import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
 import com.example.serena.ui.theme.*
 import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.hapticConfirm
 import com.example.serena.ui.components.SeriMotion
 import com.example.serena.ui.components.SeriPose
 import kotlinx.coroutines.delay
@@ -349,6 +350,17 @@ fun PullOutScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Seri desliza el sonido: le sale una cinta larga y suave
                 // Seri vive cada paso: Bloqueo = se aprieta y tiembla; Suelta = rebote suave y respira; Desliza = sonido largo
+                // El celular vibra al ritmo del temblor de Seri mientras estás en el bloqueo, y da un "listo" al soltar
+                val ctxVib = LocalContext.current
+                val viewVib = androidx.compose.ui.platform.LocalView.current
+                val vibrar = currentPhase.name == "Bloqueo" && !seriTalking && !paused
+                DisposableEffect(vibrar) {
+                    val stop = if (vibrar) com.example.serena.ui.components.startBlockVibration(ctxVib) else ({})
+                    onDispose { stop() }
+                }
+                LaunchedEffect(currentPhase.name, wordIndex) {
+                    if (currentPhase.name == "Suelta") viewVib.hapticConfirm()
+                }
                 val soltar = currentPhase.name == "Suelta"
                 val bloqueo = currentPhase.name == "Bloqueo"
                 val rebote = remember { androidx.compose.animation.core.Animatable(0f) }

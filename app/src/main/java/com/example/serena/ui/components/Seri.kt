@@ -242,7 +242,9 @@ fun Seri(
         val mo = if (motion.shaking || motion.waving)
             motion.copy(
                 wave = if (motion.waving) fast else motion.wave,
-                lean = motion.lean + if (motion.shaking) fast * 0.9f else 0f
+                // El temblor es una vibración del cuerpo (sube y baja, se aprieta y se afloja), no un balanceo de lado a lado
+                lift = motion.lift + if (motion.shaking) 0.1f * kotlin.math.abs(fast) else 0f,
+                squash = motion.squash + if (motion.shaking) 0.25f * fast else 0f
             ) else motion
         // El Guardián (Legendario) tiene alas y corona: se dibuja un poco más pequeño para que quepa
         val fit = if (stage == SeriStage.LEGENDARIO && mood == SeriMood.NORMAL) 0.84f else 1f
