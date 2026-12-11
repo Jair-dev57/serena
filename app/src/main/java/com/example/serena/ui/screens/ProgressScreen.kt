@@ -88,13 +88,6 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        // ¿Estás mejorando? Comparación honesta de dos semanas contra las dos anteriores
-        HonestTrendCard(
-            trend = ProgressCalculator.trend(sessions),
-            missions = ProgressCalculator.missionsLast30(blockEntries)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-
         // Evaluación del mes: video leyendo el mismo texto, para ver cuánto mejoraste
         MonthlyEvaluationCard(sessions = sessions, onStart = onStartMonthly)
         Spacer(modifier = Modifier.height(16.dp))
@@ -199,6 +192,14 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
                 }
             }
         }
+
+        // ¿Estás mejorando? Al final: comparación honesta de dos semanas contra las dos anteriores
+        Spacer(modifier = Modifier.height(16.dp))
+        HonestTrendCard(
+            trend = ProgressCalculator.trend(sessions),
+            missions = ProgressCalculator.missionsLast30(blockEntries)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
