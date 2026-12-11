@@ -39,8 +39,8 @@ private fun stepsFor(shortName: String): List<String> = when (shortName) {
         "Contacto suave: toca la primera letra como una pluma."
     )
     "Lectura", "Metronomo" -> listOf(
-        "Lee el texto en voz alta, con calma.",
-        "Si quieres, activa el metrónomo y di una sílaba con cada pulso.",
+        "Primero lees a la vez con Seri, en coro, despacio.",
+        "Luego Seri dice una palabra y tú la repites; al final lees tú solo.",
         "Si te trabas, no pares: respira y sigue."
     )
     "Charla" -> listOf(

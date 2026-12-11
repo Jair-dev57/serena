@@ -87,7 +87,8 @@ fun ExercisesScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(exercises, key = { it.id }) { exercise ->
+            // Respirar ya no es un ejercicio aparte: está dentro del Calentamiento y de la sesión del día
+            items(exercises.filter { it.shortName != "Sosten" }, key = { it.id }) { exercise ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -53,7 +53,7 @@ private val slidePhases = listOf(
 // Cancelar: si te bloqueas, paras, sueltas la tension y repites la palabra mas suave
 private val cancelPhases = listOf(
     PullPhase("Bloqueo", 2, "Finge un bloqueo al empezar", 0.08f, AmberMedium),
-    PullPhase("Suelta", 2, "Para y suelta la tensión", 0.3f, GreenSuccess),
+    PullPhase("Suelta", 3, "Haz una pausa y suelta la tensión", 0.3f, GreenSuccess),
     PullPhase("Repite suave", 3, "Dila otra vez, más suave", 1f, BlueAccent)
 )
 

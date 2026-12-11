@@ -42,6 +42,7 @@ private val defaultPhrases = listOf(
 )
 
 private enum class ReadMode(val hint: String) {
+    CORO("Seri y tú leen la misma frase a la vez, despacio"),
     SOLO("Di una palabra por cada bip"),
     ECO("Seri dice una palabra por pulso. Luego repites tú")
 }
@@ -58,7 +59,9 @@ fun ReadingScreen(
     var pulse by remember { mutableStateOf(0) }
     var paused by remember { mutableStateOf(false) }
     // La variante cambia cada dia (sin gastar IA): solo, con pausas marcadas o eco con Seri
-    var mode by remember { mutableStateOf(ReadMode.values()[java.time.LocalDate.now().dayOfYear % ReadMode.values().size]) }
+    // Empieza en coro con Seri (leer a la vez), sigue con eco y termina tú solo; puedes cambiarlo tocando
+    var mode by remember { mutableStateOf(ReadMode.CORO) }
+    var manualMode by remember { mutableStateOf(false) }
     var echoIdx by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val voice = remember { SeriVoice(context) }
@@ -82,12 +85,29 @@ fun ReadingScreen(
         return false
     }
 
+    LaunchedEffect(phraseIndex) {
+        if (!manualMode) {
+            val n = phrases.size
+            mode = when {
+                phraseIndex < (n + 2) / 3 -> ReadMode.CORO
+                phraseIndex < (2 * n + 2) / 3 -> ReadMode.ECO
+                else -> ReadMode.SOLO
+            }
+        }
+    }
+
     LaunchedEffect(phraseIndex, mode) {
         voice.stop()
         echoIdx = 0
         // En Eco, Seri va primero: dice una palabra por cada pulso del metronomo
         listening = mode == ReadMode.ECO
         voice.setRate(0.8f)
+        if (mode == ReadMode.CORO) {
+            // Coro: Seri lee la frase despacio mientras tú la lees a la vez, como una sola voz
+            delay(900)
+            voice.setRate(0.7f)
+            voice.speak(phrases[phraseIndex])
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -110,7 +130,7 @@ fun ReadingScreen(
                 msInPhrase = 0L
             }
             pulse = (pulse + 1) % 3
-            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
+            if (mode != ReadMode.CORO) toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 60)
             msInPhrase += beatMs
             // Cada frase dura segun su largo: unos 0,7 s por palabra mas 2 s, minimo 5 s
             val phraseMs = maxOf(5_000L, phrases[phraseIndex].split(" ").size * 700L + 2_000L)
@@ -155,11 +175,11 @@ fun ReadingScreen(
 
         Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            listOf(ReadMode.SOLO to "Solo", ReadMode.ECO to "Eco con Seri").forEach { (m, label) ->
+            listOf(ReadMode.CORO to "Coro", ReadMode.ECO to "Eco", ReadMode.SOLO to "Solo").forEach { (m, label) ->
                 Box(
                     modifier = Modifier
                         .background(if (m == mode) BlueAccent else BgCard, RoundedCornerShape(14.dp))
-                        .clickable { mode = m }
+                        .clickable { mode = m; manualMode = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) { Text(label, color = if (m == mode) BgPage else TextSecondary, fontSize = 12.sp) }
             }

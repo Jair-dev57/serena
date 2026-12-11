@@ -42,6 +42,7 @@ private val breathCycle = listOf(
 private val warmupSteps = listOf(
     WarmupStep("Respiración calmante", "Sigue el ritmo del círculo", 60, WarmupMode.BREATHING),
     WarmupStep("Zumbido vocal", "Tararea suave \"mmmm\" sin forzar", 60, WarmupMode.HUMMING),
+    WarmupStep("Una canción corta", "Canta una frase de una canción que te guste, despacio", 45, WarmupMode.HUMMING),
     WarmupStep("Inicio suave de voz", "Deja salir el aire antes de hablar", 60, WarmupMode.PHRASE)
 )
 
