@@ -17,7 +17,7 @@ class ChatRecorder(private val context: Context) {
     companion object {
         const val RATE = 16000
         /** Interruptor: si Seri deja de escucharte con esto encendido, ponlo en false. */
-        const val SHARE_WITH_RECOGNIZER = true
+        const val SHARE_WITH_RECOGNIZER = false
         val canShare: Boolean get() = SHARE_WITH_RECOGNIZER && android.os.Build.VERSION.SDK_INT >= 33
     }
 

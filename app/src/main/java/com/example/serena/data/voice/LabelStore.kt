@@ -55,6 +55,16 @@ object LabelStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
     }
 
+    /** Una charla de Conversar sin audio: todas las palabras que dijiste y en cuáles marcaste que te trabaste. */
+    fun saveWords(context: Context, all: List<String>, stuck: List<String>) {
+        val arr = load(context)
+        arr.put(JSONObject().apply {
+            put("video", ""); put("type", "PALABRAS_CONVERSAR"); put("words", JSONArray(all)); put("stuck", JSONArray(stuck))
+            put("start", 0.0); put("end", 0.0); put("real", stuck.isNotEmpty()); put("gestures", JSONArray()); put("at", System.currentTimeMillis())
+        })
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+    }
+
     fun count(context: Context): Int = load(context).length()
     fun countReal(context: Context): Int {
         val arr = load(context); var n = 0

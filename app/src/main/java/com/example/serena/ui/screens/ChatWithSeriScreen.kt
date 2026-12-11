@@ -120,11 +120,13 @@ private fun ChatSession(
     var prevPartialWords by remember { mutableStateOf(listOf<String>()) }
     var lastPartialChangeAt by remember { mutableStateOf(0L) }
     var reviewResult by remember { mutableStateOf<Pair<Boolean, ExerciseEntity?>?>(null) }
+    fun userWords(): List<String> = turns.filter { it.first == "tu" }.joinToString(" ") { it.second }
+        .split(" ", "\n").map { it.trim(',', '.', '¿', '?', '¡', '!', ';', ':', '"') }.filter { it.isNotBlank() }
     fun finishChat(result: ExerciseEntity?) {
         closeTurn()
         recorder.stop()
         if (recorder.heardSomething) audioMoments = recorder.analyzeTurns(turnRanges.toList())
-        if (result != null && (candidates.isNotEmpty() || audioMoments.isNotEmpty())) reviewResult = true to result else onFinish(result)
+        if (result != null && userWords().isNotEmpty()) reviewResult = true to result else onFinish(result)
     }
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -373,13 +375,12 @@ private fun ChatSession(
     }
 
     reviewResult?.let { (_, res) ->
-        BlockReview(
-            words = candidates.toList(),
-            recorder = recorder,
-            times = candidateTimes.toMap(),
-            moments = audioMoments,
-            onDone = { chosen ->
-                if (chosen.isNotEmpty()) com.example.serena.data.HardWords.add(context, chosen)
+        WordReview(
+            words = userWords(),
+            suggested = candidates.toList(),
+            onDone = { stuck, all ->
+                if (stuck.isNotEmpty()) com.example.serena.data.HardWords.add(context, stuck)
+                com.example.serena.data.voice.LabelStore.saveWords(context, all, stuck)
                 onFinish(res)
             }
         )
@@ -766,5 +767,52 @@ fun ChatWithSeriScreen(
         ChatSession(exercise, topic, firstQuestion, questions, onFinish, onFallback)
     } else {
         ChatSession(exercise, chosen.topic + hardHint, chosen.opening, chosen.questions, onFinish, onFallback)
+    }
+}
+
+
+/** Al terminar: todo lo que dijiste, palabra por palabra. Toca donde te trabaste. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun WordReview(words: List<String>, suggested: List<String>, onDone: (List<String>, List<String>) -> Unit) {
+    val picked = remember { mutableStateListOf<Int>() }
+    Column(
+        modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Seri(SeriPose.QUIETO, size = 100.dp)
+        Spacer(Modifier.height(12.dp))
+        Text("¿Dónde te trabaste?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text("Esto es lo que dijiste. Toca las palabras donde te costó. Las subrayadas son donde noté una pausa o repetición.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            words.forEachIndexed { i, w ->
+                val on = i in picked
+                val hint = com.example.serena.data.HardWords.normalize(w) in suggested
+                Box(
+                    modifier = Modifier
+                        .background(if (on) BlueAccent else BgCard, RoundedCornerShape(12.dp))
+                        .clickable { if (on) picked.remove(i) else picked.add(i) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        w, color = if (on) BgPage else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (hint) androidx.compose.ui.text.style.TextDecoration.Underline else null
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth().background(BlueAccent, RoundedCornerShape(18.dp))
+                .clickable {
+                    val stuck = picked.sorted().map { words[it] }
+                    onDone(stuck.map { com.example.serena.data.HardWords.normalize(it) }.filter { com.example.serena.data.HardWords.isCandidate(it) }, words)
+                }
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) { Text(if (picked.isEmpty()) "No me trabé, seguir" else "Guardar ${picked.size}", color = BgPage, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
     }
 }
