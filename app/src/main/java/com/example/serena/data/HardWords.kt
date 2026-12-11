@@ -48,9 +48,25 @@ object HardWords {
         return obj.keys().asSequence().map { it to obj.optInt(it, 1) }.sortedByDescending { it.second }.toList()
     }
 
+    /** Con qué sonido empieza la palabra (para ver tu patrón), o null si no aplica. */
+    fun soundOf(word: String): String? {
+        val c = normalize(word).firstOrNull()?.let { java.text.Normalizer.normalize(it.toString(), java.text.Normalizer.Form.NFD)[0] } ?: return null
+        return when (c) {
+            'p' -> "P"; 't' -> "T"; 'c', 'k', 'q' -> "K"; 'b', 'v' -> "B/V"; 'd' -> "D"; 'g' -> "G"
+            'm', 'n', 's' -> "M/N/S"; 'a', 'e', 'i', 'o', 'u' -> "vocal"; else -> null
+        }
+    }
+
+    /** Tu patrón: los sonidos que más aparecen entre tus palabras, de más a menos. */
+    fun pattern(context: Context): List<Pair<String, Int>> =
+        all(context).mapNotNull { soundOf(it.first) }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
+
     /** Hasta [n] palabras tuyas; si tienes menos, se completa con [fallback]. */
     fun top(context: Context, n: Int, fallback: List<String>): List<String> {
-        val mine = all(context).map { it.first }.take(n)
+        // Primero las que más te costaron; a igualdad, las de tus sonidos más frecuentes (por ejemplo P, T y K)
+        val freq = pattern(context).toMap()
+        val mine = all(context).sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenByDescending { freq[soundOf(it.first)] ?: 0 }.thenBy { Math.random() })
+            .map { it.first }.take(n)
         return (mine + fallback.filter { it !in mine }).take(n)
     }
 }

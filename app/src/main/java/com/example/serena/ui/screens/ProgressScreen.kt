@@ -374,6 +374,13 @@ private fun HardWordsCard() {
                 }
             }
         }
+        val pattern = com.example.serena.data.HardWords.pattern(context).take(4)
+        if (words.size >= 5 && pattern.isNotEmpty()) {
+            Text(
+                "Tu patrón: " + pattern.joinToString(" · ") { "${it.first} (${it.second})" } + ". Los sonidos que más te cuestan van primero en tus ejercicios.",
+                color = BlueAccent, fontSize = 12.sp
+            )
+        }
         // Lista para confirmar: tocas las que de verdad te cuestan y se agregan
         var open by remember { mutableStateOf(false) }
         Text(
