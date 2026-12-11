@@ -132,6 +132,10 @@ fun Seri(
     animate: Boolean = true,
     bellyScale: Float? = null,
     voice: Float? = null,
+    /** 0..1: cuánto aire tiene Seri ahora (0 = vacío, 1 = lleno). Si se da, el cuerpo respira con ese valor. */
+    breathLevel: Float? = null,
+    /** Con breathLevel: true mientras exhala (sale un soplo de aire). */
+    exhaling: Boolean = false,
     stage: SeriStage = LocalSeriStage.current,
     mood: SeriMood = LocalSeriMood.current
 ) {
@@ -180,6 +184,7 @@ fun Seri(
     )
 
     val belly = bellyScale ?: if (pose == SeriPose.RESPIRA) breath else 1f
+    val bl = breathLevel?.coerceIn(0f, 1f)
     val ribbonProgress = if (animate) ribbon else 1f
 
     Canvas(modifier = modifier.size(width = size, height = size * (140f / 160f))) {
@@ -189,7 +194,16 @@ fun Seri(
         scale(scale = s, pivot = Offset.Zero) {
             scale(fit, pivot = Offset(80f, 84f)) {
                 idleMotion(if (animate) phase else 0f, if (mood == SeriMood.NORMAL) stage else null) {
-                    drawSeri(pose, body, belly, voice, ribbonProgress, stage, mood, flame, if (animate) sway else 0f, animate && blink < 0.5f)
+                    // Respiración real: el cuerpo se ensancha y el pecho sube al inhalar, y baja al exhalar
+                    val b = bl ?: 0f
+                    scale(scaleX = 1f + 0.07f * b, scaleY = 1f + 0.04f * b, pivot = Offset(80f, 118f)) {
+                        drawSeri(
+                            pose, body, belly, voice, ribbonProgress, stage, mood, flame,
+                            if (bl != null) (b * 2f - 1f) * 0.6f else if (animate) sway else 0f,
+                            animate && blink < 0.5f && bl == null,
+                            bl, exhaling
+                        )
+                    }
                 }
             }
         }
@@ -253,7 +267,9 @@ private fun DrawScope.drawSeri(
     mood: SeriMood,
     flame: Float,
     sway: Float = 0f,
-    blinking: Boolean = false
+    blinking: Boolean = false,
+    breathLevel: Float? = null,
+    exhaling: Boolean = false
 ) {
     // Débil o dormido: se ve flaco aunque haya crecido; las llamas y la flor se apagan
     val stage = if (mood == SeriMood.NORMAL) stageIn else SeriStage.BROTE
@@ -427,8 +443,10 @@ private fun DrawScope.drawSeri(
         limb(quad(86f, 63f, 90f, 66f, 94f, 63f), Oscuro, 2.5f)
     } else when (pose) {
         SeriPose.RESPIRA -> {
-            limb(quad(66f, 62f, 70f, 65f, 74f, 62f), Oscuro, 2.5f)
-            limb(quad(86f, 62f, 90f, 65f, 94f, 62f), Oscuro, 2.5f)
+            // Los ojos cerrados suben un poquito al inhalar y se relajan al exhalar
+            val up = -1.5f * (breathLevel ?: 0f)
+            limb(quad(66f, 62f + up, 70f, 65f + up, 74f, 62f + up), Oscuro, 2.5f)
+            limb(quad(86f, 62f + up, 90f, 65f + up, 94f, 62f + up), Oscuro, 2.5f)
         }
         SeriPose.LEE -> {
             drawCircle(Oscuro, 4f, Offset(70f, 66f))
@@ -518,7 +536,21 @@ private fun DrawScope.drawSeri(
     val waveAlpha = if (voice != null) 0.25f + 0.6f * v else 0.55f
     when (pose) {
         SeriPose.RESPIRA -> {
-            limb(quad(118f, 48f, 126f, 42f, 134f, 48f), SeriMenta.copy(alpha = 0.5f * (belly - 0.7f).coerceIn(0f, 1f) * 2f), 2.5f)
+            if (breathLevel != null) {
+                // Al exhalar sale un soplo de aire que se aleja de la boca; al inhalar entra un hilo de aire
+                val out = if (exhaling) (1f - breathLevel) else 0f
+                if (out > 0.02f) {
+                    val a = (0.7f * (1f - out * 0.6f)).coerceIn(0f, 0.7f)
+                    val d = 8f + 26f * out
+                    limb(quad(88f + d * 0.3f, 76f, 92f + d * 0.6f, 74f, 96f + d, 76f), SeriMenta.copy(alpha = a), 2.5f)
+                    limb(quad(90f + d * 0.4f, 82f, 96f + d * 0.7f, 82f, 100f + d * 1.1f, 86f), SeriMenta.copy(alpha = a * 0.7f), 2.5f)
+                } else if (!exhaling) {
+                    val inn = breathLevel
+                    limb(quad(112f - 16f * inn, 74f, 104f - 10f * inn, 76f, 96f, 76f), SeriMenta.copy(alpha = 0.5f * (1f - inn)), 2.5f)
+                }
+            } else {
+                limb(quad(118f, 48f, 126f, 42f, 134f, 48f), SeriMenta.copy(alpha = 0.5f * (belly - 0.7f).coerceIn(0f, 1f) * 2f), 2.5f)
+            }
         }
         SeriPose.SUAVE -> {
             limb(quad(114f, 68f, 120f, 74f, 114f, 80f), SeriMenta.copy(alpha = waveAlpha), 2.5f)

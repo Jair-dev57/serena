@@ -238,7 +238,8 @@ fun BreathingScreen(
                 // Todo el cuerpo de Seri sube y baja con el aire, y la barriga se infla más
                 Seri(
                     SeriPose.RESPIRA, size = 240.dp, bellyScale = 0.6f + 0.8f * sizeAnim.value,
-                    modifier = Modifier.scale(0.94f + 0.10f * sizeAnim.value)
+                    breathLevel = sizeAnim.value, exhaling = currentPhase.kind == Kind.EXHALE,
+                    modifier = Modifier.scale(0.96f + 0.06f * sizeAnim.value)
                 )
                 Text(secondsLeft.toString(), color = TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.Light)
             }
