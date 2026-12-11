@@ -125,17 +125,43 @@ private fun ChatSession(
     // El "pip" de Android cada vez que empieza a escuchar se silencia mientras es tu turno
     // (se vuelve a activar apenas Seri habla), para que se sienta como una llamada y no como un chat.
     val audioManager = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
-    var beepMuted by remember { mutableStateOf(false) }
-    fun setBeepMuted(mute: Boolean) {
-        if (beepMuted == mute) return
-        beepMuted = mute
-        val dir = if (mute) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE
+    val audioPrefs = remember { context.getSharedPreferences("serena_audio", android.content.Context.MODE_PRIVATE) }
+    val beepStreams = remember {
         listOf(
             android.media.AudioManager.STREAM_MUSIC,
             android.media.AudioManager.STREAM_SYSTEM,
-            android.media.AudioManager.STREAM_NOTIFICATION
-        ).forEach { st -> runCatching { audioManager.adjustStreamVolume(st, dir, 0) } }
+            android.media.AudioManager.STREAM_NOTIFICATION,
+            android.media.AudioManager.STREAM_ALARM,
+            android.media.AudioManager.STREAM_RING
+        )
     }
+    var beepMuted by remember { mutableStateOf(false) }
+    // Quita el volumen de esos canales (y lo guarda para devolverlo): en algunos teléfonos, como Oppo, solo "silenciar" no bastaba
+    fun restoreVolumes() {
+        beepStreams.forEach { st ->
+            val saved = audioPrefs.getInt("vol_$st", -1)
+            if (saved >= 0) runCatching { audioManager.setStreamVolume(st, saved, 0) }
+            audioPrefs.edit().remove("vol_$st").apply()
+        }
+    }
+    fun setBeepMuted(mute: Boolean) {
+        if (beepMuted == mute) return
+        beepMuted = mute
+        if (mute) {
+            beepStreams.forEach { st ->
+                runCatching {
+                    audioPrefs.edit().putInt("vol_$st", audioManager.getStreamVolume(st)).apply()
+                    audioManager.setStreamVolume(st, 0, 0)
+                    audioManager.adjustStreamVolume(st, android.media.AudioManager.ADJUST_MUTE, 0)
+                }
+            }
+        } else {
+            beepStreams.forEach { st -> runCatching { audioManager.adjustStreamVolume(st, android.media.AudioManager.ADJUST_UNMUTE, 0) } }
+            restoreVolumes()
+        }
+    }
+    // Si la app se cerró mientras estaba silenciado, devuelve el volumen al abrir
+    LaunchedEffect(Unit) { restoreVolumes() }
 
     // ¿Hay una escucha en marcha? Si se cae (ocupado, sin coincidencias, tiempo agotado), un vigilante la reinicia enseguida.
     var recActive by remember { mutableStateOf(false) }
