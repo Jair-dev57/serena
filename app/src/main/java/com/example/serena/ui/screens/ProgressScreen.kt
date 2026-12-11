@@ -381,6 +381,12 @@ private fun HardWordsCard() {
                 color = BlueAccent, fontSize = 12.sp
             )
         }
+        var recording by remember { mutableStateOf(false) }
+        if (words.isNotEmpty()) {
+            Text("🎙 Grabar mis palabras (para entrenar)", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { recording = true }.padding(vertical = 4.dp))
+        }
+        if (recording) WordRecorderDialog(words.map { it.first }) { recording = false; words = com.example.serena.data.HardWords.all(context) }
         // Lista para confirmar: tocas las que de verdad te cuestan y se agregan
         var open by remember { mutableStateOf(false) }
         Text(

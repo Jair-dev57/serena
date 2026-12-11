@@ -65,6 +65,16 @@ object LabelStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
     }
 
+    /** Una palabra grabada sola, con lo que tú dijiste que pasó: FLUIDO, REPETICION o BLOQUEO. */
+    fun saveSample(context: Context, path: String, word: String, kind: String) {
+        val arr = load(context)
+        arr.put(JSONObject().apply {
+            put("video", path); put("type", "PALABRA_$kind"); put("word", word)
+            put("start", 0.0); put("end", 0.0); put("real", kind != "FLUIDO"); put("gestures", JSONArray()); put("at", System.currentTimeMillis())
+        })
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+    }
+
     fun count(context: Context): Int = load(context).length()
     fun countReal(context: Context): Int {
         val arr = load(context); var n = 0
