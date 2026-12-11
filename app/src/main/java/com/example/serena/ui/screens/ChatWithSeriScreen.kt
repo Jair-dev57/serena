@@ -122,19 +122,42 @@ private fun ChatSession(
         }
     }
 
+    // El "pip" de Android cada vez que empieza a escuchar se silencia mientras es tu turno
+    // (se vuelve a activar apenas Seri habla), para que se sienta como una llamada y no como un chat.
+    val audioManager = remember { context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager }
+    var beepMuted by remember { mutableStateOf(false) }
+    fun setBeepMuted(mute: Boolean) {
+        if (beepMuted == mute) return
+        beepMuted = mute
+        val dir = if (mute) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE
+        listOf(
+            android.media.AudioManager.STREAM_MUSIC,
+            android.media.AudioManager.STREAM_SYSTEM,
+            android.media.AudioManager.STREAM_NOTIFICATION
+        ).forEach { st -> runCatching { audioManager.adjustStreamVolume(st, dir, 0) } }
+    }
+
+    // ¿Hay una escucha en marcha? Si se cae (ocupado, sin coincidencias, tiempo agotado), un vigilante la reinicia enseguida.
+    var recActive by remember { mutableStateOf(false) }
+    var recStartedAt by remember { mutableStateOf(0L) }
+
     fun listen() {
         if (phase != ChatPhase.ESCUCHA) return
-        runCatching { recognizer?.startListening(intent) }
+        recActive = true
+        recStartedAt = System.currentTimeMillis()
+        runCatching { recognizer?.startListening(intent) }.onFailure { recActive = false }
     }
 
     fun beginListening() {
         heard = ""; partial = ""; lastHeardAt = 0L
+        setBeepMuted(true)
         phase = ChatPhase.ESCUCHA
         view.hapticTick()
         listen()
     }
 
     fun seriSays(text: String, thenListen: Boolean) {
+        setBeepMuted(false)
         seriLine = text
         turns.add("seri" to text)
         phase = ChatPhase.SERI_HABLA
@@ -166,19 +189,22 @@ private fun ChatSession(
                     lastHeardAt = System.currentTimeMillis()
                 }
                 partial = ""
-                listen()
+                // El vigilante la reinicia en una fracción de segundo
+                recActive = false
             }
             override fun onError(error: Int) {
                 partial = ""
+                recActive = false
                 when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> listen()
-                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> { /* se reintenta en el ciclo */ }
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> { /* el vigilante la reinicia */ }
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> runCatching { recognizer?.cancel() }
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> message = "Falta el permiso del micrófono"
                     else -> message = "No pude escucharte bien. Toca Listo o intenta de nuevo."
                 }
             }
         })
         onDispose {
+            setBeepMuted(false)
             recognizer?.destroy()
             voice.shutdown()
         }
@@ -188,6 +214,7 @@ private fun ChatSession(
         val said = (heard + " " + partial).trim()
         if (said.isBlank() || phase != ChatPhase.ESCUCHA) return
         runCatching { recognizer?.stopListening() }
+        setBeepMuted(false)
         phase = ChatPhase.PENSANDO
         turns.add("tu" to said)
         answers += 1
@@ -228,6 +255,19 @@ private fun ChatSession(
         if (turns.isEmpty()) seriSays(firstQuestion, thenListen = true)
     }
 
+    // Vigilante de la escucha: si se cayó, la reinicia sin que lo notes (antes a veces dejaba de escuchar)
+    LaunchedEffect(phase) {
+        if (phase != ChatPhase.ESCUCHA) return@LaunchedEffect
+        while (true) {
+            delay(250)
+            val stuck = recActive && System.currentTimeMillis() - recStartedAt > 20_000L
+            if (!recActive || stuck) {
+                if (stuck) runCatching { recognizer?.cancel() }
+                listen()
+            }
+        }
+    }
+
     // Cuando ya dijiste algo y haces una pausa, una barrita se llena y al completarse Seri responde
     LaunchedEffect(phase) {
         silenceProgress = 0f
@@ -236,7 +276,7 @@ private fun ChatSession(
             delay(100)
             val said = (heard + " " + partial).trim()
             if (said.isBlank() || lastHeardAt == 0L) { silenceProgress = 0f; continue }
-            silenceProgress = ((System.currentTimeMillis() - lastHeardAt).toFloat() / SILENCE_MS).coerceIn(0f, 1f)
+            silenceProgress = ((System.currentTimeMillis() - lastHeardAt).toFloat() / (if (callName != null) 3000L else SILENCE_MS)).coerceIn(0f, 1f)
             if (silenceProgress >= 1f) {
                 send()
                 break

@@ -91,8 +91,8 @@ class ConversadorClaude(
     companion object {
         /** Que tan larga puede ser la respuesta de Seri segun el nivel. Mas nivel, mas conversacion. */
         fun largoPedido(nivel: Int): String = when {
-            nivel <= 3 -> "Nivel $nivel (inicial): reaccion de 2 a 5 palabras y una pregunta de maximo 10 palabras. Nada mas."
-            nivel <= 6 -> "Nivel $nivel (medio): reaccion de una frase corta y una pregunta de maximo 15 palabras."
+            nivel <= 3 -> "Nivel $nivel (inicial): reaccion natural de 2 a 5 palabras (o ninguna) y una pregunta de maximo 10 palabras. Nada mas."
+            nivel <= 6 -> "Nivel $nivel (medio): reaccion natural de una frase corta (o ninguna) y una pregunta de maximo 15 palabras."
             else -> "Nivel $nivel (avanzado): puedes comentar con 1 o 2 frases y hacer una pregunta de maximo 20 palabras, que pida contar algo."
         }
 
@@ -117,6 +117,17 @@ class ConversadorClaude(
             - Mantente en el tema de la charla, pero puedes moverte a algo cercano si la persona va por ahi.
             - Si el tema define un ROL (vendedor, entrevistador, mesero, telefonista), actua como ese personaje en vez de Seri, con la misma brevedad y calidez, y sigue las indicaciones de presion del rol.
             - Si es hora de cerrar, despidete con una frase amable y sin pregunta.
+
+            Como habla una persona real (MUY importante, sobre todo en roles y llamadas):
+            - Suena como una persona de verdad al telefono o en persona, no como un asistente de IA. Frases cortas, directas, coloquiales de Colombia.
+            - PROHIBIDO usar muletillas de asistente: "Entiendo", "Entiendo que", "Comprendo", "Claro que si", "Por supuesto", "Con gusto",
+              "Es muy interesante", "Que bueno que", "Gracias por compartir", "Perfecto" al inicio, ni resumir lo que la persona acaba de decir.
+            - No empieces cada respuesta con una reaccion. Muchas veces ve directo a lo que sigue: la siguiente pregunta o el dato que piden.
+              Cuando reacciones, usa algo corto y variado, distinto cada vez: "Listo.", "Ah, ya.", "Dale.", "Mmm, ok.", "Bueno.", "Sí, claro." No repitas la misma reaccion dos turnos seguidos.
+            - En una llamada o un rol de trabajo, quien atiende tiene prisa y otras cosas que hacer: es amable pero ocupado, interrumpe con un "Perdón, ¿me repite?" a veces,
+              pide datos de forma seca ("¿Su cédula?", "¿Para qué día?") y no halaga ni agradece de mas.
+            - Nunca expliques lo que haces ni hables de la app. Nunca digas que eres una IA. No des discursos.
+            - Una sola idea por turno: una pregunta o una respuesta, no las dos con relleno.
         """.trimIndent()
     }
 }
