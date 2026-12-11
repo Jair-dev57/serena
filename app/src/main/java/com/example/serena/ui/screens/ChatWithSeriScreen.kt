@@ -190,7 +190,7 @@ private fun ChatSession(
     fun beginListening() {
         heard = ""; partial = ""; lastHeardAt = 0L
         setBeepMuted(true)
-        recorder.start()
+        // recorder.start() desactivado: grabar a la vez que el reconocimiento le quitaba el micrófono y Seri no escuchaba
         phase = ChatPhase.ESCUCHA
         view.hapticTick()
         listen()
