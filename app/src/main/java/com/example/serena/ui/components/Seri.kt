@@ -282,17 +282,14 @@ fun Seri(
  */
 private inline fun DrawScope.idleMotion(phase: Float, stage: SeriStage?, block: DrawScope.() -> Unit) {
     // Movimiento de reposo calmado y orgánico (antes cada etapa daba saltitos y bamboleos mecánicos).
-    // Dos ondas lentas que no coinciden entre sí: una respiración suave del pecho y un balanceo
-    // muy leve, para que nunca se vea como un reloj repitiéndose.
+    // Solo una respiración suave del pecho.
     val t = phase * 2f * PI.toFloat()
     val feet = Offset(80f, 118f)
     val breathe = (1f - cos(t)) / 2f                    // 0..1, un ciclo cada 4 s
-    val drift = sin(t * 0.5f + 1.3f) * 0.8f + sin(t * 0.25f) * 0.4f  // grados, muy lento
     val float = if (stage == SeriStage.LEGENDARIO) sin(t * 0.5f) * 5f else 0f
     translate(top = float) {
-        rotate(drift, pivot = feet) {
-            scale(scaleX = 1f + 0.012f * breathe, scaleY = 1f + 0.022f * breathe, pivot = feet) { block() }
-        }
+        // Solo respira (sube y baja el pecho); el cuerpo ya no se mece de lado a lado
+        scale(scaleX = 1f + 0.012f * breathe, scaleY = 1f + 0.022f * breathe, pivot = feet) { block() }
     }
 }
 
@@ -422,7 +419,7 @@ private fun DrawScope.drawSeri(
         scale(1.25f, pivot = Offset(80f, 28f)) { drawPath(crown, SeriDorado.copy(alpha = 0.35f)) }
         drawPath(crown, SeriDorado)
     } else translate(top = top - 34f) {
-        rotate(sway * 7f, pivot = Offset(80f, 34f)) {
+        rotate(sway * 2.5f, pivot = Offset(80f, 34f)) {
             scale(sproutScale, pivot = Offset(80f, 34f)) {
                 drawPath(sprout, Brote)
             }
