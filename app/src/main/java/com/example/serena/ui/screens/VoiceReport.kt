@@ -216,6 +216,31 @@ private fun MomentDetail(path: String, ev: VoiceEvent, gestures: List<com.exampl
         else gestures.forEach {
             Text("● ${it.text} · ${if (it.level >= 2) "alto" else "medio"}", color = if (it.level >= 2) Rojo else Naranja, fontSize = 14.sp)
         }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var answer by remember(path, ev.startSec) { mutableStateOf(com.example.serena.data.voice.LabelStore.get(ctx, path, ev)) }
+        Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("¿Fue un bloqueo de verdad?", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(true to "Sí, fue un bloqueo", false to "No, hablé bien").forEach { (v, label) ->
+                    val sel = answer == v
+                    Text(
+                        label, color = if (sel) BgCard else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .background(if (sel) BlueAccent else Color(0x22FFFFFF), RoundedCornerShape(50))
+                            .clickable {
+                                com.example.serena.data.voice.LabelStore.save(ctx, path, ev, v, gestures.map { it.text })
+                                answer = v
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+            Text(
+                if (answer == null) "Tu respuesta se guarda en tu teléfono y sirve para enseñarle a Seri a detectar mejor tus bloqueos."
+                else "Guardado. Llevas ${com.example.serena.data.voice.LabelStore.count(ctx)} momentos etiquetados.",
+                color = TextSecondary, fontSize = 11.sp
+            )
+        }
     }
 }
 
