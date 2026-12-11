@@ -46,31 +46,31 @@ import java.io.File
 private data class PullPhase(val name: String, val seconds: Int, val instruction: String, val targetFill: Float, val color: Color)
 
 private val slidePhases = listOf(
-    PullPhase("Bloqueo", 3, "Finge el bloqueo: alarga el primer sonido", 0.08f, AmberMedium),
-    PullPhase("Desliza y termina", 8, "Baja la tension y desliza hasta completar la palabra", 1f, BlueAccent)
+    PullPhase("Bloqueo", 2, "Alarga el primer sonido", 0.08f, AmberMedium),
+    PullPhase("Desliza y termina", 4, "Desliza hasta el final de la palabra", 1f, BlueAccent)
 )
 
 // Cancelar: si te bloqueas, paras, sueltas la tension y repites la palabra mas suave
 private val cancelPhases = listOf(
-    PullPhase("Bloqueo", 3, "Di la palabra y finge un bloqueo al empezar", 0.08f, AmberMedium),
-    PullPhase("Suelta", 3, "Para. Suelta la tension y respira", 0.3f, GreenSuccess),
-    PullPhase("Repite suave", 6, "Dila otra vez, mas suave y sin prisa", 1f, BlueAccent)
+    PullPhase("Bloqueo", 2, "Finge un bloqueo al empezar", 0.08f, AmberMedium),
+    PullPhase("Suelta", 2, "Para y suelta la tensión", 0.3f, GreenSuccess),
+    PullPhase("Repite suave", 3, "Dila otra vez, más suave", 1f, BlueAccent)
 )
 
 // Preparar: antes de hablar, respira y piensa el primer sonido
 private val preparePhases = listOf(
-    PullPhase("Prepara", 4, "Respira y piensa como empieza la palabra", 0.3f, AmberMedium),
-    PullPhase("Dila", 6, "Dila con aire, empezando suave", 1f, BlueAccent)
+    PullPhase("Prepara", 3, "Respira y piensa el primer sonido", 0.3f, AmberMedium),
+    PullPhase("Dila", 3, "Dila con aire, suave", 1f, BlueAccent)
 )
 
-/** Dos palabras por tecnica: deslizar, cancelar, preparar. */
-private fun phasesFor(wordIndex: Int): List<PullPhase> = when ((wordIndex / 2) % 3) {
+/** Una palabra por tecnica: deslizar, cancelar, preparar (el ejercicio dura poco, ~1 minuto). */
+private fun phasesFor(wordIndex: Int): List<PullPhase> = when (wordIndex % 3) {
     0 -> slidePhases
     1 -> cancelPhases
     else -> preparePhases
 }
 
-private val pullOutWords = listOf("Colombia", "Computadora", "Restaurante", "Bicicleta", "Telefono", "Perro")
+private val pullOutWords = listOf("Colombia", "Computadora", "Teléfono")
 
 private fun displayWord(technique: Int, phaseIndex: Int, word: String): String {
     return if (technique == 0 && phaseIndex == 1) word.take(1) + "~" + word.drop(1) else word
@@ -333,7 +333,7 @@ fun PullOutScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            displayWord((wordIndex / 2) % 3, phaseIndex, pullOutWords[wordIndex]),
+            displayWord(wordIndex % 3, phaseIndex, pullOutWords[wordIndex]),
             color = if (phaseIndex == 0) currentPhase.color else TextPrimary,
             fontSize = 26.sp,
             fontWeight = FontWeight.Bold,

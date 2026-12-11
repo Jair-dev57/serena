@@ -105,7 +105,7 @@ fun ExercisesScreen(
                         if (exercise.shortName == "Charla") {
                             SeriConversando(size = 120.dp)
                         } else {
-                            Seri(seriPoseFor(exercise), size = 120.dp)
+                            com.example.serena.ui.components.SeriPreview(exercise.shortName, size = 120.dp)
                         }
                         Text(friendlyName(exercise), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                         Text("${exercise.durationMinutes} min", color = TextSecondary, fontSize = 12.sp)

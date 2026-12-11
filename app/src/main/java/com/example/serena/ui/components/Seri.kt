@@ -295,14 +295,94 @@ private inline fun DrawScope.idleMotion(phase: Float, stage: SeriStage?, block: 
     }
 }
 
-/** Dos personajes conversando (Seri y un amigo dorado). */
+/** Dos personajes conversando: hablan por turnos, el que habla abre la boca y se inclina un poquito. */
 @Composable
 fun SeriConversando(modifier: Modifier = Modifier, size: Dp = 120.dp) {
+    val tr = rememberInfiniteTransition(label = "conv")
+    val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(5000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    val seriTurn = t < 0.5f
+    val u = if (seriTurn) t * 2f else (t - 0.5f) * 2f
+    val talk = 0.45f + 0.35f * sin(u * 2f * PI.toFloat() * 3f)
     Box(modifier = modifier.size(width = size, height = size * (140f / 160f))) {
-        Seri(SeriPose.QUIETO, size = size * 0.62f, modifier = Modifier.align(Alignment.BottomStart))
-        Seri(SeriPose.SUAVE, size = size * 0.62f, body = SeriDorado, modifier = Modifier.align(Alignment.BottomEnd))
+        Seri(
+            SeriPose.QUIETO, size = size * 0.62f, voice = if (seriTurn) talk else null,
+            motion = SeriMotion(lean = if (seriTurn) 2f else 0f, gazeX = if (seriTurn) 0f else 0.8f),
+            modifier = Modifier.align(Alignment.BottomStart)
+        )
+        Seri(
+            SeriPose.SUAVE, size = size * 0.62f, body = SeriDorado, voice = if (!seriTurn) talk else null,
+            motion = SeriMotion(lean = if (!seriTurn) -2f else 0f, gazeX = if (!seriTurn) 0f else -0.8f),
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
+
+/**
+ * Seri en las tarjetas de Entrenar: cada uno hace un movimiento propio de su ejercicio, en bucle suave.
+ * (Respirar respira, Leer mueve los ojos por el libro, Soltar bloqueo se aprieta y se suelta, etc.)
+ */
+@Composable
+fun SeriPreview(shortName: String, modifier: Modifier = Modifier, size: Dp = 120.dp) {
+    val tr = rememberInfiniteTransition(label = "preview")
+    val t by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    val tau = 2f * PI.toFloat()
+    when (shortName) {
+        "Sosten" -> {
+            val b = (1f - cos(t * tau)) / 2f
+            Seri(SeriPose.RESPIRA, size = size, modifier = modifier, bellyScale = 0.6f + 0.8f * b, breathLevel = b, exhaling = t > 0.5f)
+        }
+        "Lectura", "Metronomo" -> {
+            // Los ojos recorren el renglón y vuelven al principio; la cabeza acompaña
+            val line = (t * 2f) % 1f
+            Seri(
+                SeriPose.LEE, size = size, modifier = modifier,
+                motion = SeriMotion(gazeX = -1f + 2f * line, gazeY = 0.7f, lean = 1.2f * sin(line * PI.toFloat()))
+            )
+        }
+        "Alargar", "Ritmo" -> {
+            // Estira el sonido: la cinta crece y él se inclina hacia adelante
+            val p = (t * 1.25f).coerceAtMost(1f)
+            Seri(SeriPose.ALARGA, size = size, modifier = modifier, voice = 0.25f + 0.75f * p, motion = SeriMotion(lean = 3f * sin(p * PI.toFloat())))
+        }
+        "Suave", "Inicio" -> {
+            // Voz que sube suave: la boca se abre poco a poco y salen las ondas
+            val v = ease(((t * 2f) % 1f))
+            Seri(SeriPose.SUAVE, size = size, modifier = modifier, voice = 0.15f + 0.7f * v)
+        }
+        "Contacto" -> {
+            val lips = 0.5f + 0.5f * cos(t * tau * 2f)
+            Seri(SeriPose.SUAVE, size = size, modifier = modifier, motion = SeriMotion(lips = lips, ring = if (lips < 0.12f) 0.5f else 0f))
+        }
+        "Voluntario" -> {
+            val h = if (t < 0.5f) abs(sin(t * tau * 2f)) else 0f
+            Seri(
+                SeriPose.SUAVE, size = size, modifier = modifier,
+                motion = SeriMotion(lift = h, squash = if (h < 0.12f && t < 0.5f) 0.6f else 0f),
+                voice = if (t < 0.5f) 0.35f else null
+            )
+        }
+        "PullOut" -> {
+            // Se aprieta y tiembla, suelta con un rebote suave y desliza el sonido
+            if (t < 0.3f) Seri(SeriPose.ALARGA, size = size, modifier = modifier, motion = SeriMotion(tense = 1f, squash = 0.8f, shaking = true))
+            else {
+                val u = (t - 0.3f) / 0.7f
+                Seri(
+                    SeriPose.ALARGA, size = size, modifier = modifier,
+                    motion = SeriMotion(squash = -kotlin.math.exp(-4f * u) * cos(u * 10f), ring = if (u < 0.5f) u * 2f else 0f),
+                    voice = if (u > 0.45f) 0.6f else null
+                )
+            }
+        }
+        "Pensar" -> {
+            val k = if (t < 0.45f) t * 0.3f else ease(((t - 0.45f) / 0.35f).coerceIn(0f, 1f)).let { 0.14f + 0.86f * it }
+            Seri(SeriPose.PIENSA, size = size, modifier = modifier, motion = SeriMotion(cloud = k, gazeX = 0.6f, gazeY = -0.6f, happy = t > 0.85f))
+        }
+        "Escaneo" -> Seri(SeriPose.HOLA, size = size, modifier = modifier, motion = SeriMotion(waving = true))
+        else -> Seri(SeriPose.QUIETO, size = size, modifier = modifier)
+    }
+}
+
+private fun ease(x: Float): Float = 0.5f - 0.5f * cos(PI.toFloat() * x.coerceIn(0f, 1f))
 
 private fun quad(x0: Float, y0: Float, cx: Float, cy: Float, x1: Float, y1: Float) = Path().apply {
     moveTo(x0, y0)
