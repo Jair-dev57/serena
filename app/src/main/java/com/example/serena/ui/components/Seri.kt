@@ -240,6 +240,22 @@ private inline fun DrawScope.idleMotion(phase: Float, stage: SeriStage?, block: 
     }
 }
 
+/**
+ * Movimiento de la boca cuando Seri habla con su propia voz (texto a voz).
+ * Devuelve null si no está hablando, para que Seri siga con su pose normal.
+ */
+@Composable
+fun seriTalkLevel(talking: Boolean): Float? {
+    val transition = rememberInfiniteTransition(label = "talk")
+    val level by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(tween(170, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "mouth"
+    )
+    return if (talking) level else null
+}
+
 /** Dos personajes conversando (Seri y un amigo dorado). */
 @Composable
 fun SeriConversando(modifier: Modifier = Modifier, size: Dp = 120.dp) {

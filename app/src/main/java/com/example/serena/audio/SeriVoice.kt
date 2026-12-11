@@ -5,7 +5,13 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
+import kotlin.coroutines.resume
 
 /**
  * La voz de Seri: usa la voz en español que ya trae el teléfono (gratis y sin internet).
@@ -16,6 +22,11 @@ class SeriVoice(context: Context) {
     private fun warn(text: String) = main.post { android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show() }
 
     private var ready = false
+    private var rate = 0.9f
+
+    /** true mientras Seri está hablando: las pantallas lo usan para mover su boca. */
+    var speaking by mutableStateOf(false)
+        private set
     private var pending: String? = null
     private var pendingDone: (() -> Unit)? = null
     private var onDone: (() -> Unit)? = null
@@ -31,10 +42,10 @@ class SeriVoice(context: Context) {
                 }
             }
             // Un poco más lenta y cálida
-            t.setSpeechRate(0.9f)
+            t.setSpeechRate(rate)
             t.setPitch(1.05f)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
+                override fun onStart(utteranceId: String?) { main.post { speaking = true } }
                 override fun onDone(utteranceId: String?) { fire() }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) { fire() }
@@ -52,6 +63,7 @@ class SeriVoice(context: Context) {
     }
 
     private fun fire() {
+        main.post { speaking = false }
         val cb = onDone
         onDone = null
         if (cb != null) main.post { cb() }
@@ -64,10 +76,28 @@ class SeriVoice(context: Context) {
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "seri")
     }
 
-    /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */
-    fun setRate(rate: Float) { tts.setSpeechRate(rate) }
+    /**
+     * Dice el texto y espera a que Seri termine (para que la pantalla siga después).
+     * Si el teléfono no responde, no se queda esperando para siempre.
+     */
+    suspend fun say(text: String) {
+        if (text.isBlank()) return
+        withTimeoutOrNull(4000L + text.length * 200L) {
+            suspendCancellableCoroutine<Unit> { cont ->
+                speak(text) { if (cont.isActive) cont.resume(Unit) }
+                cont.invokeOnCancellation { stop() }
+            }
+        }
+        speaking = false
+    }
 
-    fun stop() { onDone = null; tts.stop() }
+    /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */
+    fun setRate(rate: Float) {
+        this.rate = rate
+        if (ready) tts.setSpeechRate(rate)
+    }
+
+    fun stop() { onDone = null; tts.stop(); main.post { speaking = false } }
 
     fun shutdown() {
         tts.stop()

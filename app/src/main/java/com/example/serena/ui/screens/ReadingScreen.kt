@@ -27,6 +27,7 @@ import com.example.serena.ui.components.friendlyName
 import kotlinx.coroutines.delay
 import android.media.AudioManager
 import com.example.serena.audio.SeriVoice
+import com.example.serena.ui.components.seriTalkLevel
 import androidx.compose.ui.platform.LocalContext
 import android.media.ToneGenerator
 import androidx.compose.runtime.DisposableEffect
@@ -165,7 +166,7 @@ fun ReadingScreen(
         }
         Text(mode.hint, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         // Seri lee contigo
-        Seri(SeriPose.LEE, size = 120.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Seri(SeriPose.LEE, size = 120.dp, voice = seriTalkLevel(voice.speaking), modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(modifier = Modifier.height(8.dp))
 
         Box(

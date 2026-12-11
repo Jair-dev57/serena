@@ -30,12 +30,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.serena.audio.SeriVoice
 import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
 import com.example.serena.ui.theme.*
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.seriTalkLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -197,6 +199,20 @@ fun PullOutScreen(
         return false
     }
 
+    // Seri te guía en voz alta: dice la palabra y qué hacer en cada paso.
+    // Mientras habla, el tiempo y la grabación esperan.
+    val voice = remember { SeriVoice(context) }
+    var seriTalking by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    LaunchedEffect(wordIndex, phaseIndex) {
+        val phase = phasesFor(wordIndex)[phaseIndex]
+        seriTalking = true
+        try { recorder?.pause() } catch (e: Exception) { }
+        voice.say(if (phaseIndex == 0) "${pullOutWords[wordIndex]}. ${phase.instruction}" else phase.instruction)
+        try { if (!paused) recorder?.resume() } catch (e: Exception) { }
+        seriTalking = false
+    }
+
     LaunchedEffect(Unit) {
         if (!hasPermission) {
             permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -204,6 +220,8 @@ fun PullOutScreen(
     }
 
     LaunchedEffect(hasPermission) {
+        // Espera a que Seri termine de hablar para empezar a grabar
+        while (seriTalking) delay(100)
         if (hasPermission && recorder == null && wordIndex == 0 && phaseIndex == 0) {
             startRecordingForWord()
         }
@@ -215,7 +233,7 @@ fun PullOutScreen(
         }
         while (true) {
             delay(1000)
-            if (paused) continue
+            if (paused || seriTalking) continue
             secondsLeft -= 1
             if (secondsLeft <= 0) {
                 advance()
@@ -330,7 +348,7 @@ fun PullOutScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 // Seri desliza el sonido: le sale una cinta larga y suave
-                Seri(SeriPose.ALARGA, size = 170.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Seri(SeriPose.ALARGA, size = 170.dp, voice = seriTalkLevel(seriTalking), modifier = Modifier.align(Alignment.CenterHorizontally))
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier

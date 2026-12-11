@@ -21,11 +21,13 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.serena.audio.SeriVoice
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriDorado
 import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.components.friendlyName
+import com.example.serena.ui.components.seriTalkLevel
 import com.example.serena.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -92,10 +94,32 @@ fun PacerScreen(
     }
     val speed = (phraseIndex * speeds.size / phrases.size + bonus).coerceIn(0, speeds.lastIndex)
 
-    // Todo corre solo: ilumina una palabra a la vez, descansa un momento y pasa a la siguiente frase
+    // Seri habla: explica el ejercicio al empezar y dice cada frase como ejemplo antes de tu turno
+    val voice = remember { SeriVoice(ctx) }
+    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    val instruction = when (mode) {
+        PacerMode.ALARGAR -> "Escucha cómo la digo yo, estirando cada palabra. Luego tú."
+        PacerMode.CONTACTO -> "Toca suave la primera letra, como una pluma. Escucha y luego tú."
+        PacerMode.VOLUNTARIO -> "Repite la primera sílaba a propósito, suave y sin tensión. Escucha y luego tú."
+    }
+    fun example(phrase: String): String = when (mode) {
+        // En voluntario Seri dice "ma... mañana" para mostrar la repetición suave
+        PacerMode.VOLUNTARIO -> phrase.split(" ").filter { it.isNotBlank() }
+            .joinToString(" ") { if (it.length > 2) firstSyllable(it) + "... " + it else it }
+        else -> phrase
+    }
+
+    // Todo corre solo: Seri dice la frase, ilumina una palabra a la vez, descansa y pasa a la siguiente
     LaunchedEffect(phraseIndex) {
         wordIndex = -1
-        delay(1500)
+        delay(400)
+        if (phraseIndex == 0) voice.say(instruction)
+        while (paused) delay(100)
+        // Alargar: Seri habla más despacio según la velocidad del momento
+        voice.setRate(if (mode == PacerMode.ALARGAR) listOf(0.55f, 0.7f, 0.85f)[speed] else 0.85f)
+        voice.say(example(phrases[phraseIndex]))
+        voice.setRate(0.9f)
+        delay(700)
         for (i in words.indices) {
             while (paused) delay(100)
             wordIndex = i
@@ -118,7 +142,7 @@ fun PacerScreen(
                 Icons.Filled.Close,
                 contentDescription = "Cerrar",
                 tint = TextSecondary,
-                modifier = Modifier.clickable { onFinish(null) }
+                modifier = Modifier.clickable { voice.stop(); onFinish(null) }
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                 phrases.indices.forEach { index ->
@@ -137,10 +161,12 @@ fun PacerScreen(
         Seri(
             if (mode == PacerMode.ALARGAR) SeriPose.ALARGA else SeriPose.SUAVE,
             size = 170.dp,
+            voice = seriTalkLevel(voice.speaking),
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
         Text(
-            if (mode == PacerMode.ALARGAR) "Alarga cada palabra mientras se ilumina, sin cortar la voz"
+            if (voice.speaking) "Escucha a Seri…"
+            else if (mode == PacerMode.ALARGAR) "Alarga cada palabra mientras se ilumina, sin cortar la voz"
             else if (mode == PacerMode.VOLUNTARIO) "Repite la primera sílaba a propósito, suave y sin tensión"
             else "Toca suave labios y lengua en la primera letra, como una pluma",
             color = TextSecondary,

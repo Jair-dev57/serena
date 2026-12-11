@@ -22,9 +22,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.serena.audio.SeriVoice
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.seriTalkLevel
 import com.example.serena.ui.theme.*
 import org.json.JSONObject
 
@@ -77,6 +79,15 @@ fun ThinkScreen(
     var step by remember { mutableStateOf(0) }
     val answers = remember { mutableStateListOf(situation.orEmpty(), "", "", "") }
 
+    // Seri lee en voz alta cada pregunta y, al final, tu pensamiento nuevo
+    val voice = remember { SeriVoice(context) }
+    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    LaunchedEffect(step) {
+        if (step < steps.size) voice.say(steps[step].question)
+        else voice.say("Tu pensamiento nuevo: " + answers[3] + ". Dilo conmigo, despacio.")
+    }
+    val talk = seriTalkLevel(voice.speaking)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -105,7 +116,7 @@ fun ThinkScreen(
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             if (step < steps.size) {
-                Seri(SeriPose.PIENSA, size = 170.dp)
+                Seri(if (talk != null) SeriPose.QUIETO else SeriPose.PIENSA, size = 170.dp, voice = talk)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(steps[step].question, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(16.dp))
@@ -159,7 +170,7 @@ fun ThinkScreen(
                 }
             } else {
                 // Resumen: el miedo tachado y tu frase nueva en grande
-                Seri(SeriPose.HOLA, size = 170.dp)
+                Seri(SeriPose.HOLA, size = 170.dp, voice = talk)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(answers[0], color = TextSecondary, fontSize = 15.sp, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(16.dp))

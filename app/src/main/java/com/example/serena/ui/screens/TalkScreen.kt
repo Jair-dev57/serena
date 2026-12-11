@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.serena.audio.SeriVoice
 import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseEntity
 import com.example.serena.data.RecordingEntity
@@ -35,6 +36,7 @@ import com.example.serena.ui.theme.*
 import com.example.serena.ui.components.friendlyName
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.seriPoseFor
+import com.example.serena.ui.components.seriTalkLevel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -171,12 +173,29 @@ fun TalkScreen(
         stopRecordingAndSave()
         val next = promptIndex + 1
         if (next < prompts.size) {
+            // La grabación de la siguiente frase empieza cuando Seri termine de decirla
             promptIndex = next
-            startRecording()
             return true
         }
         showSummary = true
         return false
+    }
+
+    // Seri dice en voz alta cada frase o pregunta antes de tu turno.
+    // Mientras habla, la grabación se pausa para que no quede su voz en tu grabación.
+    val voice = remember { SeriVoice(context) }
+    var seriTalking by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    LaunchedEffect(promptIndex) {
+        seriTalking = true
+        try { recorder?.pause() } catch (e: Exception) { }
+        if (promptIndex == 0 && exercise.shortName == "Inicio") {
+            voice.say("Escucha cómo la digo, empezando con un poquito de aire. Luego tú, y me tocas al terminar.")
+        }
+        voice.say(prompts[promptIndex])
+        try { if (!isPaused) recorder?.resume() } catch (e: Exception) { }
+        seriTalking = false
+        if (promptIndex > 0 && hasPermission && recorder == null) startRecording()
     }
 
     LaunchedEffect(Unit) {
@@ -186,6 +205,8 @@ fun TalkScreen(
     }
 
     LaunchedEffect(hasPermission) {
+        // Espera a que Seri termine de hablar para empezar a grabar
+        while (seriTalking) delay(100)
         if (hasPermission && recorder == null) {
             startRecording()
         }
@@ -290,9 +311,9 @@ fun TalkScreen(
                     modifier = Modifier.clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
-                    ) { if (!isPaused && recorder != null) saveAndAdvance() }
+                    ) { if (!isPaused && recorder != null && !seriTalking) saveAndAdvance() }
                 ) {
-                    Seri(seriPoseFor(exercise), size = 190.dp, voice = voiceLevel)
+                    Seri(seriPoseFor(exercise), size = 190.dp, voice = seriTalkLevel(seriTalking) ?: voiceLevel)
                 }
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(
@@ -312,6 +333,7 @@ fun TalkScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     when {
+                        seriTalking -> "Escucha a Seri…"
                         !hasPermission -> "Se necesita permiso de microfono"
                         isPaused -> "Pausado - ${secondsElapsed / 60}:${(secondsElapsed % 60).toString().padStart(2, '0')}"
                         else -> "Toca a Seri cuando termines · ${secondsElapsed / 60}:${(secondsElapsed % 60).toString().padStart(2, '0')}"
