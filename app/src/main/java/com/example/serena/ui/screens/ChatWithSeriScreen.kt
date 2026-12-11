@@ -104,6 +104,14 @@ private fun ChatSession(
     // Llamada: segundos que lleva la llamada y cuántas veces Seri preguntó "¿Aló?" por tu silencio
     var callSeconds by remember { mutableStateOf(0) }
     var nudges by remember { mutableStateOf(0) }
+    // Palabras donde parece que te trabaste (pausa larga antes de una palabra, o repetida); tú confirmas al final
+    val candidates = remember { mutableStateListOf<String>() }
+    var prevPartialWords by remember { mutableStateOf(listOf<String>()) }
+    var lastPartialChangeAt by remember { mutableStateOf(0L) }
+    var reviewResult by remember { mutableStateOf<Pair<Boolean, ExerciseEntity?>?>(null) }
+    fun finishChat(result: ExerciseEntity?) {
+        if (result != null && candidates.isNotEmpty()) reviewResult = true to result else onFinish(result)
+    }
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
     }
@@ -188,7 +196,7 @@ private fun ChatSession(
         turns.add("seri" to text)
         phase = ChatPhase.SERI_HABLA
         voice.speak(text) {
-            if (thenListen) beginListening() else onFinish(exercise)
+            if (thenListen) beginListening() else finishChat(exercise)
         }
     }
 
@@ -207,6 +215,16 @@ private fun ChatSession(
             override fun onPartialResults(partialResults: Bundle?) {
                 partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 if (partial.isNotBlank()) lastHeardAt = System.currentTimeMillis()
+                // ¿Te trabaste? Una pausa larga antes de una palabra nueva, o una palabra repetida, la marca como candidata
+                val now = System.currentTimeMillis()
+                val ws = partial.split(" ").map { com.example.serena.data.HardWords.normalize(it) }.filter { it.isNotBlank() }
+                if (ws.size > prevPartialWords.size && prevPartialWords.isNotEmpty() && now - lastPartialChangeAt > 1800L) {
+                    val w = ws[prevPartialWords.size]
+                    if (com.example.serena.data.HardWords.isCandidate(w) && w !in candidates) candidates.add(w)
+                }
+                for (i in 1 until ws.size) if (ws[i] == ws[i - 1] && com.example.serena.data.HardWords.isCandidate(ws[i]) && ws[i] !in candidates) candidates.add(ws[i])
+                if (ws.size != prevPartialWords.size) lastPartialChangeAt = now
+                prevPartialWords = ws
             }
             override fun onResults(results: Bundle?) {
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -217,6 +235,7 @@ private fun ChatSession(
                 partial = ""
                 // El vigilante la reinicia en una fracción de segundo
                 recActive = false
+                prevPartialWords = emptyList()
             }
             override fun onError(error: Int) {
                 partial = ""
@@ -328,6 +347,17 @@ private fun ChatSession(
         }
     }
 
+    reviewResult?.let { (_, res) ->
+        BlockReview(
+            words = candidates.toList(),
+            onDone = { chosen ->
+                if (chosen.isNotEmpty()) com.example.serena.data.HardWords.add(context, chosen)
+                onFinish(res)
+            }
+        )
+        return
+    }
+
     Column(
         modifier = Modifier.fillMaxSize().background(BgPage).padding(20.dp)
     ) {
@@ -341,7 +371,7 @@ private fun ChatSession(
                 Box(
                     modifier = Modifier
                         .background(androidx.compose.ui.graphics.Color(0xFFD64545), RoundedCornerShape(20.dp))
-                        .clickable { voice.stop(); onFinish(if (answers >= 1) exercise else null) }
+                        .clickable { voice.stop(); finishChat(if (answers >= 1) exercise else null) }
                         .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) { Text("Colgar", color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             } else {
@@ -502,6 +532,41 @@ private val chatRoles = listOf(
     )
 )
 
+/** Al terminar: ¿en cuáles de estas palabras te trabaste? Las que marcas pasan a "Mis palabras difíciles". */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BlockReview(words: List<String>, onDone: (List<String>) -> Unit) {
+    val picked = remember { mutableStateListOf<String>() }
+    Column(
+        modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(24.dp))
+        Seri(SeriPose.QUIETO, size = 110.dp)
+        Spacer(Modifier.height(12.dp))
+        Text("¿Te trabaste en alguna?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text("Noté una pausa o una repetición en estas palabras. Toca las que sí te costaron y las guardo para practicarlas.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            words.forEach { w ->
+                val on = w in picked
+                Box(
+                    modifier = Modifier
+                        .background(if (on) BlueAccent else BgCard, RoundedCornerShape(16.dp))
+                        .clickable { if (on) picked.remove(w) else picked.add(w) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) { Text(w, color = if (on) BgPage else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        Box(
+            modifier = Modifier.fillMaxWidth().background(BlueAccent, RoundedCornerShape(18.dp)).clickable { onDone(picked.toList()) }.padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center
+        ) { Text(if (picked.isEmpty()) "Ninguna, seguir" else "Guardar ${picked.size}", color = BgPage, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
 /** Escenarios de la llamada: uno al azar cada vez, para que no sepas qué te van a preguntar. */
 private data class CallScenario(val name: String, val topic: String, val opening: String, val questions: List<String>)
 
@@ -580,6 +645,13 @@ fun ChatWithSeriScreen(
 ) {
     var role by remember { mutableStateOf<ChatRole?>(null) }
     val chosen = role
+    // Tus palabras difíciles: Seri hace que salgan de forma natural en la conversación
+    val hardCtx = LocalContext.current
+    val hardHint = remember {
+        com.example.serena.data.HardWords.top(hardCtx, 4, emptyList()).let { ws ->
+            if (ws.isEmpty()) "" else " Palabras que le cuestan a la persona: ${ws.joinToString(", ")}. Haz que salgan de forma natural en tus preguntas, sin señalarlas."
+        }
+    }
     // Llamada: se elige un escenario al azar y primero suena el timbre
     val scenario = remember(role) { if (role?.topic == "CALL") callScenarios.random() else null }
     var answered by remember(role) { mutableStateOf(false) }
@@ -607,10 +679,10 @@ fun ChatWithSeriScreen(
         }
     } else if (scenario != null) {
         if (!answered) CallRinging(scenario.name, onAnswer = { answered = true }, onHangUp = { onFinish(null) })
-        else ChatSession(exercise, scenario.topic, scenario.opening, scenario.questions, onFinish, onFallback, callName = scenario.name)
+        else ChatSession(exercise, scenario.topic + hardHint, scenario.opening, scenario.questions, onFinish, onFallback, callName = scenario.name)
     } else if (chosen.topic.isBlank()) {
         ChatSession(exercise, topic, firstQuestion, questions, onFinish, onFallback)
     } else {
-        ChatSession(exercise, chosen.topic, chosen.opening, chosen.questions, onFinish, onFallback)
+        ChatSession(exercise, chosen.topic + hardHint, chosen.opening, chosen.questions, onFinish, onFallback)
     }
 }

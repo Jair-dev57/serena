@@ -82,6 +82,8 @@ fun PullOutScreen(
     onFinish: (ExerciseEntity?) -> Unit
 ) {
     val context = LocalContext.current
+    // Tus palabras difíciles primero; si aún no hay, las de siempre
+    val pullOutWords = remember { com.example.serena.data.HardWords.top(context, 3, listOf("Colombia", "Computadora", "Teléfono")) }
     val db = remember { AppDatabase.getInstance(context) }
     val scope = rememberCoroutineScope()
 

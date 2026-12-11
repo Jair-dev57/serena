@@ -193,6 +193,10 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
             }
         }
 
+        // Mis palabras difíciles: las que marcaste al terminar una charla o llamada
+        HardWordsCard()
+        Spacer(modifier = Modifier.height(16.dp))
+
         // ¿Estás mejorando? Al final: comparación honesta de dos semanas contra las dos anteriores
         Spacer(modifier = Modifier.height(16.dp))
         HonestTrendCard(
@@ -335,5 +339,38 @@ private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int,
             )
         }
         if (trend.enough) Text("Sale de lo que tú calificas, no mide tu voz.", color = TextSecondary, fontSize = 11.sp)
+    }
+}
+
+
+/** Mis palabras difíciles: lista de las palabras donde te trabaste (se usan en Soltar bloqueo y en Conversar). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun HardWordsCard() {
+    val context = LocalContext.current
+    var words by remember { mutableStateOf(com.example.serena.data.HardWords.all(context)) }
+    Column(
+        modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(24.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("Mis palabras difíciles", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (words.isEmpty()) {
+            Text("Cuando termines una charla o una llamada, marca las palabras donde te trabaste y aparecerán aquí.", color = TextSecondary, fontSize = 13.sp)
+        } else {
+            Text("Toca una para quitarla. Las uso en Soltar bloqueo y en las situaciones de Conversar.", color = TextSecondary, fontSize = 12.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                words.take(16).forEach { (w, n) ->
+                    Box(
+                        modifier = Modifier
+                            .background(BgCardIcon, RoundedCornerShape(14.dp))
+                            .clickable {
+                                com.example.serena.data.HardWords.remove(context, w)
+                                words = com.example.serena.data.HardWords.all(context)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) { Text(if (n > 1) "$w · $n" else w, color = TextPrimary, fontSize = 14.sp) }
+                }
+            }
+        }
     }
 }
