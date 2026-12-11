@@ -397,6 +397,36 @@ private val chatRoles = listOf(
         listOf("¿Algo de tomar?", "¿Con papas o ensalada?", "¿Algo más?")
     ),
     ChatRole(
+        "Reunión con el jefe", "Seri es tu jefe",
+        "Rol: Seri es el jefe de la persona y están en una reunión de trabajo corta. Responde como el jefe, no como Seri. Pide que cuente en qué va su trabajo, hazle una pregunta directa sobre un retraso o un problema, y a partir de la tercera respuesta pide su opinión sobre una decisión. Sé serio pero respetuoso.",
+        "Buenos días. Cuénteme, ¿cómo va con lo que le encargué?",
+        listOf("¿Hay algún problema que deba saber?", "¿Para cuándo estaría listo?", "¿Qué opina usted que deberíamos hacer?")
+    ),
+    ChatRole(
+        "Presentarte con alguien", "Seri es alguien que conoces hoy",
+        "Rol: Seri es una persona simpática que la persona conoce por primera vez en una reunión de amigos. Responde como esa persona, no como Seri. Pregunta cómo se llama, a qué se dedica y de dónde es, y comenta algo de lo que diga.",
+        "Hola, mucho gusto. Creo que no nos conocemos. ¿Cómo te llamas?",
+        listOf("¿A qué te dedicas?", "¿De dónde eres?", "¿Y cómo conociste a los demás?")
+    ),
+    ChatRole(
+        "Pedir una dirección", "Seri es un desconocido en la calle",
+        "Rol: Seri es un transeúnte amable al que la persona le pregunta cómo llegar a un lugar. Responde como transeúnte, no como Seri. Da indicaciones con algún detalle y haz que la persona repita o confirme lo que entendió.",
+        "Hola, dígame, ¿en qué le puedo ayudar?",
+        listOf("¿Sabe cómo se llama la calle?", "¿Me entendió la dirección?", "¿Quiere que se lo repita?")
+    ),
+    ChatRole(
+        "Exponer en clase o en el trabajo", "Seri es el público",
+        "Rol: Seri es parte del público de una exposición corta y la persona es quien expone. Responde como público, no como Seri. Primero escucha, luego haz una pregunta amable sobre el tema y después una más difícil.",
+        "Adelante, lo escuchamos. ¿De qué nos va a hablar hoy?",
+        listOf("¿Puede explicar eso con un ejemplo?", "¿Por qué eligió ese tema?", "¿Qué es lo más importante que debemos recordar?")
+    ),
+    ChatRole(
+        "Hablar con un compañero", "Seri es un compañero de trabajo o clase",
+        "Rol: Seri es un compañero de trabajo o de clase que se acerca a conversar. Responde como compañero, no como Seri. Habla de cosas cotidianas: el fin de semana, un proyecto, el almuerzo, y pregunta la opinión de la persona.",
+        "¡Hola! ¿Qué tal? ¿Cómo te fue el fin de semana?",
+        listOf("¿Y qué hiciste el sábado?", "¿Vas a almorzar ahora?", "¿Qué te pareció lo de la reunión?")
+    ),
+    ChatRole(
         "Llamada simulada", "Suena el teléfono y Seri contesta",
         "CALL", "", emptyList()
     ),
@@ -489,7 +519,7 @@ fun ChatWithSeriScreen(
     var answered by remember(role) { mutableStateOf(false) }
     if (chosen == null) {
         androidx.compose.foundation.layout.Column(
-            modifier = Modifier.fillMaxSize().background(BgPage).padding(20.dp)
+            modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(20.dp)
         ) {
             Icon(Icons.Filled.Close, contentDescription = "Cerrar", tint = TextSecondary, modifier = Modifier.clickable { onFinish(null) })
             Spacer(Modifier.height(24.dp))
