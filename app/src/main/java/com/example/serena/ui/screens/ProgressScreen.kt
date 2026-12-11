@@ -374,5 +374,46 @@ private fun HardWordsCard() {
                 }
             }
         }
+        // Lista para confirmar: tocas las que de verdad te cuestan y se agregan
+        var open by remember { mutableStateOf(false) }
+        Text(
+            if (open) "Cerrar la lista" else "+ Agregar más (elige las que te cuestan)",
+            color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable { open = !open }.padding(vertical = 4.dp)
+        )
+        if (open) {
+            val have = words.map { it.first }.toSet()
+            SUGGESTED_HARD_WORDS.forEach { (group, list) ->
+                Text(group, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    list.forEach { w ->
+                        val on = com.example.serena.data.HardWords.normalize(w) in have
+                        Box(
+                            modifier = Modifier
+                                .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    if (on) com.example.serena.data.HardWords.remove(context, w)
+                                    else com.example.serena.data.HardWords.add(context, listOf(w))
+                                    words = com.example.serena.data.HardWords.all(context)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) { Text(w, color = if (on) BgPage else TextPrimary, fontSize = 14.sp) }
+                    }
+                }
+            }
+        }
     }
 }
+
+/** Palabras que suelen costar, por sonido: tú eliges las tuyas. */
+private val SUGGESTED_HARD_WORDS = listOf(
+    "Empiezan con P" to listOf("pero", "porque", "pedir", "pagar", "problema", "película", "perdón", "puedo", "producto"),
+    "Empiezan con T" to listOf("teléfono", "tarjeta", "trabajo", "tiempo", "también", "tengo", "tienda", "turno"),
+    "Empiezan con K (c, qu)" to listOf("cuenta", "cédula", "cuando", "compañero", "cómo", "quiero", "casa", "colegio"),
+    "Empiezan con B o V" to listOf("buenos", "bueno", "banco", "buscar", "vender", "voy", "bastante"),
+    "Empiezan con D" to listOf("dirección", "documento", "dinero", "domicilio", "disculpe", "decir", "después"),
+    "Empiezan con G" to listOf("gracias", "gusto", "grande", "guardar", "general"),
+    "Empiezan con M, N o S" to listOf("mucho", "momento", "mañana", "nombre", "número", "necesito", "señor", "servicio", "solicitud"),
+    "Empiezan con vocal" to listOf("aló", "así", "ahora", "es", "usted", "entrevista", "ayuda", "ocupado"),
+    "Nombres y datos" to listOf("Colombia", "Computadora", "Medellín", "Bogotá", "mi nombre", "mi cédula", "mi número")
+)
