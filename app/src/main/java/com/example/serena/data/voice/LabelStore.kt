@@ -45,6 +45,16 @@ object LabelStore {
         return null
     }
 
+    /** Un momento de una charla (Conversar): un clip de audio con tu respuesta. */
+    fun saveClip(context: Context, clipPath: String, word: String, real: Boolean, source: String) {
+        val arr = load(context)
+        arr.put(JSONObject().apply {
+            put("video", clipPath); put("type", "CLIP_$source"); put("word", word)
+            put("start", 0.0); put("end", 0.0); put("real", real); put("gestures", JSONArray()); put("at", System.currentTimeMillis())
+        })
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
+    }
+
     fun count(context: Context): Int = load(context).length()
     fun countReal(context: Context): Int {
         val arr = load(context); var n = 0

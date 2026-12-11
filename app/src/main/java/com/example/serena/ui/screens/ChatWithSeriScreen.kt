@@ -106,10 +106,15 @@ private fun ChatSession(
     var nudges by remember { mutableStateOf(0) }
     // Palabras donde parece que te trabaste (pausa larga antes de una palabra, o repetida); tú confirmas al final
     val candidates = remember { mutableStateListOf<String>() }
+    // En qué milisegundo de la grabación se marcó cada palabra (para poder oír ese momento al final)
+    val candidateTimes = remember { mutableStateMapOf<String, Long>() }
+    val recorder = remember { com.example.serena.audio.ChatRecorder(context) }
+    DisposableEffect(Unit) { onDispose { recorder.delete() } }
     var prevPartialWords by remember { mutableStateOf(listOf<String>()) }
     var lastPartialChangeAt by remember { mutableStateOf(0L) }
     var reviewResult by remember { mutableStateOf<Pair<Boolean, ExerciseEntity?>?>(null) }
     fun finishChat(result: ExerciseEntity?) {
+        recorder.stop()
         if (result != null && candidates.isNotEmpty()) reviewResult = true to result else onFinish(result)
     }
     var hasMic by remember {
@@ -185,6 +190,7 @@ private fun ChatSession(
     fun beginListening() {
         heard = ""; partial = ""; lastHeardAt = 0L
         setBeepMuted(true)
+        recorder.start()
         phase = ChatPhase.ESCUCHA
         view.hapticTick()
         listen()
@@ -220,9 +226,9 @@ private fun ChatSession(
                 val ws = partial.split(" ").map { com.example.serena.data.HardWords.normalize(it) }.filter { it.isNotBlank() }
                 if (ws.size > prevPartialWords.size && prevPartialWords.isNotEmpty() && now - lastPartialChangeAt > 1800L) {
                     val w = ws[prevPartialWords.size]
-                    if (com.example.serena.data.HardWords.isCandidate(w) && w !in candidates) candidates.add(w)
+                    if (com.example.serena.data.HardWords.isCandidate(w) && w !in candidates) { candidates.add(w); candidateTimes[w] = recorder.elapsedMs() }
                 }
-                for (i in 1 until ws.size) if (ws[i] == ws[i - 1] && com.example.serena.data.HardWords.isCandidate(ws[i]) && ws[i] !in candidates) candidates.add(ws[i])
+                for (i in 1 until ws.size) if (ws[i] == ws[i - 1] && com.example.serena.data.HardWords.isCandidate(ws[i]) && ws[i] !in candidates) { candidates.add(ws[i]); candidateTimes[ws[i]] = recorder.elapsedMs() }
                 if (ws.size != prevPartialWords.size) lastPartialChangeAt = now
                 prevPartialWords = ws
             }
@@ -350,6 +356,8 @@ private fun ChatSession(
     reviewResult?.let { (_, res) ->
         BlockReview(
             words = candidates.toList(),
+            recorder = recorder,
+            times = candidateTimes.toMap(),
             onDone = { chosen ->
                 if (chosen.isNotEmpty()) com.example.serena.data.HardWords.add(context, chosen)
                 onFinish(res)
@@ -535,8 +543,34 @@ private val chatRoles = listOf(
 /** Al terminar: ¿en cuáles de estas palabras te trabaste? Las que marcas pasan a "Mis palabras difíciles". */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun BlockReview(words: List<String>, onDone: (List<String>) -> Unit) {
+private fun BlockReview(
+    words: List<String>,
+    recorder: com.example.serena.audio.ChatRecorder,
+    times: Map<String, Long>,
+    onDone: (List<String>) -> Unit
+) {
+    val ctx = LocalContext.current
     val picked = remember { mutableStateListOf<String>() }
+    val answered = remember { mutableStateMapOf<String, Boolean>() }
+    var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+    DisposableEffect(Unit) { onDispose { runCatching { player?.release() } } }
+    // Corta el clip de cada palabra (2,5 s antes, 1,5 s después) y lo guarda solo si tú lo etiquetas
+    val clips = remember {
+        words.associateWith { w ->
+            val t = times[w] ?: 0L
+            val f = java.io.File(ctx.filesDir, "etiquetas/clip_${System.currentTimeMillis()}_${w.hashCode()}.wav")
+            if (recorder.clip(t - 2500, t + 1500, f)) f else null
+        }
+    }
+    fun play(f: java.io.File) {
+        runCatching { player?.release() }
+        player = android.media.MediaPlayer().apply { setDataSource(f.path); prepare(); start() }
+    }
+    fun label(w: String, real: Boolean) {
+        answered[w] = real
+        if (real) { if (w !in picked) picked.add(w) } else picked.remove(w)
+        clips[w]?.let { com.example.serena.data.voice.LabelStore.saveClip(ctx, it.path, w, real, "CONVERSAR") }
+    }
     Column(
         modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -546,17 +580,31 @@ private fun BlockReview(words: List<String>, onDone: (List<String>) -> Unit) {
         Spacer(Modifier.height(12.dp))
         Text("¿Te trabaste en alguna?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text("Noté una pausa o una repetición en estas palabras. Toca las que sí te costaron y las guardo para practicarlas.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Text("Noté una pausa o una repetición en estas palabras. Oye cada una y dime si de verdad te trabaste: así aprendo a detectar tus bloqueos.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(18.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!recorder.heardSomething) {
+            Text("Ojo: no pude grabar tu voz en esta charla (el micrófono lo usaba el reconocimiento), así que no hay audio para oír. Igual puedes confirmar las palabras.",
+                color = OrangeStreak, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(10.dp))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             words.forEach { w ->
-                val on = w in picked
-                Box(
-                    modifier = Modifier
-                        .background(if (on) BlueAccent else BgCard, RoundedCornerShape(16.dp))
-                        .clickable { if (on) picked.remove(w) else picked.add(w) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) { Text(w, color = if (on) BgPage else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                val ans = answered[w]
+                val clip = clips[w]
+                Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(w, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (clip != null && recorder.heardSomething) {
+                            Text("▶ Oír", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.background(BlueAccent, RoundedCornerShape(50)).clickable { play(clip) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                        listOf(true to "Sí me trabé", false to "No").forEach { (v, txt) ->
+                            val sel = ans == v
+                            Text(txt, color = if (sel) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.background(if (sel) BlueAccent else androidx.compose.ui.graphics.Color(0x22FFFFFF), RoundedCornerShape(50)).clickable { label(w, v) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                        }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(24.dp))
