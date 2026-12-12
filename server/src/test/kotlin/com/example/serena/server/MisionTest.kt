@@ -38,6 +38,11 @@ class MisionTest {
     }
 
     @Test
+    fun `el nivel 0 es con la familia`() {
+        assertTrue(MisionesClaude.mensajeMision(PedidoDeMision(0)).contains("familia"))
+    }
+
+    @Test
     fun `limpiar quita palabras que no estan en el texto`() {
         assertNull(MisionesClaude.limpiarMision(MisionDeClaude(" ")))
         val m = MisionesClaude.limpiarMision(MisionDeClaude("Pide un  café en la tienda.", listOf("café", "perro", "Tienda")))!!
@@ -47,7 +52,7 @@ class MisionTest {
 
     @Test
     fun `el mensaje lleva nivel, meta y palabras`() {
-        val t = MisionesClaude.mensajeMision(PedidoDeMision(1, "Llamadas", listOf("pizza"), listOf("Llama a una tienda")))
+        val t = MisionesClaude.mensajeMision(PedidoDeMision(2, "Llamadas", listOf("pizza"), listOf("Llama a una tienda")))
         assertTrue(t.contains("MEDIA") && t.contains("Llamadas") && t.contains("pizza") && t.contains("Llama a una tienda"))
     }
 }

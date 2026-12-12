@@ -9,7 +9,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
 
-/** La app pide una misión de la vida real. nivel: 0 fácil (tienda), 1 media (llamada), 2 difícil (desconocido o grupo). */
+/** La app pide una misión de la vida real. nivel: 0 muy fácil (familia), 1 fácil (tienda), 2 media (llamada), 3 difícil (desconocido o grupo). */
 @Serializable
 data class PedidoDeMision(
     val nivel: Int = 0,
@@ -96,13 +96,14 @@ class MisionesClaude(
 
     companion object {
         val NIVELES = listOf(
+            "MUY FÁCIL: con la familia o alguien de mucha confianza (en persona o por teléfono). Contar algo del día, preguntarle cómo le fue, pedirle algo en casa. Nada con desconocidos.",
             "FÁCIL: en una tienda, panadería o cafetería, frente a frente. Pedir algo, preguntar un precio o por un producto.",
             "MEDIA: una llamada por teléfono corta a un negocio o servicio real. Preguntar un horario, un precio, si tienen algo, o pedir una cita.",
             "DIFÍCIL: hablar con un desconocido en la calle o hablar en un grupo. Preguntar una dirección, la hora, opinar o contar algo en grupo."
         )
 
         fun mensajeMision(p: PedidoDeMision) = buildString {
-            appendLine("Nivel ${NIVELES[p.nivel.coerceIn(0, 2)]}")
+            appendLine("Nivel ${NIVELES[p.nivel.coerceIn(0, NIVELES.lastIndex)]}")
             if (p.meta.isNotBlank()) appendLine("Meta de la persona: ${p.meta.take(80)}.")
             if (p.palabras.isNotEmpty()) appendLine("Sus palabras difíciles: ${p.palabras.take(8).joinToString(", ") { it.take(30) }}. Usa una o dos de estas, u otras que empiecen con los mismos sonidos.")
             else appendLine("Sus sonidos difíciles: K, P y T al inicio de palabra.")

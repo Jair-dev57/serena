@@ -28,7 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -98,13 +100,15 @@ private fun missionText(text: String, words: List<String>) = buildAnnotatedStrin
 }
 
 @Composable
-private fun LevelDots(level: Int) {
+private fun LevelDots(level: Int, showName: Boolean = true) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        repeat(3) { i ->
+        repeat(Missions.LEVELS.size) { i ->
             Box(Modifier.padding(end = 4.dp).size(7.dp).background(if (i <= level) Gold else BgCardIcon, CircleShape))
         }
-        Spacer(Modifier.width(2.dp))
-        Text(Missions.LEVELS[level], color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (showName) {
+            Spacer(Modifier.width(2.dp))
+            Text(Missions.LEVELS[level], color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -163,11 +167,20 @@ fun MissionCard(onStart: () -> Unit, onOpenPlant: () -> Unit) {
             PillButton("Volver", Modifier.fillMaxWidth()) { cantToday = false }
             return@Column
         }
+        // Arriba: título, nivel en puntitos y la planta de Seri (hojas)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Misión de hoy", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            if (status == "descanso") Text("Descanso", color = TextSecondary, fontSize = 12.sp) else LevelDots(level)
+            if (status != "descanso") LevelDots(level, showName = false)
+            Spacer(Modifier.width(10.dp))
+            Row(
+                Modifier.clickable { onOpenPlant() }.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Filled.Eco, contentDescription = "La planta de Seri", tint = BlueAccent, modifier = Modifier.size(16.dp))
+                Text(" $leaves", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         if (status == "descanso") {
             Text("Hoy descansas. Mañana sigue.", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
@@ -175,46 +188,39 @@ fun MissionCard(onStart: () -> Unit, onOpenPlant: () -> Unit) {
             return@Column
         }
         val m = mission
-        Column(Modifier.graphicsAlpha(alpha)) {
-            if (m != null) Text(missionText(m.text, m.words), color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 24.sp)
+        Box(Modifier.graphicsAlpha(alpha)) {
+            if (m != null) Text(missionText(m.text, m.words), color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 25.sp)
             else Text("Seri está eligiendo tu misión…", color = TextSecondary, fontSize = 16.sp)
-            if (m != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (listOf("Para ti", Missions.THEMES[level]) + listOfNotNull(m.words.take(3).joinToString(" · ").ifBlank { null })).forEach {
-                        Text(it, color = Color(0xFFC9B27A), fontSize = 12.sp,
-                            modifier = Modifier.background(Color(0xFF221D10), RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 2.dp))
-                    }
-                }
-            }
         }
         Spacer(Modifier.height(14.dp))
         if (status == "hecha") {
-            Text("Hecha hoy ✓ · está en tu diario", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            PillButton("Ver la planta de Seri", Modifier.fillMaxWidth(), primary = true) { onOpenPlant() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Hecha hoy ✓", color = BlueAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                PillButton("Ver la planta", primary = true) { onOpenPlant() }
+            }
         } else {
-            PillButton("Empezar", Modifier.fillMaxWidth(), primary = true, enabled = m != null) { onStart() }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(if (changes > 0) "↻ Cambiar ($changes)" else "Sin cambios hoy", Modifier.weight(1f), enabled = changes > 0 && !flipping && m != null) {
-                    flipping = true
-                    scope.launch {
-                        delay(250)
-                        Missions.change(context)?.let { mission = it }
-                        changes = Missions.changesLeft(context)
-                        flipping = false
-                    }
+            // Una sola fila: Empezar, cambiar (icono) y "Hoy no"
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillButton("Empezar", Modifier.weight(1f), primary = true, enabled = m != null) { onStart() }
+                Box(
+                    Modifier.size(48.dp).border(1.dp, BgCardIcon, CircleShape)
+                        .clickable(enabled = changes > 0 && !flipping && m != null) {
+                            flipping = true
+                            scope.launch {
+                                delay(250)
+                                Missions.change(context)?.let { mission = it }
+                                changes = Missions.changesLeft(context)
+                                flipping = false
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Cambiar misión ($changes)", tint = if (changes > 0) TextPrimary else BgCardIcon, modifier = Modifier.size(22.dp))
                 }
-                PillButton("Hoy no puedo", Modifier.weight(1f)) { cantToday = true }
+                Text("Hoy no", color = TextSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { cantToday = true }.padding(horizontal = 6.dp, vertical = 14.dp))
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "La planta de Seri · $leaves ${if (leaves == 1) "hoja" else "hojas"}  ›",
-            color = TextSecondary, fontSize = 13.sp,
-            modifier = Modifier.fillMaxWidth().clickable { onOpenPlant() }.padding(vertical = 6.dp), textAlign = TextAlign.Center
-        )
     }
 }
 
@@ -553,7 +559,7 @@ private fun DoneStep(missionText: String, before: Int, after: Int, told: Boolean
         val r = result
         when {
             r != null && r.leveledUp -> Text("Subes a ${Missions.LEVELS[r.newLevel]}: ${Missions.THEMES[r.newLevel]}", color = Gold, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-            r != null && r.newLevel < 2 -> {
+            r != null && r.newLevel < Missions.MAX_LEVEL -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     repeat(Missions.TO_LEVEL_UP) { i -> Box(Modifier.padding(end = 6.dp).size(10.dp).background(if (i < r.progress) Gold else BgCardIcon, CircleShape)) }
                     Text("${r.progress} de ${Missions.TO_LEVEL_UP} para ${Missions.LEVELS[r.newLevel + 1]}", color = TextSecondary, fontSize = 14.sp)
@@ -708,7 +714,7 @@ fun SeriPlantScreen(onBack: () -> Unit) {
                     Text(when { i == level -> "Aquí estás"; i < level -> "Superado"; else -> "Próximo" }, color = if (i == level) BlueAccent else TextSecondary, fontSize = 12.sp)
                 }
                 Text(Missions.LEVEL_DESC[i], color = TextSecondary, fontSize = 13.sp)
-                if (i == level && level < 2) Text("$progress de ${Missions.TO_LEVEL_UP} para subir", color = Gold, fontSize = 12.sp)
+                if (i == level && level < Missions.MAX_LEVEL) Text("$progress de ${Missions.TO_LEVEL_UP} para subir", color = Gold, fontSize = 12.sp)
             }
         }
         Text("Subes con 3 misiones de 6 o más, contadas a Seri. Bajas cuando quieras.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
@@ -832,7 +838,7 @@ fun MissionHistoryCard() {
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(BgPage.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (e.rest) "Descanso" else e.text, color = if (e.rest) TextSecondary else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(date + (if (!e.rest) " · ${Missions.LEVELS[e.level.coerceIn(0, 2)]}" else "") + (if (e.stuck.isNotBlank()) " · ${e.stuck}" else ""), color = TextSecondary, fontSize = 12.sp)
+                    Text(date + (if (!e.rest) " · ${Missions.LEVELS[e.level.coerceIn(0, Missions.MAX_LEVEL)]}" else "") + (if (e.stuck.isNotBlank()) " · ${e.stuck}" else ""), color = TextSecondary, fontSize = 12.sp)
                 }
                 if (!e.rest) Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = scaleColor(e.before))) { append("${e.before}") }

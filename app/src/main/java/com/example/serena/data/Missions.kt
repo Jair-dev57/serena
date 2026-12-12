@@ -12,7 +12,7 @@ import java.time.LocalDate
 /**
  * Misión de hoy: una cosa de la vida real para hacer hablando con alguien.
  *
- * - Tres niveles: 0 Fácil (tienda), 1 Media (llamada), 2 Difícil (desconocido o grupo).
+ * - Cuatro niveles: 0 Muy fácil (familia y gente de confianza), 1 Fácil (tienda), 2 Media (llamada), 3 Difícil (desconocido o grupo).
  *   Subes con 3 misiones en las que te fue 6 o más y que le contaste a Seri. Bajas cuando quieras.
  * - Claude la escribe en el servidor con tu meta, tu nivel y tus palabras difíciles; sin servidor se usa una de la lista.
  * - Cada misión hecha le da una hoja nueva a la planta de Seri (florece con 15).
@@ -25,16 +25,18 @@ object Missions {
     const val TO_LEVEL_UP = 3
     const val FLOWER_AT = 15
 
-    val LEVELS = listOf("Fácil", "Media", "Difícil")
-    val THEMES = listOf("Tienda", "Llamada", "Desconocido")
+    val LEVELS = listOf("Muy fácil", "Fácil", "Media", "Difícil")
+    val THEMES = listOf("Familia", "Tienda", "Llamada", "Desconocido")
+    val MAX_LEVEL = 3
     val LEVEL_DESC = listOf(
+        "Hablar con tu familia o alguien de confianza.",
         "Pedir algo, preguntar un precio.",
         "Llamar a pedir información o una cita.",
         "Preguntar a alguien en la calle, hablar en grupo."
     )
 
     /** Situaciones de Conversar que se abren al subir de nivel (título del rol, nivel que lo abre). */
-    val UNLOCKS = listOf("Reclamar en una tienda" to 1, "Opinar en un grupo" to 2)
+    val UNLOCKS = listOf("Reclamar en una tienda" to 2, "Opinar en un grupo" to 3)
 
     data class Mission(val text: String, val words: List<String>)
 
@@ -51,6 +53,14 @@ object Missions {
 
     // Misiones de respaldo (sin servidor). Las palabras subrayadas empiezan con K, P o T.
     private val fallback = listOf(
+        listOf(
+            Mission("Llama a alguien de confianza y cuéntale qué almorzaste.", listOf("cuéntale", "qué")),
+            Mission("Pregúntale a alguien de tu casa cómo le fue hoy.", listOf("cómo", "casa")),
+            Mission("Cuéntale a tu familia una película que te gustó.", listOf("cuéntale", "película")),
+            Mission("Pídele a alguien de tu casa que te pase algo en la mesa.", listOf("pídele", "pase")),
+            Mission("Llama a un amigo y pregúntale qué planes tiene.", listOf("pregúntale", "planes", "tiene")),
+            Mission("En la comida, cuenta algo que te pasó hoy.", listOf("cuenta", "pasó"))
+        ),
         listOf(
             Mission("Pide un café y un pan en la tienda.", listOf("café", "pan", "tienda")),
             Mission("Pregunta cuánto cuesta algo en la caja.", listOf("cuánto", "cuesta", "caja")),
@@ -78,7 +88,7 @@ object Missions {
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun today() = LocalDate.now().toString()
 
-    fun level(c: Context) = prefs(c).getInt("nivel", 0).coerceIn(0, 2)
+    fun level(c: Context) = prefs(c).getInt("nivel", 0).coerceIn(0, MAX_LEVEL)
     fun progress(c: Context) = prefs(c).getInt("avance", 0)
     fun leaves(c: Context) = prefs(c).getInt("hojas", 0)
 
@@ -91,6 +101,8 @@ object Missions {
     /** La misión de hoy si ya está elegida. */
     fun current(c: Context): Mission? {
         val p = prefs(c)
+        // Versión 2: se agregó el nivel Familia; la misión guardada con los niveles viejos se vuelve a elegir
+        if (p.getInt("version", 1) < 2) p.edit().putInt("version", 2).remove("misionFecha").putInt("nivel", 0).putInt("avance", 0).apply()
         if (p.getString("misionFecha", "") != today()) return null
         val text = p.getString("mision", "") ?: ""
         if (text.isBlank()) return null
@@ -134,7 +146,7 @@ object Missions {
 
     /** El nivel de la misión de hoy (puede ser uno menos si pediste una más fácil). */
     fun todayLevel(c: Context): Int =
-        if (prefs(c).getString("misionFecha", "") == today()) prefs(c).getInt("nivelHoy", level(c)).coerceIn(0, 2) else level(c)
+        if (prefs(c).getString("misionFecha", "") == today()) prefs(c).getInt("nivelHoy", level(c)).coerceIn(0, MAX_LEVEL) else level(c)
 
     fun rest(c: Context) {
         prefs(c).edit().putString("estadoFecha", today()).putString("estado", "descanso").apply()
@@ -158,7 +170,7 @@ object Missions {
         var adv = progress(c)
         var up = false
         // Solo cuenta para subir si fue en tu nivel, te fue 6 o más y se lo contaste a Seri
-        if (after >= 6 && told && doneLevel == lvl && lvl < 2) {
+        if (after >= 6 && told && doneLevel == lvl && lvl < MAX_LEVEL) {
             adv += 1
             if (adv >= TO_LEVEL_UP) { lvl += 1; adv = 0; up = true }
         }
@@ -256,6 +268,6 @@ object Missions {
     suspend fun question(c: Context, mission: String, told: String): String = withContext(Dispatchers.IO) {
         post(c, "/api/mision/pregunta", JSONObject().put("mision", mission).put("relato", told))
             ?.optString("texto")?.takeIf { it.isNotBlank() }
-            ?: listOf("¿Qué te respondió la persona?", "¿Qué te dijeron al contestar?", "¿Cómo reaccionó la persona?")[todayLevel(c)]
+            ?: listOf("¿Qué te dijo?", "¿Qué te respondió la persona?", "¿Qué te dijeron al contestar?", "¿Cómo reaccionó la persona?")[todayLevel(c)]
     }
 }
