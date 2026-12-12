@@ -376,12 +376,20 @@ fun HardWordsCard() {
                 color = BlueAccent, fontSize = 12.sp
             )
         }
-        var recording by remember { mutableStateOf(false) }
+        var recording by remember { mutableStateOf(0) } // 0 cerrado, 1 de a una, 2 mezcladas
         if (words.isNotEmpty()) {
-            Text("🎙 Grabar mis palabras (para entrenar)", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { recording = true }.padding(vertical = 4.dp))
+            Text("🎙 Grabar mis palabras de a una", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { recording = 1 }.padding(vertical = 4.dp))
+            Text("🎙 Grabar mezcladas, de a tres y rápido (más difícil)", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { recording = 2 }.padding(vertical = 4.dp))
         }
-        if (recording) WordRecorderDialog(words.map { it.first }) { recording = false; words = com.example.serena.data.HardWords.all(context) }
+        if (recording != 0) {
+            val prompts = remember(recording) {
+                val ws = words.map { it.first }
+                if (recording == 2) ws.shuffled().chunked(3).filter { it.size >= 2 }.map { it.joinToString(" · ") } else ws
+            }
+            WordRecorderDialog(prompts, mixed = recording == 2) { recording = 0; words = com.example.serena.data.HardWords.all(context) }
+        }
         // Lista para confirmar: tocas las que de verdad te cuestan y se agregan
         var open by remember { mutableStateOf(false) }
         Text(

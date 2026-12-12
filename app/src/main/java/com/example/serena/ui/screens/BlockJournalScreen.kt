@@ -112,35 +112,8 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
                     )
                 }
             }
-            if (summaries.isNotEmpty()) {
-                item { Text("Palabras que más te cuestan", color = TextSecondary, fontSize = 13.sp) }
-                items(summaries.take(5)) { summary ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(20.dp))
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("\"${summary.word}\"", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                            Text(
-                                "${summary.count} ${if (summary.count == 1) "vez" else "veces"} - ${summary.mostCommonSituation}",
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(intensityColor(summary.latestIntensity), shape = RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text(summary.latestIntensity.label, color = BgPage, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
+            // Una sola sección de palabras difíciles (las tuyas, con patrón y grabación)
+            item { HardWordsCard() }
             val notes = entries.filter { it.note.isNotBlank() }.sortedByDescending { it.createdAt }
             if (notes.isNotEmpty()) {
                 item { Spacer(modifier = Modifier.height(6.dp)); Text("Mis notas", color = TextSecondary, fontSize = 13.sp) }

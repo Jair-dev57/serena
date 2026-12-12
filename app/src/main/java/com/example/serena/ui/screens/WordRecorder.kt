@@ -35,7 +35,7 @@ private enum class WrState { LISTO, GRABANDO, ETIQUETAR }
  * No usa el reconocimiento de voz, así que no se pelea por el micrófono.
  */
 @Composable
-fun WordRecorderDialog(words: List<String>, onClose: () -> Unit) {
+fun WordRecorderDialog(words: List<String>, mixed: Boolean = false, onClose: () -> Unit) {
     val context = LocalContext.current
     var hasMic by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasMic = it }
@@ -81,9 +81,9 @@ fun WordRecorderDialog(words: List<String>, onClose: () -> Unit) {
                 WrButton("Terminar", BlueAccent) { onClose() }
             } else {
                 val word = words[index]
-                Text("Di la palabra", color = TextSecondary, fontSize = 14.sp)
+                Text(if (mixed) "Di las tres seguidas, rápido, como en una frase" else "Di la palabra", color = TextSecondary, fontSize = 14.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(10.dp))
-                Text(word, color = TextPrimary, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                Text(word, color = TextPrimary, fontSize = if (mixed) 30.sp else 40.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(10.dp))
                 Text("Dila de forma natural, como si hablaras con alguien. Si te trabas, no la corrijas.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
                 error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = OrangeStreak, fontSize = 13.sp, textAlign = TextAlign.Center) }
