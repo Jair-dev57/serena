@@ -51,8 +51,8 @@ fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
         // Espera un momento a que se guarde la práctica de hoy, para contarla en la racha
         delay(600)
         val sessions = AppDatabase.getInstance(context).practiceSessionDao().getAll()
-        streak = ProgressCalculator.getStreakDays(sessions)
         val growth = ProgressCalculator.seriGrowth(sessions)
+        streak = growth.days
         surprise = com.example.serena.ui.components.SeriEvents.pending(context, SeriStage.forDays(growth.days), growth.dead) != null
     }
 
@@ -111,7 +111,7 @@ fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
                     Box(modifier = Modifier.size(10.dp).background(OrangeStreak, CircleShape))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        if (days == 1) "1 día de racha" else "$days días seguidos",
+                        if (days == 1) "1 día de práctica" else "$days días de práctica",
                         color = OrangeStreak,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold

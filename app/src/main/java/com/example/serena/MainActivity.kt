@@ -157,10 +157,21 @@ class MainActivity : ComponentActivity() {
             // Mensaje del servidor sobre tus niveles, para la pantalla de fiesta
             var celebrationMessage by remember { mutableStateOf<String?>(null) }
 
+            // Fuego: al terminar el primer ejercicio del día, Seri enciende el fuego y suben los días (de, a)
+            var fireScene by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+            suspend fun isFirstPracticeToday(): Boolean =
+                db.practiceSessionDao().exerciseIdsPracticedSince(ProgressCalculator.startOfDay()).isEmpty()
+            fun showFireIfNew(first: Boolean, before: Int) {
+                val after = seriGrowth?.days ?: before
+                if (first) fireScene = before to after
+            }
+
             // Guarda practicas sin autoevaluacion (ejercicios intermedios de la sesion)
             fun savePractices(list: List<ExerciseEntity>) {
                 if (list.isEmpty()) return
                 scope.launch {
+                    val first = isFirstPracticeToday()
+                    val before = seriGrowth?.days ?: 0
                     list.forEach { ex ->
                         db.practiceSessionDao().insert(
                             PracticeSessionEntity(
@@ -171,6 +182,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     reload()
+                    showFireIfNew(first, before)
                 }
             }
 
@@ -188,15 +200,6 @@ class MainActivity : ComponentActivity() {
 
             val onExerciseFinish: (ExerciseEntity?) -> Unit = { reported ->
                 val finished = reported
-                if (reported == null) {
-                    // Aviso pequeno y una vibracion corta: no cuenta para la racha
-                    android.widget.Toast.makeText(
-                        applicationContext,
-                        "Saliste a la mitad: no se contará tu racha",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
-                    hapticView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                }
                 if (finished == null) situationInProgress = null
                 goBack()
                 if (!inDailySession) {
@@ -208,7 +211,8 @@ class MainActivity : ComponentActivity() {
                     dailyQueue = emptyList()
                     inDailySession = false
                 } else if (dailyQueue.isNotEmpty()) {
-                    dailyDone.add(finished)
+                    // Cuenta ya: al terminar un ejercicio sube tu día, aunque cierres después
+                    savePractices(listOf(finished))
                     val next = dailyQueue.first()
                     dailyQueue = dailyQueue.drop(1)
                     open(next)
@@ -242,6 +246,8 @@ class MainActivity : ComponentActivity() {
                 val situationTitle = situationInProgress
                 situationInProgress = null
                 scope.launch {
+                    val firstToday = isFirstPracticeToday()
+                    val daysBefore = seriGrowth?.days ?: 0
                     // Ensayo de una situacion: queda una nota en el diario con como te sentiste
                     if (situationTitle != null && answer != null) {
                         db.blockEntryDao().insert(
@@ -274,6 +280,7 @@ class MainActivity : ComponentActivity() {
                         ReminderScheduler.scheduleNext(applicationContext)
                     }
                     reload()
+                    showFireIfNew(firstToday, daysBefore)
                 }
             }
 
@@ -470,7 +477,7 @@ class MainActivity : ComponentActivity() {
                                         user = user,
                                         onOpenProfile = { selectedTab = 3 },
                                             exercises = exercises,
-                                        streakDays = com.example.serena.data.ProgressCalculator.getStreakDays(sessions),
+                                        streakDays = seriGrowth?.days ?: 0,
                                         dailySession = dailySession?.first,
                                         sessionSource = dailySession?.second,
                                         serverUrl = serverUrl,
@@ -551,6 +558,9 @@ class MainActivity : ComponentActivity() {
                 }
                 // Si Seri no puede hablar, lo que iba a decir sale escrito abajo, encima de cualquier pantalla
                 com.example.serena.ui.components.SeriCaption()
+                fireScene?.let { (from, to) ->
+                    com.example.serena.ui.components.FireScene(from = from, to = to, onDone = { fireScene = null })
+                }
             }
             }
         }
