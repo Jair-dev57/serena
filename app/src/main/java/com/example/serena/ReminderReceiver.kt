@@ -33,16 +33,26 @@ class ReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    /** Avisos de Seri: más urgentes mientras más días pasan sin practicar. */
-    private fun messageFor(daysSince: Int?): Pair<String, String> = when {
-        daysSince == null || daysSince <= 2 -> "Hora de practicar" to "Seri te espera: 5 minutos y sigue creciendo."
-        daysSince <= 4 -> "Seri te extraña" to "Llevas $daysSince días sin practicar. 5 minutos y vuelve a estar fuerte."
-        daysSince <= 8 -> "Seri se está debilitando" to "$daysSince días sin practicar. Si llegan a 10, se queda dormido."
-        daysSince == 9 -> "Mañana Seri se queda dormido" to "Practica hoy para que no vuelva a ser Brote."
-        else -> "Seri está dormido" to "Despiértalo con una práctica corta."
-    }
+    companion object {
+        /** Frases tranquilas: invitan sin culpa ni amenazas. */
+        private val calm = listOf(
+            "Unos minutos para tu voz" to "Seri te espera cuando quieras.",
+            "Respira y practica" to "Cinco minutos bastan hoy.",
+            "Tu momento de calma" to "Practica a tu ritmo, sin prisa.",
+            "Hola de Seri" to "¿Practicamos un ratito juntos?"
+        )
 
-    private fun showNotification(context: Context, title: String, text: String) {
+        fun messageFor(daysSince: Int?): Pair<String, String> = when {
+            daysSince != null && daysSince >= 3 -> "Seri te guardó un lugar" to "Volver es fácil: empieza con algo corto."
+            else -> calm[java.time.LocalDate.now().dayOfYear % calm.size]
+        }
+
+        /** Para el botón "Probar" de Configuración: muestra el aviso ya mismo. */
+        fun showNow(context: Context) {
+            showNotification(context, calm[0].first, calm[0].second)
+        }
+
+        private fun showNotification(context: Context, title: String, text: String) {
         val channelId = "serena_reminders"
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
@@ -73,4 +83,5 @@ class ReminderReceiver : BroadcastReceiver() {
 
         notificationManager.notify(1, notification)
     }
+}
 }

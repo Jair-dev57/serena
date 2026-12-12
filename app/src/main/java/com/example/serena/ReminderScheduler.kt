@@ -10,6 +10,19 @@ import java.util.Calendar
 object ReminderScheduler {
 
     private const val REQUEST_CODE = 100
+    private const val PREFS = "serena_recordatorio"
+
+    /** Días en que quiere el aviso (Calendar.SUNDAY=1 ... SATURDAY=7). Por defecto, todos. */
+    val ALL_DAYS = (1..7).toSet()
+
+    fun days(context: Context): Set<Int> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getStringSet("dias", null)?.mapNotNull { it.toIntOrNull() }?.toSet() ?: ALL_DAYS
+
+    fun setDays(context: Context, days: Set<Int>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putStringSet("dias", days.map { it.toString() }.toSet()).apply()
+    }
 
     private fun hasPracticedToday(sessions: List<PracticeSessionEntity>): Boolean {
         val today = Calendar.getInstance()
@@ -38,8 +51,14 @@ object ReminderScheduler {
         val targetHour = hour ?: prefs?.reminderHour ?: 20
         val targetMinute = minute ?: prefs?.reminderMinute ?: 0
 
-        val triggerAt = AlarmHelper.nextTime(targetHour, targetMinute, skipToday = hasPracticedToday(sessions))
-        AlarmHelper.set(context, triggerAt, pendingIntent(context))
+        val chosen = days(context)
+        if (chosen.isEmpty()) { cancel(context); return }
+        // Si ya practicó hoy no se avisa hoy; luego se salta a uno de los días elegidos
+        val target = Calendar.getInstance().apply {
+            timeInMillis = AlarmHelper.nextTime(targetHour, targetMinute, skipToday = hasPracticedToday(sessions))
+        }
+        repeat(7) { if (target.get(Calendar.DAY_OF_WEEK) !in chosen) target.add(Calendar.DAY_OF_YEAR, 1) }
+        AlarmHelper.set(context, target.timeInMillis, pendingIntent(context))
     }
 
     /** Formato 12 h en espanol, ej. "8:00 p. m." */

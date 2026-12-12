@@ -305,6 +305,47 @@ fun ProfileScreen(
             }
         }
 
+        SectionTitle("Recordatorios")
+        SectionCard {
+            ToggleRow(Icons.Filled.Notifications, "Recordarme practicar", "Un aviso tranquilo, sin presión", prefs.remindersEnabled) {
+                onRemindersToggle(it)
+            }
+            if (prefs.remindersEnabled) {
+                RowSpacer()
+                ActionRow(Icons.Filled.Schedule, "Hora", ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)) {
+                    timePickerFor = "reminder"
+                }
+                RowSpacer()
+                // Días de la semana: toca para quitar o poner
+                var days by remember { mutableStateOf(ReminderScheduler.days(context)) }
+                Text("Días", color = TextSecondary, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    // Calendar: lunes=2 ... sábado=7, domingo=1
+                    listOf(2 to "L", 3 to "M", 4 to "X", 5 to "J", 6 to "V", 7 to "S", 1 to "D").forEach { (day, label) ->
+                        val on = day in days
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(if (on) BlueAccent else BgCardIcon, CircleShape)
+                                .clickable {
+                                    days = if (on) days - day else days + day
+                                    ReminderScheduler.setDays(context, days)
+                                    scope.launch { ReminderScheduler.scheduleNext(context) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, color = if (on) BgPage else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                RowSpacer()
+                ActionRow(Icons.Filled.Notifications, "Probar el aviso", "Te llega uno ahora para ver cómo se ve") {
+                    withNotificationPermission { com.example.serena.ReminderReceiver.showNow(context) }
+                }
+            }
+        }
+
         SectionTitle("Apariencia")
         SectionCard {
             ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", !prefs.darkModeEnabled) {
