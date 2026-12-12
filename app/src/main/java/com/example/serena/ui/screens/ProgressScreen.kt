@@ -339,102 +339,93 @@ private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int,
 }
 
 
-/** Mis palabras difíciles: tus palabras, tu patrón, agregar más y grabar para entrenar (se usan en los ejercicios). */
+/** Mis palabras difíciles: resumen corto en el diario; ver, quitar y agregar se hace en una pantalla aparte. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun HardWordsCard() {
     val context = LocalContext.current
     var words by remember { mutableStateOf(com.example.serena.data.HardWords.all(context)) }
-    var showAll by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var pickRecord by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf(0) } // 0 cerrado, 1 de a una, 2 mezcladas
+    val pattern = com.example.serena.data.HardWords.pattern(context).take(3)
     Column(
         modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(24.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // 1. Tus palabras
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Mis palabras difíciles", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("${words.size}", color = TextSecondary, fontSize = 13.sp)
-        }
-        if (words.isEmpty()) {
-            Text("Aún no tienes. Toca \"Agregar\" y elige las que te cuestan.", color = TextSecondary, fontSize = 13.sp)
-        } else {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                (if (showAll) words else words.take(12)).forEach { (w, n) ->
-                    Box(
-                        modifier = Modifier
-                            .background(BgCardIcon, RoundedCornerShape(14.dp))
-                            .clickable {
-                                com.example.serena.data.HardWords.remove(context, w)
-                                words = com.example.serena.data.HardWords.all(context)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) { Text(if (n > 1) "$w · $n" else w, color = TextPrimary, fontSize = 14.sp) }
-                }
-            }
-            if (words.size > 12) {
-                Text(if (showAll) "Ver menos" else "Ver las ${words.size}", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { showAll = !showAll })
-            }
-            Text("Toca una palabra para quitarla.", color = TextSecondary, fontSize = 11.sp)
-            val pattern = com.example.serena.data.HardWords.pattern(context).take(4)
-            if (words.size >= 5 && pattern.isNotEmpty()) {
-                Text("Tu patrón: " + pattern.joinToString(" · ") { "${it.first} (${it.second})" }, color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        // 2. Agregar más
+        Text("Mis palabras difíciles", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Text(
-            if (open) "Cerrar la lista" else "+ Agregar más palabras",
-            color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable { open = !open }.padding(vertical = 2.dp)
+            if (words.isEmpty()) "Aún no tienes ninguna."
+            else "${words.size} palabras" + if (words.size >= 5 && pattern.isNotEmpty()) " · sobre todo " + pattern.joinToString(", ") { it.first } else "",
+            color = TextSecondary, fontSize = 14.sp
         )
-        if (open) {
-            val have = words.map { it.first }.toSet()
-            SUGGESTED_HARD_WORDS.forEach { (group, list) ->
-                Text(group, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    list.forEach { w ->
-                        val on = com.example.serena.data.HardWords.normalize(w) in have
-                        Box(
-                            modifier = Modifier
-                                .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(14.dp))
-                                .clickable {
-                                    if (on) com.example.serena.data.HardWords.remove(context, w)
-                                    else com.example.serena.data.HardWords.add(context, listOf(w))
-                                    words = com.example.serena.data.HardWords.all(context)
-                                }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) { Text(w, color = if (on) BgPage else TextPrimary, fontSize = 14.sp) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Box(
+                Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(16.dp)).clickable { editing = true }.padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("Ver y agregar", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            if (words.isNotEmpty()) Box(
+                Modifier.weight(1f).background(BlueAccent, RoundedCornerShape(16.dp)).clickable { pickRecord = !pickRecord }.padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("🎙 Grabar", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+        }
+        if (pickRecord) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { recording = 1; pickRecord = false }.padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("De a una", color = TextPrimary, fontSize = 13.sp) }
+                Box(
+                    Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { recording = 2; pickRecord = false }.padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("Mezcladas (más difícil)", color = TextPrimary, fontSize = 13.sp) }
+            }
+        }
+        com.example.serena.ui.components.TrainingCounter(plain = true)
+    }
+
+    if (recording != 0) {
+        val prompts = remember(recording) {
+            val ws = words.map { it.first }
+            if (recording == 2) ws.shuffled().chunked(3).filter { it.size >= 2 }.map { it.joinToString(" · ") } else ws
+        }
+        WordRecorderDialog(prompts, mixed = recording == 2) { recording = 0; words = com.example.serena.data.HardWords.all(context) }
+    }
+
+    if (editing) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { editing = false; words = com.example.serena.data.HardWords.all(context) },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Column(Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mis palabras difíciles", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Listo", color = BlueAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { editing = false; words = com.example.serena.data.HardWords.all(context) }.padding(8.dp))
+                }
+                Text("Toca una palabra para agregarla (azul) o quitarla.", color = TextSecondary, fontSize = 13.sp)
+                val have = words.map { it.first }.toSet()
+                val extras = words.map { it.first }.filter { w -> SUGGESTED_HARD_WORDS.none { g -> g.second.any { com.example.serena.data.HardWords.normalize(it) == w } } }
+                val groups = if (extras.isEmpty()) SUGGESTED_HARD_WORDS else SUGGESTED_HARD_WORDS + ("Otras mías" to extras)
+                groups.forEach { (group, list) ->
+                    Text(group, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        list.forEach { w ->
+                            val on = com.example.serena.data.HardWords.normalize(w) in words.map { it.first }.toSet()
+                            Box(
+                                modifier = Modifier
+                                    .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        if (on) com.example.serena.data.HardWords.remove(context, w)
+                                        else com.example.serena.data.HardWords.add(context, listOf(w))
+                                        words = com.example.serena.data.HardWords.all(context)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) { Text(w, color = if (on) BgPage else TextPrimary, fontSize = 14.sp) }
+                        }
                     }
                 }
             }
-        }
-
-        // 3. Grabar para entrenar
-        if (words.isNotEmpty()) {
-            androidx.compose.material3.HorizontalDivider(color = BgCardIcon)
-            Text("Grabar para entrenar", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            com.example.serena.ui.components.TrainingCounter(plain = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier.weight(1f).background(BlueAccent, RoundedCornerShape(16.dp)).clickable { recording = 1 }.padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("🎙 De a una", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                Box(
-                    Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(16.dp)).clickable { recording = 2 }.padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("🎙 Mezcladas", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-            }
-            Text("Mezcladas: de a tres y rápido, más difícil.", color = TextSecondary, fontSize = 11.sp)
-        }
-        if (recording != 0) {
-            val prompts = remember(recording) {
-                val ws = words.map { it.first }
-                if (recording == 2) ws.shuffled().chunked(3).filter { it.size >= 2 }.map { it.joinToString(" · ") } else ws
-            }
-            WordRecorderDialog(prompts, mixed = recording == 2) { recording = 0; words = com.example.serena.data.HardWords.all(context) }
         }
     }
 }
