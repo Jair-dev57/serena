@@ -45,7 +45,7 @@ class ConversacionTest {
         assertNull(ConversadorClaude.limpiar(RespuestaDeClaude("  "), pedido))
         val largo = ConversadorClaude.limpiar(RespuestaDeClaude("a".repeat(500)), pedido)
         assertNotNull(largo)
-        assertEquals(300, largo.texto.length)
+        assertEquals(280, largo.texto.length)
         assertEquals(false, largo.termina)
         val fin = ConversadorClaude.limpiar(RespuestaDeClaude("Chao"), pedido.copy(respuestasDadas = 6))
         assertEquals(true, fin?.termina)

@@ -36,6 +36,9 @@ object ElevenLabsVoice {
     /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
     @Volatile var quotaResetSec = 0L
         private set
+    /** true si la última frase no se pidió por el presupuesto del día (solo esa va con la voz del teléfono). */
+    @Volatile var savedSkip = false
+        private set
 
     /** auto, el:<id> o google. Si quedó guardada una voz vieja de otra versión, cuenta como auto. */
     fun choice(context: Context): String {
@@ -86,6 +89,7 @@ object ElevenLabsVoice {
     fun fetch(context: Context, text: String, speed: Float, voiceOverride: String? = null, screen: String = "Otro"): Clip? {
         val voice = voiceOverride ?: choice(context)
         if (voice == PHONE) return null
+        savedSkip = false
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val dir = File(context.cacheDir, "voz").apply { mkdirs() }
         val file = File(dir, sha1("$voice|$sp|$text") + ".wav")
@@ -103,8 +107,11 @@ object ElevenLabsVoice {
             val body = JSONObject().put("texto", text).put("voz", voice).put("velocidad", sp.toDouble()).put("pantalla", screen)
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             if (c.responseCode != 200) {
+                val aviso = c.getHeaderField("X-Voz-Aviso")
+                // "ahorro": hoy ya se gastó lo que toca por día; solo esta frase va con el teléfono (las guardadas siguen sonando)
+                if (aviso == "ahorro") { savedSkip = true; return null }
                 failedAt = SystemClock.elapsedRealtime()
-                quotaOut = c.getHeaderField("X-Voz-Aviso") == "cuota"
+                quotaOut = aviso == "cuota"
                 quotaResetSec = c.getHeaderField("X-Voz-Reinicio")?.toLongOrNull() ?: 0L
                 return null
             }
@@ -175,7 +182,12 @@ object ElevenLabsVoice {
         val message: String,
         /** En qué pantallas se fue la cuota este mes (de más a menos). */
         val spending: List<ScreenSpend> = emptyList(),
-        val model: String = ""
+        val model: String = "",
+        val spentToday: Long = 0,
+        val budgetToday: Long = 0,
+        val dailyAverage: Long = 0,
+        /** Hasta cuándo alcanza la cuota a este ritmo (segundos desde 1970); 0 = alcanza hasta el reinicio. */
+        val lastsUntilSec: Long = 0
     )
 
     /** Lo que gastó una pantalla este mes: créditos, frases nuevas y frases repetidas (gratis). */
@@ -212,7 +224,11 @@ object ElevenLabsVoice {
                         ScreenSpend(x.optString("pantalla"), x.optLong("creditos"), x.optInt("nuevas"), x.optInt("repetidas"), x.optLong("ahorrados"))
                     }
                 } ?: emptyList(),
-                model = o.optString("modelo")
+                model = o.optString("modelo"),
+                spentToday = o.optLong("gastadoHoy"),
+                budgetToday = o.optLong("presupuestoHoy"),
+                dailyAverage = o.optLong("promedioDiario"),
+                lastsUntilSec = o.optLong("alcanzaHasta")
             )
         } catch (e: Exception) {
             null

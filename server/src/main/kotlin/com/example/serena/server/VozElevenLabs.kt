@@ -61,7 +61,14 @@ data class EstadoElevenLabs(
     /** En qué pantallas se fue la cuota este mes (de más a menos). */
     val gasto: List<GastoDePantalla> = emptyList(),
     /** Modelo de ElevenLabs que se usa (Flash = medio crédito por letra). */
-    val modelo: String = ""
+    val modelo: String = "",
+    /** Créditos nuevos gastados hoy y lo que "toca" por día para que la cuota llegue al reinicio. */
+    val gastadoHoy: Long = 0,
+    val presupuestoHoy: Long = 0,
+    /** Promedio de créditos por día en este ciclo. */
+    val promedioDiario: Long = 0,
+    /** Hasta cuándo alcanza la cuota a este ritmo (segundos desde 1970); 0 = alcanza hasta el reinicio. */
+    val alcanzaHasta: Long = 0
 )
 
 /**
@@ -93,7 +100,14 @@ class VozElevenLabs(
     private data class UsoLocal(val mes: String = "", val creditos: Long = 0)
 
     @Serializable
-    private data class GastoDelMes(val mes: String = "", val pantallas: Map<String, GastoDePantalla> = emptyMap())
+    private data class GastoDelMes(
+        val mes: String = "",
+        val pantallas: Map<String, GastoDePantalla> = emptyMap(),
+        /** Día de hoy (aaaa-mm-dd), lo gastado hoy y el presupuesto que se fijó al empezar el día. */
+        val dia: String = "",
+        val hoy: Long = 0,
+        val presupuestoHoy: Long = 0
+    )
     private val archivoGasto = File(carpeta, "gasto.json")
 
     // Lo último que dijo ElevenLabs de la cuota (se pregunta como mucho cada 10 minutos)
@@ -119,8 +133,11 @@ class VozElevenLabs(
         return File(carpeta, "$hash.wav")
     }
 
-    /** La velocidad que acepta ElevenLabs (0,7 a 1,2), redondeada para que la caché acierte más. */
-    private fun velocidadEl(v: Double): Double = (Math.round(v.coerceIn(0.7, 1.2) * 20) / 20.0)
+    /**
+     * La velocidad que acepta ElevenLabs (0,7 a 1,2), redondeada de a 0,1: así la misma frase
+     * no se paga dos veces por una diferencia de velocidad que ni se nota.
+     */
+    private fun velocidadEl(v: Double): Double = (Math.round(v.coerceIn(0.7, 1.2) * 10) / 10.0)
 
     /**
      * El audio WAV de [texto] con la voz [vozId] de tu cuenta.
@@ -138,6 +155,8 @@ class VozElevenLabs(
             anotar(pantalla, 0, ahorrado = costo)
             return runCatching { archivo.readBytes() }.getOrNull()
         }
+        // Presupuesto del día: si hoy ya se gastó lo que toca, lo menos importante va con la voz del teléfono
+        if (enAhorro(pantalla)) return null
 
         if (!hayCuota(costo)) {
             if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa la voz del teléfono hasta que se reinicie.")
@@ -244,10 +263,43 @@ class VozElevenLabs(
         if (g.mes == YearMonth.now().toString()) g else GastoDelMes(YearMonth.now().toString())
     }.getOrDefault(GastoDelMes(YearMonth.now().toString()))
 
+    /**
+     * Lo que "toca" gastar por día para que la cuota dure hasta el reinicio: lo que queda dividido
+     * por los días que faltan. Se fija al empezar el día (con un mínimo de 300 créditos).
+     */
+    private fun presupuestoParaHoy(): Long {
+        leerCuota()
+        val queda = (tope() - maxOf(cuotaUsados, usoLocal())).coerceAtLeast(0)
+        return (queda / diasHastaReinicio()).coerceAtLeast(minOf(300L, queda))
+    }
+
+    private fun diasHastaReinicio(): Long {
+        val ahora = System.currentTimeMillis() / 1000
+        return if (cuotaReinicio > ahora) Math.ceil((cuotaReinicio - ahora) / 86400.0).toLong().coerceAtLeast(1)
+        else (YearMonth.now().lengthOfMonth() - java.time.LocalDate.now().dayOfMonth + 1).toLong()
+    }
+
+    /** El día de hoy en el archivo de gasto (si cambió el día, empieza en cero con su presupuesto). */
+    private fun conHoy(g: GastoDelMes): GastoDelMes {
+        val dia = java.time.LocalDate.now().toString()
+        return if (g.dia == dia) g else g.copy(dia = dia, hoy = 0, presupuestoHoy = presupuestoParaHoy())
+    }
+
+    /**
+     * true si esta frase nueva no se debe pedir hoy: ya se gastó el presupuesto del día y la pantalla
+     * es de las que pueden usar la voz del teléfono sin perder mucho. La llamada y los ejercicios
+     * siguen con ElevenLabs hasta 1,5 veces el presupuesto (y siempre hasta el tope del mes).
+     */
+    fun enAhorro(pantalla: String): Boolean {
+        val g = conHoy(gastoDelMes())
+        val limite = if (pantalla in PRIORIDAD) g.presupuestoHoy * 3 / 2 else g.presupuestoHoy
+        return g.presupuestoHoy > 0 && g.hoy >= limite
+    }
+
     /** Suma lo que gastó (o ahorró) una pantalla este mes, en datos/voz-elevenlabs/gasto.json. */
     @Synchronized
     private fun anotar(pantalla: String, creditos: Long, ahorrado: Long) {
-        val g = gastoDelMes()
+        val g = conHoy(gastoDelMes()).let { it.copy(hoy = it.hoy + creditos) }
         val antes = g.pantallas[pantalla] ?: GastoDePantalla(pantalla)
         val ahora = if (creditos > 0) antes.copy(creditos = antes.creditos + creditos, nuevas = antes.nuevas + 1)
         else antes.copy(repetidas = antes.repetidas + 1, ahorrados = antes.ahorrados + ahorrado)
@@ -270,6 +322,14 @@ class VozElevenLabs(
         val guardadas = carpeta.listFiles { f -> f.name.endsWith(".wav") }?.size ?: 0
         val (voces, mensaje) = voces()
         val usados = maxOf(cuotaUsados, usoLocal())
+        val hoy = conHoy(gastoDelMes())
+        // Ritmo: lo gastado en este ciclo dividido por los días que van (un ciclo = ~30 días antes del reinicio)
+        val ahora = System.currentTimeMillis() / 1000
+        val diasQueVan = if (cuotaReinicio > ahora) (30 - (cuotaReinicio - ahora) / 86400).coerceIn(1, 30)
+        else java.time.LocalDate.now().dayOfMonth.toLong()
+        val promedio = usados / diasQueVan
+        val queda = (tope() - usados).coerceAtLeast(0)
+        val alcanza = if (promedio > 0 && queda / promedio < diasHastaReinicio()) ahora + queda / promedio * 86400 else 0L
         return EstadoElevenLabs(
             activa = true,
             usados = usados,
@@ -281,7 +341,11 @@ class VozElevenLabs(
             porDefecto = vozPorDefecto() ?: "",
             mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz del teléfono hasta que se reinicie la cuota." else "" },
             gasto = gasto(),
-            modelo = modelo
+            modelo = modelo,
+            gastadoHoy = hoy.hoy,
+            presupuestoHoy = hoy.presupuestoHoy,
+            promedioDiario = promedio,
+            alcanzaHasta = alcanza
         )
     }
 
@@ -289,6 +353,9 @@ class VozElevenLabs(
     private fun voces(): Pair<List<VozDeCuenta>, String> = VOCES_SERI to ""
 
     companion object {
+        /** Pantallas donde la voz natural importa más: siguen con ElevenLabs un poco más en días de mucho uso. */
+        val PRIORIDAD = setOf("Llamada simulada", "Hablar suave", "Hablar a ritmo", "Leer", "Soltar bloqueo", "Explicaciones", "Probar voces")
+
         /**
          * Las 3 voces que eligió Jair (voces de ElevenLabs, en este orden; la primera es la de siempre).
          * Para cambiar una: reemplaza su id (lo ves en elevenlabs.io > Voices > ... > Copy voice ID).

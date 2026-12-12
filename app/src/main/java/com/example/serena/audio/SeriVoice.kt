@@ -67,6 +67,7 @@ class SeriVoice(context: Context, screen: String = "Otro") {
     private var parts: List<String> = emptyList()
     private var clips = arrayOfNulls<ElevenLabsVoice.Clip>(0)
     private var failedFrom = -1
+    private var phoneOnly = BooleanArray(0)        // frases que hoy van con la voz del teléfono (presupuesto del día)
     private var nextPart = 0
     private var playingPart = false
 
@@ -270,6 +271,7 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         onDone = done
         parts = ElevenLabsVoice.chunks(text)
         clips = arrayOfNulls(parts.size)
+        phoneOnly = BooleanArray(parts.size)
         failedFrom = -1
         nextPart = 0
         playingPart = false
@@ -281,11 +283,15 @@ class SeriVoice(context: Context, screen: String = "Otro") {
             for (i in list.indices) {
                 if (gen != my) return@Thread
                 val clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
+                val saving = clip == null && ElevenLabsVoice.savedSkip
                 main.post {
                     if (gen != my) return@post
-                    if (clip == null) failedFrom = i else clips[i] = clip
+                    if (saving) phoneOnly[i] = true
+                    else if (clip == null) failedFrom = i else clips[i] = clip
                     advance(my)
                 }
+                // Solo esta frase va con el teléfono: las siguientes se siguen pidiendo (las guardadas no gastan)
+                if (saving) continue
                 if (clip == null) {
                     if (ElevenLabsVoice.quotaOut && !quotaWarned) {
                         quotaWarned = true
@@ -305,6 +311,14 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         if (nextPart >= parts.size) { fire(); return }
         val clip = clips[nextPart]
         if (clip != null) { playClip(my, clip, parts[nextPart]); return }
+        if (phoneOnly.getOrElse(nextPart) { false }) {
+            val overall = onDone
+            playingPart = true
+            speakPhone(parts[nextPart]) {
+                if (gen == my) { onDone = overall; playingPart = false; nextPart++; advance(my) }
+            }
+            return
+        }
         if (failedFrom == nextPart) {
             val rest = parts.drop(nextPart).joinToString(" ")
             val cb = onDone

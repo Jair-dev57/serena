@@ -438,6 +438,17 @@ fun ProfileScreen(
                         color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
                     )
                 }
+                // ¿Alcanza la cuota? Hoy vs. lo que toca por día, y hasta cuándo dura a este ritmo
+                if (st.budgetToday > 0) {
+                    val day = java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO"))
+                    val lasts = if (st.lastsUntilSec > 0) "A este ritmo (${fmt.format(st.dailyAverage)} al día) alcanza hasta el ${day.format(java.util.Date(st.lastsUntilSec * 1000))}."
+                    else if (st.resetEpochSec > 0) "A este ritmo alcanza hasta que se reinicie el ${day.format(java.util.Date(st.resetEpochSec * 1000))}."
+                    else "A este ritmo alcanza para todo el mes."
+                    Text(
+                        "Hoy: ${fmt.format(st.spentToday)} de ${fmt.format(st.budgetToday)} que tocan por día. $lasts",
+                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
                 // ¿En qué se va la voz? Lo que gastó cada pantalla este mes (lo cuenta el servidor)
                 if (st.spending.isNotEmpty()) {
                     Text(

@@ -102,7 +102,7 @@ class ConversadorClaude(
 
         /** Recorta lo que Claude devuelva: nada vacio, nada larguisimo. */
         fun limpiar(r: RespuestaDeClaude, p: PedidoDeConversacion): RespuestaDeSeri? {
-            val texto = if (p.modo == "llamada") recortarLlamada(r.texto) else r.texto.trim().take(300)
+            val texto = if (p.modo == "llamada") recortarLlamada(r.texto) else recortarLlamada(r.texto, maxLetras = 220).ifBlank { r.texto.trim().take(300) }
             if (texto.isBlank()) return null
             return RespuestaDeSeri(texto, r.termina || p.respuestasDadas >= p.maxRespuestas)
         }
@@ -111,15 +111,15 @@ class ConversadorClaude(
          * En la llamada cada letra que dice Seri gasta voz de ElevenLabs: como mucho 2 frases y ~160 letras.
          * Se corta en un final de frase para que no quede a medias.
          */
-        fun recortarLlamada(t: String): String {
+        fun recortarLlamada(t: String, maxLetras: Int = 160): String {
             val frases = t.trim().split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
             var out = ""
             for (f in frases.take(2)) {
                 val junto = if (out.isEmpty()) f else "$out $f"
-                if (junto.length > 160 && out.isNotEmpty()) break
+                if (junto.length > maxLetras && out.isNotEmpty()) break
                 out = junto
             }
-            return out.take(200)
+            return out.take(maxLetras + 60)
         }
 
         const val LARGO_LLAMADA = "Llamada: una o dos frases cortas, máximo 20 palabras en total. Una sola idea por turno."
