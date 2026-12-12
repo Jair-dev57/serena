@@ -374,23 +374,31 @@ fun HardWordsCard() {
                 }
             }
         }
-        if (pickRecord) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { recording = 1; pickRecord = false }.padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("De a una", color = TextPrimary, fontSize = 13.sp) }
-                Box(
-                    Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { recording = 2; pickRecord = false }.padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) { Text("Mezcladas (más difícil)", color = TextPrimary, fontSize = 13.sp) }
-            }
-            Box(
-                Modifier.fillMaxWidth().background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { recording = 3; pickRecord = false }.padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) { Text("Frases completas", color = TextPrimary, fontSize = 13.sp) }
-        }
         com.example.serena.ui.components.TrainingCounter(plain = true)
+    }
+
+    if (pickRecord) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { pickRecord = false }) {
+            Column(
+                Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(24.dp)).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("¿Cómo quieres grabar?", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                listOf(
+                    Triple(1, "De a una", "Una palabra a la vez. Lo más fácil."),
+                    Triple(2, "Mezcladas", "Tres palabras seguidas y rápido."),
+                    Triple(3, "Frases completas", "Frases de la vida real. Lo más difícil.")
+                ).forEach { (mode, title, desc) ->
+                    Column(
+                        Modifier.fillMaxWidth().background(BgCardIcon, RoundedCornerShape(16.dp))
+                            .clickable { recording = mode; pickRecord = false }.padding(14.dp)
+                    ) {
+                        Text(title, color = BlueAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(desc, color = TextSecondary, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
     }
 
     if (recording != 0) {
