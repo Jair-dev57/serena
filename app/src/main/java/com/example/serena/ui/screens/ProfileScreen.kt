@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.DropdownMenu
@@ -111,6 +112,7 @@ fun ProfileScreen(
         }
     }
 
+    var sub by remember { mutableStateOf<String?>(null) }
     var photoError by remember { mutableStateOf<String?>(null) }
     var showPhotoMenu by remember { mutableStateOf(false) }
 
@@ -209,20 +211,45 @@ fun ProfileScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        if (onBack != null) {
+        val titles = mapOf("perfil" to "Perfil", "meta" to "Meta diaria", "recordatorios" to "Recordatorios",
+            "presion" to "Practicar con presión", "voz" to "Voz de Seri", "apariencia" to "Apariencia", "servidor" to "Servidor")
+        androidx.activity.compose.BackHandler(enabled = sub != null) { sub = null }
+        if (sub != null) {
+            Text(
+                "< Configuración",
+                color = TextSecondary,
+                fontSize = 14.sp,
+                modifier = Modifier.clickable { sub = null }.padding(vertical = 8.dp)
+            )
+        } else if (onBack != null) {
             Text(
                 "< Volver",
                 color = TextSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clickable { onBack() }
-                    .padding(bottom = 8.dp)
+                fontSize = 14.sp,
+                modifier = Modifier.clickable { onBack() }.padding(bottom = 8.dp)
             )
         }
-        Text("Perfil", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(titles[sub] ?: "Configuración", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Encabezado: avatar, nombre y estadisticas
+        if (sub == null) {
+            SettingsHome(
+                user = user,
+                goal = prefs.dailyGoal,
+                remindersSummary = run {
+                    val n = (if (com.example.serena.MissionReminder.enabled(context)) 1 else 0) + (if (prefs.remindersEnabled) 1 else 0)
+                    if (n == 0) "Apagados" else if (n == 1) "1 activo" else "$n activos"
+                },
+                pressureOn = com.example.serena.audio.PressureSound.noiseOn(context) || com.example.serena.audio.PressureSound.rushOn(context),
+                dark = prefs.darkModeEnabled,
+                serverShown = onChangeServer != null,
+                serverOk = serverUrl.isNotBlank(),
+                onOpen = { sub = it },
+                onLogout = onLogout
+            )
+        }
+
+        if (sub == "perfil") {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -277,15 +304,21 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(photoError ?: "", color = RedChallenging, fontSize = 11.sp)
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatBox("$streakDays", "días de racha", OrangeStreak, Modifier.weight(1f))
-                StatBox("$totalMinutes", "minutos", BlueAccent, Modifier.weight(1f))
-                StatBox("$totalSessions", "sesiones", GreenSuccess, Modifier.weight(1f))
-            }
         }
 
-        SectionTitle("Mi práctica")
+        SectionTitle("Cuenta")
+        SectionCard {
+            ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
+            RowSpacer()
+            ActionRow(Icons.Filled.Lock, "Cambiar contraseña", "Actualiza tu clave de acceso") { onChangePassword() }
+            if (onRepeatWelcome != null) {
+                RowSpacer()
+                ActionRow(Icons.Filled.Replay, "Ver la bienvenida otra vez", "Cambia tu meta y rehaz tu plan con Seri") { onRepeatWelcome() }
+            }
+        }
+        }
+
+        if (sub == "meta") {
         SectionCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -306,8 +339,9 @@ fun ProfileScreen(
                 }
             }
         }
+        }
 
-        SectionTitle("Recordatorios")
+        if (sub == "recordatorios") {
         // Un solo bloque: aviso de la mañana, aviso de la noche y los días (los mismos para los dos)
         var missionOn by remember { mutableStateOf(com.example.serena.MissionReminder.enabled(context)) }
         val missionTime = remember(missionTimeTick) { com.example.serena.MissionReminder.hour(context) to com.example.serena.MissionReminder.minute(context) }
@@ -347,8 +381,9 @@ fun ProfileScreen(
                 scope.launch { ReminderScheduler.scheduleNext(context) }
             }
         }
+        }
 
-        SectionTitle("Voz de Seri")
+        if (sub == "voz") {
         SectionCard {
             // ElevenLabs: voz natural hecha en internet por el servidor de tu PC (con tope al mes).
             // Ya no hay voz del teléfono: si se acaba la cuota o no hay servidor, Seri muestra escrito lo que diría.
@@ -491,8 +526,9 @@ fun ProfileScreen(
                 instr = it; kv.setSpeakInstructions(context, it)
             }
         }
+        }
 
-        SectionTitle("Practicar con presión")
+        if (sub == "presion") {
         SectionCard {
             // Opcional: sirve para practicar como en la vida real, donde hay ruido y apuro
             var noise by remember { mutableStateOf(com.example.serena.audio.PressureSound.noiseOn(context)) }
@@ -509,15 +545,17 @@ fun ProfileScreen(
                 Text("Suena en Hablar suave, Leer, Tartamudeo suave y Soltar bloqueo.", color = TextSecondary, fontSize = 11.sp)
             }
         }
+        }
 
-        SectionTitle("Apariencia")
+        if (sub == "apariencia") {
         SectionCard {
             ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", !prefs.darkModeEnabled) {
                 onDarkModeToggle(!it)
             }
         }
+        }
 
-        if (onChangeServer != null) {
+        if (sub == "servidor" && onChangeServer != null) {
             var showServerDialog by remember { mutableStateOf(false) }
             if (showServerDialog) {
                 ServerDialog(
@@ -526,7 +564,6 @@ fun ProfileScreen(
                     onSave = { showServerDialog = false; onChangeServer(it) }
                 )
             }
-            SectionTitle("Servidor")
             SectionCard {
                 ActionRow(
                     Icons.Filled.Edit,
@@ -536,29 +573,6 @@ fun ProfileScreen(
             }
         }
 
-        SectionTitle("Cuenta")
-        SectionCard {
-            ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
-            RowSpacer()
-            ActionRow(Icons.Filled.Lock, "Cambiar contraseña", "Actualiza tu clave de acceso") { onChangePassword() }
-            if (onRepeatWelcome != null) {
-                RowSpacer()
-                ActionRow(Icons.Filled.Replay, "Ver la bienvenida otra vez", "Cambia tu meta y rehaz tu plan con Seri") { onRepeatWelcome() }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
-                .clickable { onLogout() }
-                .padding(vertical = 14.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("Cerrar sesión", color = RedChallenging, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        }
         Spacer(modifier = Modifier.height(8.dp))
     }
 
@@ -786,4 +800,61 @@ private fun DaysRow(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
             }
         }
     }
+}
+
+
+@Composable
+private fun NavRow(icon: ImageVector, title: String, subtitle: String = "", value: String = "", valueColor: Color = TextSecondary, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 14.dp, vertical = 12.dp).heightIn(min = 34.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(34.dp).background(BgCardIcon, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            if (subtitle.isNotBlank()) Text(subtitle, color = TextSecondary, fontSize = 13.sp)
+        }
+        if (value.isNotBlank()) Text(value, color = valueColor, fontSize = 14.sp, maxLines = 1)
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)), content = content)
+}
+
+@Composable
+private fun GroupTitle(text: String) {
+    Text(text, color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp))
+}
+
+/** Pantalla principal de Configuración: filas simples en 3 grupos. Cada fila abre su propia pantalla. */
+@Composable
+private fun SettingsHome(
+    user: UserEntity, goal: Int, remindersSummary: String, pressureOn: Boolean, dark: Boolean,
+    serverShown: Boolean, serverOk: Boolean, onOpen: (String) -> Unit, onLogout: () -> Unit
+) {
+    GroupCard { NavRow(Icons.Filled.Person, "${user.firstName} ${user.lastName}".trim(), "Perfil, foto y contraseña") { onOpen("perfil") } }
+    GroupTitle("Mi práctica")
+    GroupCard {
+        NavRow(Icons.Filled.Flag, "Meta diaria", value = "$goal min") { onOpen("meta") }
+        NavRow(Icons.Filled.Notifications, "Recordatorios", value = remindersSummary) { onOpen("recordatorios") }
+        NavRow(Icons.Filled.MusicNote, "Practicar con presión", value = if (pressureOn) "Encendido" else "Apagado") { onOpen("presion") }
+    }
+    GroupTitle("Seri")
+    GroupCard { NavRow(Icons.AutoMirrored.Filled.VolumeUp, "Voz de Seri") { onOpen("voz") } }
+    GroupTitle("App")
+    GroupCard {
+        NavRow(Icons.Filled.WbSunny, "Apariencia", value = if (dark) "Oscuro" else "Claro") { onOpen("apariencia") }
+        if (serverShown) NavRow(Icons.Filled.Edit, "Servidor", value = if (serverOk) "Configurado" else "Sin configurar") { onOpen("servidor") }
+    }
+    Spacer(Modifier.height(22.dp))
+    Box(
+        modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).clickable { onLogout() }.padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center
+    ) { Text("Cerrar sesión", color = RedChallenging, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
 }
