@@ -346,6 +346,31 @@ fun ProfileScreen(
             }
         }
 
+        // Aviso de la mañana con la Misión de hoy
+        SectionCard {
+            var missionOn by remember { mutableStateOf(com.example.serena.MissionReminder.enabled(context)) }
+            var missionHour by remember { mutableStateOf(com.example.serena.MissionReminder.hour(context)) }
+            ToggleRow(Icons.Filled.WbSunny, "Misión de hoy en la mañana", "Te llega la misión a las $missionHour:00 a. m.", missionOn) { on ->
+                if (on) withNotificationPermission { missionOn = true; com.example.serena.MissionReminder.setEnabled(context, true) }
+                else { missionOn = false; com.example.serena.MissionReminder.setEnabled(context, false) }
+            }
+            if (missionOn) {
+                RowSpacer()
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    com.example.serena.MissionReminder.HOURS.forEach { h ->
+                        val on = h == missionHour
+                        Box(
+                            modifier = Modifier
+                                .size(width = 52.dp, height = 36.dp)
+                                .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(18.dp))
+                                .clickable { missionHour = h; com.example.serena.MissionReminder.setHour(context, h) },
+                            contentAlignment = Alignment.Center
+                        ) { Text("$h:00", color = if (on) BgPage else TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+        }
+
         SectionTitle("Practicar con presión")
         SectionCard {
             // Opcional: sirve para practicar como en la vida real, donde hay ruido y apuro
