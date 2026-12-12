@@ -438,15 +438,18 @@ fun HardWordsCard() {
     }
 }
 
-/** Palabras que suelen costar, por sonido: tú eliges las tuyas. */
+/** Palabras que suelen costar, por sonido: tú eliges las tuyas. Sin repetidas. */
 private val SUGGESTED_HARD_WORDS = listOf(
-    "Empiezan con P" to listOf("pero", "porque", "pedir", "pagar", "problema", "película", "perdón", "puedo", "producto"),
-    "Empiezan con T" to listOf("teléfono", "tarjeta", "trabajo", "tiempo", "también", "tengo", "tienda", "turno"),
-    "Empiezan con K (c, qu)" to listOf("cuenta", "cédula", "cuando", "compañero", "cómo", "quiero", "casa", "colegio"),
-    "Empiezan con B o V" to listOf("buenos", "bueno", "banco", "buscar", "vender", "voy", "bastante"),
-    "Empiezan con D" to listOf("dirección", "documento", "dinero", "domicilio", "disculpe", "decir", "después"),
-    "Empiezan con G" to listOf("gracias", "gusto", "grande", "guardar", "general"),
-    "Empiezan con M, N o S" to listOf("mucho", "momento", "mañana", "nombre", "número", "necesito", "señor", "servicio", "solicitud"),
-    "Empiezan con vocal" to listOf("aló", "así", "ahora", "es", "usted", "entrevista", "ayuda", "ocupado"),
-    "Nombres y datos" to listOf("Colombia", "Computadora", "Medellín", "Bogotá", "mi nombre", "mi cédula", "mi número")
+    "Empiezan con P" to listOf("pero", "porque", "pedir", "pagar", "problema", "película", "perdón", "puedo", "producto", "para", "pues", "poder", "preguntar", "precio", "pregunta", "plata", "persona", "parque", "pasar", "paciente", "presentar", "proyecto", "permiso", "por favor", "pronto", "paquete", "pedido", "pensar", "primero", "pueblo"),
+    "Empiezan con T" to listOf("teléfono", "tarjeta", "trabajo", "tiempo", "también", "tengo", "tienda", "turno", "todo", "tarde", "tarea", "tema", "temprano", "tomar", "trabajar", "tranquilo", "tratar", "traer", "tercero", "tío", "título", "terminar", "transferencia", "tutor"),
+    "Empiezan con K (c, qu, k)" to listOf("cuenta", "cédula", "cuando", "compañero", "cómo", "quiero", "casa", "colegio", "cuánto", "carro", "calle", "cita", "claro", "clase", "comprar", "correo", "contrato", "consulta", "carrera", "cliente", "completo", "condición", "coger", "cambio", "caja", "qué", "quién", "quisiera", "cumpleaños", "código"),
+    "Empiezan con B o V" to listOf("buenos", "bueno", "banco", "buscar", "vender", "voy", "bastante", "buenas", "bien", "barrio", "bolsa", "boleta", "billete", "botella", "vamos", "ventana", "viaje", "verdad", "vivir", "valor", "visita", "vecino", "vuelta", "venir", "vendedor"),
+    "Empiezan con D" to listOf("dirección", "documento", "dinero", "domicilio", "disculpe", "decir", "después", "día", "dónde", "donde", "dato", "deuda", "descuento", "devolver", "desayuno", "dolor", "doctor", "departamento", "diferente", "dudas", "debo", "dejar", "dos", "derecho"),
+    "Empiezan con G" to listOf("gracias", "gusto", "grande", "guardar", "general", "gerente", "gasto", "ganar", "grupo", "gratis", "garantía", "guía", "gente", "gestión", "gripa", "gol"),
+    "Empiezan con F, J, H" to listOf("favor", "factura", "familia", "fecha", "fin", "formulario", "fila", "firmar", "jefe", "jueves", "jugar", "juntos", "hablar", "hacer", "hola", "horario", "hospital", "hora", "hermano", "historia", "hoja"),
+    "Empiezan con M, N o S" to listOf("mucho", "momento", "mañana", "nombre", "número", "necesito", "señor", "servicio", "solicitud", "mensaje", "medio", "mesa", "miércoles", "mamá", "mercado", "minuto", "más", "nada", "negocio", "nunca", "nuevo", "noche", "normal", "saber", "semana", "sábado", "seguro", "salir", "sistema", "solo", "soy"),
+    "Empiezan con L o R" to listOf("libro", "luego", "llamar", "llegar", "lugar", "lunes", "listo", "lista", "local", "llave", "reunión", "respuesta", "resultado", "recibo", "reserva", "registro", "regalo", "repetir", "rápido", "revisar", "restaurante", "recoger", "reclamo"),
+    "Empiezan con vocal" to listOf("aló", "así", "ahora", "es", "usted", "entrevista", "ayuda", "ocupado", "empresa", "estudiar", "entonces", "oficina", "otro", "igual", "información", "inscripción", "interesa", "aquí", "allá", "ayer", "año", "abrir", "apellido", "adelante", "ustedes", "entregar", "evento", "examen"),
+    "Frases cortas de llamadas" to listOf("quisiera pedir una cita", "buenas tardes", "mi nombre es", "con quién hablo", "me puede ayudar", "un momento por favor", "cuánto cuesta", "a qué hora abren", "necesito hablar con", "gracias por su ayuda", "perdón, no entendí", "me repite por favor"),
+    "Nombres, lugares y datos" to listOf("Colombia", "Computadora", "Medellín", "Bogotá", "mi nombre", "mi cédula", "mi número", "mi dirección", "mi correo", "Cartagena", "Cali", "Barranquilla", "Bucaramanga", "mi apellido", "mi teléfono", "mi edad", "mi barrio", "mi trabajo")
 )
