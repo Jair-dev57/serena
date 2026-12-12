@@ -97,6 +97,14 @@ fun HomeScreen(
             .replaceFirstChar { it.uppercase() }
     }
     val firstName = user.firstName.trim().substringBefore(" ")
+    // Saludo según la hora del día
+    val greeting = remember {
+        when (java.time.LocalTime.now().hour) {
+            in 5..11 -> "Buenos días, "
+            in 12..18 -> "Buenas tardes, "
+            else -> "Buenas noches, "
+        }
+    }
 
     // Diseño "Calma con Seri": solo saludo, Seri, su globo y un botón. Nada más.
     var showStage by remember { mutableStateOf(false) }
@@ -123,11 +131,11 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append("Hola, ") }
+                withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append(greeting) }
                 withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(firstName) }
             },
             color = TextPrimary,
-            fontSize = 34.sp
+            fontSize = 30.sp
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -179,9 +187,11 @@ fun HomeScreen(
             val stage = LocalSeriStage.current
             val monthDays = LocalSeriDays.current
             Text(
-                if (showStage) "${stage.label} · $monthDays ${if (monthDays == 1) "día" else "días"} este mes" else " ",
+                // Debajo de Seri: qué toca hoy (al tocar a Seri, cómo va él)
+                if (showStage) "${stage.label} · $monthDays ${if (monthDays == 1) "día" else "días"} este mes"
+                else dailySession?.steps?.mapNotNull { shortStep(it.type) }?.distinct()?.take(4)?.joinToString(" · ")?.ifBlank { null }?.let { "Hoy: $it" } ?: " ",
                 color = TextSecondary,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -252,4 +262,15 @@ fun ServerDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Uni
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
+}
+
+/** Una palabra por paso de la sesión, para la línea bajo Seri. */
+private fun shortStep(type: String): String? = when (type) {
+    "RESPIRACION" -> "Respirar"
+    "SILABAS_PROLONGADAS", "FRASES_CORTAS" -> "Hablar suave"
+    "PALABRAS_DIFICILES" -> "Palabras"
+    "LECTURA" -> "Leer"
+    "HABLA_ESPONTANEA", "LLAMADA_SIMULADA" -> "Conversar"
+    "PENSAMIENTO_TCC" -> "Pensar"
+    else -> null
 }
