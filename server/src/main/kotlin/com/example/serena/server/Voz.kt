@@ -10,9 +10,9 @@ import java.time.Duration
 
 /**
  * Lo que pide la app: el texto que dice Seri, con qué voz y a qué velocidad.
- * [voz] es una voz de Kokoro (ef_dora, em_alex, em_santa) o una de ElevenLabs ("el:" + id de la voz).
+ * [voz] es "auto" (la voz por defecto de ElevenLabs), una de ElevenLabs ("el:" + id) o una de Kokoro (ef_dora, em_alex, em_santa).
  * [respaldo] es la voz de Kokoro que se usa si ElevenLabs no puede (sin clave, tope del mes o falla).
- * [vivo] = true en la conversación en vivo: ahí siempre Kokoro, para no gastar cuota de ElevenLabs.
+ * [vivo] = true en la conversación en vivo (hoy no cambia nada: también va con ElevenLabs).
  */
 @Serializable
 data class PedidoDeVoz(
@@ -61,20 +61,29 @@ object Voz {
     }.getOrDefault(false)
 
     /**
-     * Elige el motor: ElevenLabs si la app pidió una voz "el:" y se puede (no en vivo, con clave y cuota);
-     * si no, Kokoro con la voz de respaldo. null = ninguno pudo (la app usa la voz del teléfono).
+     * Elige el motor: ElevenLabs siempre que haya clave y cuota; si no, Kokoro con la voz de respaldo.
+     * null = ninguno pudo (la app usa la voz del teléfono).
      */
     fun responder(pedido: PedidoDeVoz, elevenLabs: VozElevenLabs): AudioDeVoz? {
         val texto = pedido.texto.take(1000)
-        if (pedido.voz.startsWith("el:")) {
-            if (!pedido.vivo) {
-                elevenLabs.hablar(pedido.voz.removePrefix("el:"), texto, pedido.velocidad)
-                    ?.let { return AudioDeVoz(it, "elevenlabs") }
-            }
-            val respaldo = pedido.respaldo.takeUnless { it.startsWith("el:") || it.isBlank() } ?: "ef_dora"
-            return hablar(pedido.copy(texto = texto, voz = respaldo))?.let { AudioDeVoz(it, "kokoro") }
+        // Con clave de ElevenLabs, Seri habla SIEMPRE con ElevenLabs (también en Conversar y la llamada).
+        // "el:<id>" = la voz que elegiste; cualquier otra cosa ("auto" o una voz vieja de Kokoro) = la voz por defecto.
+        if (elevenLabs.activa) {
+            val id = if (pedido.voz.startsWith("el:")) pedido.voz.removePrefix("el:") else elevenLabs.vozPorDefecto()
+            if (id != null) elevenLabs.hablar(id, texto, pedido.velocidad)?.let { return AudioDeVoz(it, "elevenlabs") }
+            // Sin cuota o sin internet: Kokoro de respaldo, solo si está instalado (se enciende recién ahora).
+            if (!estaEncendida()) { encenderSiHace(); return null } // mientras carga, la app usa la voz del teléfono
         }
-        return hablar(pedido.copy(texto = texto))?.let { AudioDeVoz(it, "kokoro") }
+        val voz = listOf(pedido.voz, pedido.respaldo).firstOrNull { it.isNotBlank() && !it.startsWith("el:") && it != "auto" } ?: "ef_dora"
+        return hablar(pedido.copy(texto = texto, voz = voz))?.let { AudioDeVoz(it, "kokoro") }
+    }
+
+    /** Enciende Kokoro de respaldo una sola vez (si ya está cargando, no lo vuelve a lanzar). */
+    @Synchronized
+    private fun encenderSiHace() {
+        if (proceso?.isAlive == true) return
+        val msg = encender()
+        if ("no está instalado" !in msg) println("$msg (respaldo de ElevenLabs)")
     }
 
     /** Devuelve el audio WAV de Kokoro, o null si Kokoro no está encendido. */

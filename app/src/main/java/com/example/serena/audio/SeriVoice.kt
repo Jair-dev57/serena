@@ -15,8 +15,8 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * La voz de Seri. Si en Configuración > Voz de Seri elegiste una voz de Kokoro (Dora, Alex o Santa)
- * y el servidor de tu PC la tiene, Seri habla con esa voz natural ([KokoroVoice]).
+ * La voz de Seri. Con el servidor de tu PC encendido, Seri habla con la voz natural de ElevenLabs
+ * elegida en Configuración > Voz de Seri (o Kokoro de respaldo si se acaba la cuota) ([KokoroVoice]).
  * Si no hay servidor, usa la voz en español que ya trae el teléfono (gratis y sin internet).
  * Las pantallas no notan la diferencia: siguen llamando speak / say / stop.
  *
@@ -235,18 +235,12 @@ class SeriVoice(context: Context) {
         }
     }
 
-    /**
-     * true en pantallas de conversación en vivo (Conversar, llamada): ahí Seri nunca usa ElevenLabs,
-     * así no se gasta la cuota del mes en frases que no se repiten.
-     */
-    var live = false
-
     /** Dice el texto; [done] se llama (en el hilo principal) cuando Seri termina de hablar. */
-    fun speak(raw: String, live: Boolean = this.live, done: (() -> Unit)? = null) {
+    fun speak(raw: String, done: (() -> Unit)? = null) {
         val text = forSpeech(raw)
         gen++
         stopPlayer()
-        if (KokoroVoice.enabled(appContext)) speakKokoro(gen, text, done, live)
+        if (KokoroVoice.enabled(appContext)) speakKokoro(gen, text, done)
         else speakPhone(text, done)
     }
 
@@ -265,7 +259,7 @@ class SeriVoice(context: Context) {
      * Con Kokoro: pide las frases al servidor una tras otra y las va diciendo.
      * Si alguna no llega (servidor apagado), lo que falta lo dice la voz del teléfono.
      */
-    private fun speakKokoro(my: Int, text: String, done: (() -> Unit)?, live: Boolean) {
+    private fun speakKokoro(my: Int, text: String, done: (() -> Unit)?) {
         if (ready) tts.stop()
         onDone = done
         parts = KokoroVoice.chunks(text)
@@ -278,7 +272,7 @@ class SeriVoice(context: Context) {
         Thread {
             for (i in list.indices) {
                 if (gen != my) return@Thread
-                val clip = KokoroVoice.fetch(appContext, list[i], speed, live)
+                val clip = KokoroVoice.fetch(appContext, list[i], speed)
                 main.post {
                     if (gen != my) return@post
                     if (clip == null) failedFrom = i else clips[i] = clip

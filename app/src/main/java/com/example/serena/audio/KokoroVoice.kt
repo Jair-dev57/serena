@@ -17,8 +17,9 @@ import java.security.MessageDigest
  * - Si el servidor no está o Kokoro no está instalado, devuelve null y Seri usa la voz del teléfono.
  * Elegir la voz: Configuración > Voz de Seri.
  *
- * También sirve para ElevenLabs: esas voces se guardan como "el:" + id. El servidor las hace en internet
- * (con tope mensual) y, si no puede o es conversación en vivo, usa la voz de Kokoro de respaldo.
+ * Ahora la voz principal es ElevenLabs: "auto" (la voz por defecto de tu cuenta) o "el:" + id de una voz.
+ * El servidor la hace en internet (con tope mensual). Si se acaba la cuota usa Kokoro (Dora, Alex o Santa)
+ * de respaldo, y si tampoco está, Seri usa la voz del teléfono.
  */
 object KokoroVoice {
     const val PHONE = "google"
@@ -34,11 +35,21 @@ object KokoroVoice {
     private const val KEY_BACKUP = "voz_respaldo"
     private const val KEY_EL_NAME = "voz_el_nombre"
     const val EL_PREFIX = "el:"
+    /** La voz por defecto de ElevenLabs (la que el servidor elija de tu cuenta). */
+    const val AUTO = "auto"
     private const val RETRY_MS = 60_000L
     @Volatile private var failedAt = 0L
 
-    fun choice(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "ef_dora") ?: "ef_dora"
+    /** auto, el:<id> o google. Si quedó guardada una voz de Kokoro (versión anterior), cuenta como auto. */
+    fun choice(context: Context): String {
+        val v = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, AUTO) ?: AUTO
+        return if (v == PHONE || isEleven(v)) v else AUTO
+    }
+
+    /** Elige la voz de Kokoro de respaldo (Dora, Alex o Santa). */
+    fun setBackup(context: Context, voice: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BACKUP, voice).apply()
+    }
 
     fun setChoice(context: Context, voice: String, elevenName: String? = null) {
         val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, voice)
@@ -81,15 +92,11 @@ object KokoroVoice {
         return out.ifEmpty { listOf(text) }
     }
 
-    /**
-     * Trae el audio de [text] (del teléfono si ya lo tiene, si no del servidor). Bloquea: llamar fuera del hilo principal.
-     * [live] = conversación en vivo: con una voz de ElevenLabs se usa la de Kokoro de respaldo (no gasta cuota).
-     */
-    fun fetch(context: Context, text: String, speed: Float, live: Boolean = false): Clip? {
-        val chosen = choice(context)
-        if (chosen == PHONE) return null
+    /** Trae el audio de [text] (del teléfono si ya lo tiene, si no del servidor). Bloquea: llamar fuera del hilo principal. */
+    fun fetch(context: Context, text: String, speed: Float): Clip? {
+        val voice = choice(context)
+        if (voice == PHONE) return null
         val backupVoice = backup(context)
-        val voice = if (live && isEleven(chosen)) backupVoice else chosen
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val dir = File(context.cacheDir, "voz").apply { mkdirs() }
         val file = File(dir, sha1("$voice|$sp|$text") + ".wav")
@@ -105,13 +112,13 @@ object KokoroVoice {
             c.readTimeout = 20000
             c.setRequestProperty("Content-Type", "application/json")
             val body = JSONObject().put("texto", text).put("voz", voice).put("velocidad", sp.toDouble())
-                .put("respaldo", backupVoice).put("vivo", live)
+                .put("respaldo", backupVoice)
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             if (c.responseCode != 200) { failedAt = SystemClock.elapsedRealtime(); return null }
-            // Si pediste ElevenLabs pero llegó Kokoro (tope del mes o sin internet), se guarda como Kokoro:
-            // así, cuando ElevenLabs vuelva, esa frase se pide otra vez con la voz buena.
+            // Solo se guarda en el teléfono lo que salió con ElevenLabs. Si llegó Kokoro de respaldo
+            // (tope del mes o sin internet), se usa esta vez y no se guarda: así luego se pide con la voz buena.
             val motor = c.getHeaderField("X-Voz-Motor") ?: "kokoro"
-            val target = if (isEleven(voice) && motor != "elevenlabs") File(dir, sha1("$backupVoice|$sp|$text") + ".wav") else file
+            val target = if (motor == "elevenlabs") file else File(dir, "r-" + file.name)
             val tmp = File(dir, target.name + ".tmp")
             c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             tmp.renameTo(target)
@@ -168,6 +175,7 @@ object KokoroVoice {
     /** Cuota del mes y voces de ElevenLabs, como las cuenta el servidor. */
     class ElevenStatus(
         val active: Boolean,
+        val defaultVoiceId: String,
         val used: Long,
         val limit: Long,
         val cap: Long,
@@ -194,6 +202,7 @@ object KokoroVoice {
             }.filter { it.id.isNotBlank() }
             ElevenStatus(
                 active = o.optBoolean("activa"),
+                defaultVoiceId = o.optString("porDefecto"),
                 used = o.optLong("usados"),
                 limit = o.optLong("limite"),
                 cap = o.optLong("tope"),

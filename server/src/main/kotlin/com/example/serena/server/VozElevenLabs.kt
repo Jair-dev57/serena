@@ -36,21 +36,23 @@ data class EstadoElevenLabs(
     val usados: Long = 0,
     /** Créditos del plan al mes (10.000 en el plan gratis). */
     val limite: Long = 0,
-    /** Hasta aquí gasta Serena; después usa Kokoro (o la voz del teléfono). */
+    /** Hasta aquí gasta Serena; después usa la voz de respaldo. */
     val tope: Long = 0,
     /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
     val reinicio: Long = 0,
     /** Frases guardadas en el servidor (ya no gastan). */
     val frasesGuardadas: Int = 0,
     val voces: List<VozDeCuenta> = emptyList(),
+    /** id de la voz que usa Seri si no elegiste una. */
+    val porDefecto: String = "",
     val mensaje: String = ""
 )
 
 /**
  * La voz de Seri con ElevenLabs (en internet). Pensada para gastar lo mínimo:
  * - Cada frase se pide UNA sola vez: se guarda en server/datos/voz-elevenlabs/ y también en el teléfono.
- * - La conversación en vivo (Conversar, llamada, preguntas de la Misión) NO usa ElevenLabs: va con Kokoro.
- * - Hay un tope al mes: al llegar, Seri pasa sola a Kokoro (o a la voz del teléfono) hasta que se reinicie la cuota.
+ * - Con clave, Seri habla con ElevenLabs en todo (también en Conversar y la llamada).
+ * - Hay un tope al mes: al llegar, Seri pasa sola a Kokoro (si está instalado) o a la voz del teléfono hasta que se reinicie la cuota.
  *
  * La clave se lee del entorno, igual que la de Claude:  export ELEVENLABS_API_KEY=...
  * Nunca va en la app ni en el repositorio.
@@ -83,6 +85,19 @@ class VozElevenLabs(
 
     val activa: Boolean get() = clave != null
 
+    @Volatile private var vocesCache: List<VozDeCuenta> = emptyList()
+    @Volatile private var vocesLeidasEn = 0L
+
+    /**
+     * La voz que usa Seri si en la app no elegiste una: ELEVENLABS_VOZ (id) o la primera de tu cuenta
+     * (primero las que diseñaste o agregaste de la biblioteca, al final las de ElevenLabs).
+     */
+    fun vozPorDefecto(): String? {
+        System.getenv("ELEVENLABS_VOZ")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        if (vocesCache.isEmpty() || System.currentTimeMillis() - vocesLeidasEn > 10 * 60_000L) voces()
+        return vocesCache.firstOrNull()?.id
+    }
+
     /** Medio crédito por letra con los modelos Flash/Turbo; uno con los demás. */
     private fun creditosPorLetra(): Double = if ("flash" in modelo || "turbo" in modelo) 0.5 else 1.0
 
@@ -108,7 +123,7 @@ class VozElevenLabs(
 
         val costo = Math.ceil(texto.length * creditosPorLetra()).toLong()
         if (!hayCuota(costo)) {
-            if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa Kokoro hasta que se reinicie.")
+            if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa la voz de respaldo hasta que se reinicie.")
             avisoTope = true
             return null
         }
@@ -207,6 +222,23 @@ class VozElevenLabs(
         )
         leerCuota(forzar = true)
         val guardadas = carpeta.listFiles { f -> f.name.endsWith(".wav") }?.size ?: 0
+        val (voces, mensaje) = voces()
+        val usados = maxOf(cuotaUsados, usoLocal())
+        return EstadoElevenLabs(
+            activa = true,
+            usados = usados,
+            limite = if (cuotaLimite > 0) cuotaLimite else 10_000L,
+            tope = tope(),
+            reinicio = cuotaReinicio,
+            frasesGuardadas = guardadas,
+            voces = voces,
+            porDefecto = vozPorDefecto() ?: "",
+            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz de respaldo hasta que se reinicie la cuota." else "" }
+        )
+    }
+
+    /** Las voces de tu cuenta (y un mensaje si no se pudieron leer). */
+    private fun voces(): Pair<List<VozDeCuenta>, String> {
         var mensaje = ""
         val voces = runCatching {
             val r = HttpRequest.newBuilder(URI("$api/v1/voices"))
@@ -231,17 +263,8 @@ class VozElevenLabs(
                     .sortedBy { if (it.tipo == "premade") 1 else 0 }
             }
         }.getOrElse { mensaje = "No se pudo hablar con ElevenLabs (${it.message})."; emptyList() }
-        val usados = maxOf(cuotaUsados, usoLocal())
-        return EstadoElevenLabs(
-            activa = true,
-            usados = usados,
-            limite = if (cuotaLimite > 0) cuotaLimite else 10_000L,
-            tope = tope(),
-            reinicio = cuotaReinicio,
-            frasesGuardadas = guardadas,
-            voces = voces,
-            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa Kokoro hasta que se reinicie la cuota." else "" }
-        )
+        if (voces.isNotEmpty()) { vocesCache = voces; vocesLeidasEn = System.currentTimeMillis() }
+        return voces to mensaje
     }
 
     private fun describir(o: JsonObject): String {

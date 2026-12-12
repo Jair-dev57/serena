@@ -53,14 +53,17 @@ En la app: Configuración > Voz de Seri (Dora, Alex, Santa o Teléfono). Sin ser
 Una voz más natural, hecha en internet por ElevenLabs. El plan gratis da 10.000 créditos al mes
 (con el modelo Flash, 1 letra = medio crédito, o sea ~20.000 letras). Para gastar poco:
 
+- Con la clave puesta, Seri habla con ElevenLabs en todo (también en Conversar y la llamada).
 - Cada frase se pide una sola vez y se guarda en `server/datos/voz-elevenlabs/` y en el teléfono.
-- Conversar, la llamada y las preguntas de la Misión siempre usan Kokoro (no gastan).
-- Serena para al 90 % de la cuota y sigue con Kokoro hasta que la cuota se reinicie.
+- Serena para al 90 % de la cuota y sigue con Kokoro (solo se enciende en ese momento, si está instalado)
+  o con la voz del teléfono hasta que la cuota se reinicie.
+- Con clave, Kokoro NO se enciende al arrancar (ahorra RAM).
+- `export ELEVENLABS_VOZ=id` fija la voz por defecto; si no, se usa la primera de tu cuenta.
 
 1. En elevenlabs.io > Developers > API Keys crea una clave (permisos: Text to Speech, Voices: read, User: read).
    Nunca la pegues en un chat ni la subas a GitHub.
-2. En elevenlabs.io > Voices > Voice Design diseña la voz de Seri (el plan gratis tiene 3 espacios;
-   las voces de la biblioteca NO funcionan por API en el plan gratis).
+2. En elevenlabs.io > Voices agrega voces de la biblioteca ("Add to my voices", solo con plan pago)
+   o diseña una con Voice Design (el plan gratis tiene 3 espacios).
 3. Antes de `./gradlew run`:
 
 ```bash

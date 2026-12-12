@@ -155,10 +155,11 @@ fun Application.serena(
     // Escribe la sesion de hoy apenas enciende, asi el telefono no espera a Claude
     if (prepararAlEncender) {
         launch(Dispatchers.IO) { armador.sesionDeHoy() }
-        launch(Dispatchers.IO) { println(Voz.encender()) }
-        println(
-            if (elevenLabs.activa) "Voz de Seri: ElevenLabs listo (clave encontrada). Elige la voz en Configuración > Voz de Seri."
-            else "Voz de Seri: ElevenLabs apagado (sin ELEVENLABS_API_KEY). Se usa Kokoro."
-        )
+        // Con clave de ElevenLabs, Kokoro NO se enciende al arrancar (ahorra RAM): solo si se acaba la cuota.
+        if (elevenLabs.activa) println("Voz de Seri: ElevenLabs listo (clave encontrada). Kokoro queda apagado como respaldo.")
+        else {
+            println("Voz de Seri: ElevenLabs apagado (sin ELEVENLABS_API_KEY). Se usa Kokoro.")
+            launch(Dispatchers.IO) { println(Voz.encender()) }
+        }
     }
 }

@@ -349,52 +349,42 @@ fun ProfileScreen(
 
         SectionTitle("Voz de Seri")
         SectionCard {
-            // Kokoro: voz natural hecha en el servidor de tu PC. Sin servidor, Seri usa la voz del teléfono.
-            var voiceChoice by remember { mutableStateOf(com.example.serena.audio.KokoroVoice.choice(context)) }
+            // ElevenLabs: voz natural hecha en internet por el servidor de tu PC (con tope al mes).
+            // Si se acaba la cuota, Seri usa Kokoro de respaldo; sin servidor, la voz del teléfono.
+            val kv = com.example.serena.audio.KokoroVoice
+            var voiceChoice by remember { mutableStateOf(kv.choice(context)) }
+            var backupChoice by remember { mutableStateOf(kv.backup(context)) }
             val sample = remember { com.example.serena.audio.SeriVoice(context) }
             DisposableEffect(Unit) { onDispose { sample.shutdown() } }
-            val options = com.example.serena.audio.KokoroVoice.VOICES.map { it.first to it.second } +
-                (com.example.serena.audio.KokoroVoice.PHONE to "Teléfono")
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                options.forEach { (code, label) ->
-                    val on = code == voiceChoice
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
-                            .clickable {
-                                voiceChoice = code
-                                com.example.serena.audio.KokoroVoice.setChoice(context, code)
-                                sample.speak("Hola, soy Seri. Así sueno con esta voz.")
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, color = if (on) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                when {
-                    voiceChoice == com.example.serena.audio.KokoroVoice.PHONE -> "La voz que trae tu teléfono. Funciona sin servidor."
-                    com.example.serena.audio.KokoroVoice.isEleven(voiceChoice) ->
-                        "Voz de ElevenLabs (" + com.example.serena.audio.KokoroVoice.elevenName(context) + "). Cada frase se pide una sola vez y queda guardada. " +
-                            "En Conversar y la llamada Seri usa Kokoro (" + (com.example.serena.audio.KokoroVoice.VOICES.firstOrNull { it.first == com.example.serena.audio.KokoroVoice.backup(context) }?.second ?: "Dora") + ") para no gastar la cuota."
-                    else -> "Voz natural (Kokoro). Necesita el servidor de tu PC encendido; si no está, Seri usa la voz del teléfono. Las frases ya escuchadas quedan guardadas."
-                },
-                color = TextSecondary, fontSize = 11.sp
-            )
 
-            // ElevenLabs: voces de tu cuenta y cuánto va de la cuota del mes (lo pregunta al servidor)
             var eleven by remember { mutableStateOf<com.example.serena.audio.KokoroVoice.ElevenStatus?>(null) }
             var elevenAsked by remember { mutableStateOf(false) }
             var elevenRefresh by remember { mutableStateOf(0) }
             LaunchedEffect(elevenRefresh) {
-                eleven = withContext(Dispatchers.IO) { com.example.serena.audio.KokoroVoice.elevenStatus(context) }
+                eleven = withContext(Dispatchers.IO) { kv.elevenStatus(context) }
                 elevenAsked = true
             }
-            Spacer(modifier = Modifier.height(14.dp))
+
+            @Composable
+            fun VoiceRow(code: String, name: String, description: String, elevenName: String? = null) {
+                val on = code == voiceChoice
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
+                        .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
+                        .clickable {
+                            voiceChoice = code
+                            kv.setChoice(context, code, elevenName)
+                            sample.speak("Hola, soy Seri. Así sueno con esta voz.")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(name, color = if (on) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (description.isNotBlank()) Text(description, color = if (on) BgPage else TextSecondary, fontSize = 11.sp)
+                }
+            }
+
             Text("ElevenLabs", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             val st = eleven
             when {
@@ -412,34 +402,17 @@ fun ProfileScreen(
                         " Se reinicia el " + java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO")).format(java.util.Date(st.resetEpochSec * 1000)) + "."
                     else ""
                     Text(
-                        "Cuota del mes: ${fmt.format(st.used)} de ${fmt.format(st.limit)} créditos. Serena para en ${fmt.format(st.cap)} y sigue con Kokoro.$reset " +
+                        "Cuota del mes: ${fmt.format(st.used)} de ${fmt.format(st.limit)} créditos. Serena para en ${fmt.format(st.cap)} y sigue con la voz de respaldo.$reset " +
                             "${fmt.format(st.savedPhrases.toLong())} frases guardadas (ya no gastan).",
                         color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                     if (st.message.isNotBlank()) Text(st.message, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                    st.voices.forEach { v ->
-                        val code = com.example.serena.audio.KokoroVoice.EL_PREFIX + v.id
-                        val on = code == voiceChoice
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp)
-                                .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
-                                .clickable {
-                                    voiceChoice = code
-                                    com.example.serena.audio.KokoroVoice.setChoice(context, code, v.name)
-                                    sample.speak("Hola, soy Seri. Así sueno con esta voz.")
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(v.name, color = if (on) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            if (v.description.isNotBlank()) Text(v.description, color = if (on) BgPage else TextSecondary, fontSize = 11.sp)
-                        }
-                    }
+                    val defName = st.voices.firstOrNull { it.id == st.defaultVoiceId }?.name
+                    VoiceRow(kv.AUTO, "Automática", if (defName != null) "La primera de tu cuenta: $defName" else "La primera voz de tu cuenta")
+                    st.voices.forEach { v -> VoiceRow(kv.EL_PREFIX + v.id, v.name, v.description, v.name) }
                     Text(
-                        "Para una voz grave o épica en español latino: entra a elevenlabs.io > Voices > Voice Design, descríbela " +
-                            "(por ejemplo \"hombre adulto, voz grave y cálida, acento latinoamericano neutro, habla pausada\") y guárdala. Aparece aquí. " +
-                            "El plan gratis tiene 3 espacios para voces diseñadas; las de la biblioteca no funcionan gratis.",
+                        "Para agregar voces: en elevenlabs.io > Voices, busca en la biblioteca (español latino) y toca \"Add to my voices\", " +
+                            "o crea una en Voice Design. Luego toca Actualizar.",
                         color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
                     )
                     Text(
@@ -449,6 +422,30 @@ fun ProfileScreen(
                     )
                 }
             }
+            VoiceRow(kv.PHONE, "Voz del teléfono", "Sin servidor ni internet")
+
+            // Respaldo: solo suena si se acaba la cuota o ElevenLabs falla (y Kokoro está instalado en tu PC)
+            Spacer(modifier = Modifier.height(14.dp))
+            Text("Respaldo si se acaba la cuota", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                kv.VOICES.forEach { (code, label, _) ->
+                    val on = code == backupChoice
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
+                            .clickable { backupChoice = code; kv.setBackup(context, code) }
+                            .padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = if (on) BgPage else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text(
+                "Kokoro (en tu PC) solo se enciende si hace falta. Si no está instalado, el respaldo es la voz del teléfono.",
+                color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
+            )
             Text(
                 "Escuchar a Seri",
                 color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
