@@ -193,10 +193,6 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
             }
         }
 
-        // Mis palabras difíciles: las que marcaste al terminar una charla o llamada
-        HardWordsCard()
-        Spacer(modifier = Modifier.height(16.dp))
-
         // ¿Estás mejorando? Al final: comparación honesta de dos semanas contra las dos anteriores
         Spacer(modifier = Modifier.height(16.dp))
         HonestTrendCard(
@@ -346,7 +342,7 @@ private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int,
 /** Mis palabras difíciles: lista de las palabras donde te trabaste (se usan en Soltar bloqueo y en Conversar). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun HardWordsCard() {
+fun HardWordsCard() {
     val context = LocalContext.current
     var words by remember { mutableStateOf(com.example.serena.data.HardWords.all(context)) }
     Column(

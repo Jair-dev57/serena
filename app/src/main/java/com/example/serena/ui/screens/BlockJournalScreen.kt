@@ -102,6 +102,8 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Mis palabras difíciles vive aquí (antes estaba en Progreso)
+            item { HardWordsCard() }
             if (entries.isEmpty()) {
                 item {
                     Text(
