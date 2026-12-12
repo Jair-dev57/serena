@@ -41,6 +41,16 @@ private val defaultPhrases = listOf(
     "Respire profundo antes de empezar a contar mi historia."
 )
 
+/**
+ * Las palabras que Seri dice en Eco, una por pulso: sin signos y en minúscula. Así cada palabra se
+ * guarda una sola vez ("Despacio." y "despacio" son el mismo audio) y se paga una sola vez a ElevenLabs.
+ */
+private fun echoWords(phrase: String): List<String> =
+    phrase.split(" ").map { w -> w.trim { !it.isLetterOrDigit() }.lowercase() }.filter { it.isNotBlank() }
+
+private const val ECHO_RATE = 0.8f
+private const val CHORUS_RATE = 0.7f
+
 private enum class ReadMode(val hint: String) {
     CORO("Seri y tú leen la misma frase a la vez, despacio"),
     SOLO("Di una palabra por cada bip"),
@@ -66,6 +76,8 @@ fun ReadingScreen(
     val context = LocalContext.current
     val voice = remember { SeriVoice(context, "Leer") }
     var listening by remember { mutableStateOf(false) }
+    // true mientras Seri trae las palabras de Eco: el metrónomo espera (no cuenta ni pita)
+    var preparing by remember { mutableStateOf(false) }
     // Pulsos por minuto del metronomo (40 a 120, de 5 en 5)
     var bpm by rememberSaveable { mutableStateOf(60) }
 
@@ -73,6 +85,27 @@ fun ReadingScreen(
 
     DisposableEffect(Unit) {
         onDispose { toneGenerator.release(); voice.shutdown() }
+    }
+
+    // Empieza en coro, sigue en eco y termina solo (un tercio de las frases cada uno)
+    fun autoMode(i: Int): ReadMode {
+        val n = phrases.size
+        return when {
+            i < (n + 2) / 3 -> ReadMode.CORO
+            i < (2 * n + 2) / 3 -> ReadMode.ECO
+            else -> ReadMode.SOLO
+        }
+    }
+
+    /** Trae en segundo plano el audio de la siguiente frase, según cómo se va a leer. */
+    fun preloadNext() {
+        val i = phraseIndex + 1
+        val next = phrases.getOrNull(i) ?: return
+        when (if (manualMode) mode else autoMode(i)) {
+            ReadMode.CORO -> voice.preload(listOf(next), CHORUS_RATE)
+            ReadMode.ECO -> voice.preload(echoWords(next), ECHO_RATE)
+            ReadMode.SOLO -> {}
+        }
     }
 
     fun advance(): Boolean {
@@ -87,27 +120,35 @@ fun ReadingScreen(
 
     LaunchedEffect(phraseIndex) {
         if (!manualMode) {
-            val n = phrases.size
-            mode = when {
-                phraseIndex < (n + 2) / 3 -> ReadMode.CORO
-                phraseIndex < (2 * n + 2) / 3 -> ReadMode.ECO
-                else -> ReadMode.SOLO
-            }
+            mode = autoMode(phraseIndex)
         }
     }
 
     LaunchedEffect(phraseIndex, mode) {
         voice.stop()
         echoIdx = 0
-        // En Eco, Seri va primero: dice una palabra por cada pulso del metronomo
-        listening = mode == ReadMode.ECO
-        voice.setRate(0.8f)
-        if (mode == ReadMode.CORO) {
+        listening = false
+        if (mode == ReadMode.ECO) {
+            // En Eco, Seri va primero: dice una palabra por cada pulso del metronomo.
+            // Antes trae con la voz elegida todas las palabras de la frase (cada una se paga una sola vez)
+            // para que suenen justo en el pulso; si el servidor tarda, empieza igual a los pocos segundos.
+            voice.setRate(ECHO_RATE)
+            preparing = true
+            try {
+                voice.preloadAndWait(echoWords(phrases[phraseIndex]), timeoutMs = 6000L)
+            } finally {
+                preparing = false
+            }
+            listening = true
+        } else if (mode == ReadMode.CORO) {
             // Coro: Seri lee la frase despacio mientras tú la lees a la vez, como una sola voz
+            voice.setRate(CHORUS_RATE)
+            voice.preload(listOf(phrases[phraseIndex]))
             delay(900)
-            voice.setRate(0.7f)
             voice.speak(phrases[phraseIndex])
         }
+        // la siguiente frase se trae mientras lees esta: así empieza sin espera
+        preloadNext()
     }
 
     LaunchedEffect(Unit) {
@@ -117,9 +158,9 @@ fun ReadingScreen(
         while (true) {
             val beatMs = 60_000L / bpm
             delay(beatMs)
-            if (paused) continue
+            if (paused || preparing) continue
             if (listening) {
-                val w = phrases[phraseIndex].split(" ").filter { it.isNotBlank() }
+                val w = echoWords(phrases[phraseIndex])
                 if (echoIdx < w.size) { voice.speak(w[echoIdx]); echoIdx += 1 } else listening = false
                 pulse = (pulse + 1) % 3
                 continue

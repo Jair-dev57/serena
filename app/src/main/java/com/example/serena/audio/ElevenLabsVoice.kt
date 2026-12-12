@@ -27,8 +27,14 @@ object ElevenLabsVoice {
     private const val PREFS = "serena_voz"
     private const val KEY = "voz"
     private const val KEY_EL_NAME = "voz_el_nombre"
-    private const val RETRY_MS = 60_000L
+    /** Tras un fallo de red se espera un poco antes de volver a pedir; si fue la cuota, más. */
+    private const val RETRY_MS = 10_000L
+    private const val RETRY_QUOTA_MS = 10 * 60_000L
     @Volatile private var failedAt = 0L
+    @Volatile private var retryMs = RETRY_MS
+    @Volatile private var netFails = 0
+    /** Un candado por frase: si dos partes de la app piden la misma frase a la vez, se paga una sola vez. */
+    private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     /** true si la última vez el servidor dijo que se acabó la cuota del mes. */
     @Volatile var quotaOut = false
@@ -37,8 +43,8 @@ object ElevenLabsVoice {
     @Volatile var quotaResetSec = 0L
         private set
     /** true si la última frase no se pidió por el presupuesto del día (solo esa va con la voz del teléfono). */
-    @Volatile var savedSkip = false
-        private set
+    val savedSkip: Boolean get() = skip.get() == true
+    private val skip = ThreadLocal<Boolean>()
 
     /** auto, el:<id> o google. Si quedó guardada una voz vieja de otra versión, cuenta como auto. */
     fun choice(context: Context): String {
@@ -89,19 +95,44 @@ object ElevenLabsVoice {
     fun fetch(context: Context, text: String, speed: Float, voiceOverride: String? = null, screen: String = "Otro"): Clip? {
         val voice = voiceOverride ?: choice(context)
         if (voice == PHONE) return null
-        savedSkip = false
+        skip.set(false)
+        val file = fileFor(context, voice, text, speed)
+        if (file.length() > 44) return runCatching { load(file) }.getOrNull()
+        val lock = locks.getOrPut(file.name) { Any() }
+        try {
+            synchronized(lock) {
+                // otra parte de la app pudo traerla mientras se esperaba el candado
+                if (file.length() > 44) return runCatching { load(file) }.getOrNull()
+                return download(context, voice, text, speed, screen, file)
+            }
+        } finally {
+            locks.remove(file.name)
+        }
+    }
+
+    /** Dónde se guarda en el teléfono una frase con una voz y velocidad. */
+    private fun fileFor(context: Context, voice: String, text: String, speed: Float): File {
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val dir = File(context.cacheDir, "voz").apply { mkdirs() }
-        val file = File(dir, sha1("$voice|$sp|$text") + ".wav")
-        if (file.length() > 44) return runCatching { load(file) }.getOrNull()
+        return File(dir, sha1("$voice|$sp|$text") + ".wav")
+    }
 
+    /** true si la frase ya está guardada en el teléfono (sale al instante y no gasta nada). */
+    fun isCached(context: Context, text: String, speed: Float): Boolean {
+        val voice = choice(context)
+        return voice != PHONE && fileFor(context, voice, text, speed).length() > 44
+    }
+
+    private fun download(context: Context, voice: String, text: String, speed: Float, screen: String, file: File): Clip? {
+        val dir = file.parentFile ?: return null
+        val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val base = DailySessionRepository(context).serverUrl
-        if (base.isBlank() || SystemClock.elapsedRealtime() - failedAt < RETRY_MS && failedAt != 0L) return null
+        if (base.isBlank() || failedAt != 0L && SystemClock.elapsedRealtime() - failedAt < retryMs) return null
         val c = runCatching { URL("$base/api/voz").openConnection() as HttpURLConnection }.getOrNull() ?: return null
         return try {
             c.requestMethod = "POST"
             c.doOutput = true
-            c.connectTimeout = 1500
+            c.connectTimeout = 3000
             c.readTimeout = 20000
             c.setRequestProperty("Content-Type", "application/json")
             val body = JSONObject().put("texto", text).put("voz", voice).put("velocidad", sp.toDouble()).put("pantalla", screen)
@@ -109,20 +140,24 @@ object ElevenLabsVoice {
             if (c.responseCode != 200) {
                 val aviso = c.getHeaderField("X-Voz-Aviso")
                 // "ahorro": hoy ya se gastó lo que toca por día; solo esta frase va con el teléfono (las guardadas siguen sonando)
-                if (aviso == "ahorro") { savedSkip = true; return null }
+                if (aviso == "ahorro") { skip.set(true); return null }
                 failedAt = SystemClock.elapsedRealtime()
                 quotaOut = aviso == "cuota"
+                retryMs = if (quotaOut) RETRY_QUOTA_MS else RETRY_MS
                 quotaResetSec = c.getHeaderField("X-Voz-Reinicio")?.toLongOrNull() ?: 0L
                 return null
             }
             quotaOut = false
+            netFails = 0
+            failedAt = 0L
             val tmp = File(dir, file.name + ".tmp")
             c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             tmp.renameTo(file)
             prune(dir)
             load(file)
         } catch (e: Exception) {
-            failedAt = SystemClock.elapsedRealtime()
+            // Un corte suelto del wifi no manda todo a la voz del teléfono: solo tras 2 fallos seguidos se espera 10 s
+            if (++netFails >= 2) { failedAt = SystemClock.elapsedRealtime(); retryMs = RETRY_MS }
             null
         } finally {
             c.disconnect()

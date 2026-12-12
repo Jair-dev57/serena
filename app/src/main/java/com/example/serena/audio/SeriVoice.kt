@@ -282,7 +282,11 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         Thread {
             for (i in list.indices) {
                 if (gen != my) return@Thread
-                val clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
+                var clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
+                // un corte suelto del wifi: se intenta una vez más antes de pasar a la voz del teléfono
+                if (clip == null && !ElevenLabsVoice.savedSkip && !ElevenLabsVoice.quotaOut && gen == my) {
+                    clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
+                }
                 val saving = clip == null && ElevenLabsVoice.savedSkip
                 main.post {
                     if (gen != my) return@post
@@ -396,6 +400,42 @@ class SeriVoice(context: Context, screen: String = "Otro") {
             }
         }
         endMouth()
+    }
+
+    /**
+     * Trae de antemano (en segundo plano) el audio de estas frases o palabras con la voz elegida, a la
+     * velocidad actual, para que después suenen al instante. Cada una se paga una sola vez: las que ya
+     * están guardadas en el teléfono no gastan nada. Con la voz del teléfono no hace nada.
+     */
+    fun preload(texts: List<String>, speed: Float = rate) {
+        if (!ElevenLabsVoice.enabled(appContext)) return
+        val tag = screen
+        val list = texts.flatMap { ElevenLabsVoice.chunks(forSpeech(it)) }.distinct()
+            .filter { !ElevenLabsVoice.isCached(appContext, it, speed) }
+        if (list.isEmpty()) return
+        Thread { for (t in list) ElevenLabsVoice.fetch(appContext, t, speed, null, tag) }.start()
+    }
+
+    /** Como [preload], pero espera a que lleguen (máximo [timeoutMs]). true si quedaron todas listas. */
+    suspend fun preloadAndWait(texts: List<String>, timeoutMs: Long = 8000L): Boolean {
+        if (!ElevenLabsVoice.enabled(appContext)) return true
+        val speed = rate
+        val tag = screen
+        val list = texts.flatMap { ElevenLabsVoice.chunks(forSpeech(it)) }.distinct()
+        val pending = list.filter { !ElevenLabsVoice.isCached(appContext, it, speed) }
+        if (pending.isEmpty()) return true
+        // Se piden en hilos aparte (de a 3 a la vez, sin saturar el servidor); si tarda mucho, la pantalla
+        // sigue igual y lo que llegue después queda guardado para la próxima.
+        val doneAll = kotlinx.coroutines.CompletableDeferred<Unit>()
+        Thread {
+            pending.chunked(3).forEach { group ->
+                group.map { t -> Thread { ElevenLabsVoice.fetch(appContext, t, speed, null, tag) }.also { it.start() } }
+                    .forEach { it.join() }
+            }
+            doneAll.complete(Unit)
+        }.start()
+        withTimeoutOrNull(timeoutMs) { doneAll.await() }
+        return pending.all { ElevenLabsVoice.isCached(appContext, it, speed) }
     }
 
     /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */

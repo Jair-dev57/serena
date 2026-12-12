@@ -287,12 +287,13 @@ class VozElevenLabs(
 
     /**
      * true si esta frase nueva no se debe pedir hoy: ya se gastó el presupuesto del día y la pantalla
-     * es de las que pueden usar la voz del teléfono sin perder mucho. La llamada y los ejercicios
-     * siguen con ElevenLabs hasta 1,5 veces el presupuesto (y siempre hasta el tope del mes).
+     * es la charla libre (Conversar), que inventa frases nuevas todo el tiempo. Todas las demás
+     * (ejercicios, Leer, Respirar, Misión, llamada...) siguen con la voz elegida hasta 1,5 veces el
+     * presupuesto (y siempre hasta el tope del mes): Jair quiere que Seri suene siempre igual.
      */
     fun enAhorro(pantalla: String): Boolean {
         val g = conHoy(gastoDelMes())
-        val limite = if (pantalla in PRIORIDAD) g.presupuestoHoy * 3 / 2 else g.presupuestoHoy
+        val limite = if (pantalla in AHORRO) g.presupuestoHoy else g.presupuestoHoy * 3 / 2
         return g.presupuestoHoy > 0 && g.hoy >= limite
     }
 
@@ -353,8 +354,8 @@ class VozElevenLabs(
     private fun voces(): Pair<List<VozDeCuenta>, String> = VOCES_SERI to ""
 
     companion object {
-        /** Pantallas donde la voz natural importa más: siguen con ElevenLabs un poco más en días de mucho uso. */
-        val PRIORIDAD = setOf("Llamada simulada", "Hablar suave", "Hablar a ritmo", "Leer", "Soltar bloqueo", "Explicaciones", "Probar voces")
+        /** Única pantalla que en días de mucho uso pasa antes a la voz del teléfono (frases nuevas de la charla libre). */
+        val AHORRO = setOf("Conversar")
 
         /**
          * Las 3 voces que eligió Jair (voces de ElevenLabs, en este orden; la primera es la de siempre).
