@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -85,42 +86,58 @@ data class SeriMotion(
 enum class SeriPose { HOLA, RESPIRA, SUAVE, ALARGA, LEE, LLAMA, MICROFONO, PIENSA, QUIETO }
 
 /**
- * Etapas de Seri: crece según los días que practicas en el mes (no tienen que ser seguidos).
- * Nunca se enferma: si no practicas, solo no crece. Cada mes vuelve a empezar como Brote.
+ * Etapas de Seri: nace de un huevo y crece con TODOS los días que practicas (no tienen que ser seguidos
+ * y nunca se reinicia). Los números deben coincidir con ProgressCalculator.SERI_STAGE_DAYS.
  */
 enum class SeriStage(val label: String, val fromDays: Int) {
-    BROTE("Brote", 0),
+    HUEVO("Huevo", 0),
+    GRIETA("Huevo con grieta", 2),
+    BROTE("Seri bebé", 3),
     CRECIENDO("Creciendo", 5),
-    FUERTE("Fuerte", 12),
-    SUPER("Súper Seri", 20),
-    LEGENDARIO("Seri Legendario", 30);
+    FUERTE("Fuerte", 15),
+    SUPER("Súper Seri", 30),
+    LEGENDARIO("Seri Legendario", 50);
 
     val next: SeriStage? get() = entries.getOrNull(ordinal + 1)
+    val isEgg: Boolean get() = this == HUEVO || this == GRIETA
 
     companion object {
         fun forDays(days: Int): SeriStage = entries.last { days >= it.fromDays }
     }
 }
 
-/** Cómo se siente Seri: débil tras 5 días sin practicar, dormido tras 10 (y vuelve a Brote). */
+/**
+ * Cómo está Seri hoy. Mientras nace no le pasa nada; desde que empieza a crecer, cada día seguido
+ * sin practicar lo debilita (y los días 3 y 5 se desarma una etapa). Al día 7 muere; al practicar, Vigía lo revive.
+ */
 enum class SeriMood {
-    NORMAL, DEBIL, DORMIDO;
+    NORMAL, CANSADO, DEBIL, MUY_DEBIL, MUERTO;
+
+    val weak: Boolean get() = this == CANSADO || this == DEBIL || this == MUY_DEBIL
 
     companion object {
-        fun forDaysSince(daysSinceLast: Int?): SeriMood = when {
-            daysSinceLast == null -> NORMAL
-            daysSinceLast >= 10 -> DORMIDO
-            daysSinceLast >= 5 -> DEBIL
+        fun from(missed: Int, dead: Boolean): SeriMood = when {
+            dead -> MUERTO
+            missed >= 5 -> MUY_DEBIL
+            missed >= 3 -> DEBIL
+            missed >= 1 -> CANSADO
             else -> NORMAL
         }
     }
 }
+
+/** Estrellas doradas en el aura de Legendario: una cada 25 días después del día 50 (75, 100, 125...). */
+fun seriStars(days: Int): Int = if (days >= 75) (days - 50) / 25 else 0
 
 /** La etapa de Seri, cómo se siente y los días que cuentan este mes, para toda la app. */
 val LocalSeriStage = compositionLocalOf { SeriStage.FUERTE }
 val LocalSeriMood = compositionLocalOf { SeriMood.NORMAL }
 val LocalSeriDays = compositionLocalOf { 0 }
 val LocalSeriDaysSince = compositionLocalOf<Int?> { null }
+/** Días seguidos sin practicar (cuentan solo desde que Seri empezó a crecer). */
+val LocalSeriMissed = compositionLocalOf { 0 }
+/** true cuando ya se calculó cómo está Seri (antes, la etapa es la de por defecto). */
+val LocalSeriLoaded = compositionLocalOf { false }
 
 val SeriMenta = Color(0xFF7FD1AE)
 val SeriDorado = Color(0xFFE9C46A)
@@ -182,7 +199,9 @@ fun Seri(
     /** La voz de Seri: si está hablando, su boca sigue las sílabas de lo que dice. */
     speech: SeriVoice? = null,
     stage: SeriStage = LocalSeriStage.current,
-    mood: SeriMood = LocalSeriMood.current
+    mood: SeriMood = LocalSeriMood.current,
+    /** Estrellas que giran en el aura de Legendario. */
+    stars: Int = seriStars(LocalSeriDays.current)
 ) {
     val transition = rememberInfiniteTransition(label = "seri")
     // Movimiento propio de cada etapa: una sola fase lenta y suave (sin saltos bruscos)
@@ -235,6 +254,13 @@ fun Seri(
         label = "blink"
     )
 
+    val spin by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(30000, easing = LinearEasing), RepeatMode.Restart),
+        label = "spin"
+    )
+
     val belly = bellyScale ?: if (pose == SeriPose.RESPIRA) breath else 1f
     val bl = breathLevel?.coerceIn(0f, 1f)
     val ribbonProgress = if (animate) ribbon else 1f
@@ -249,14 +275,37 @@ fun Seri(
                 squash = motion.squash + if (motion.shaking) 0.25f * fast else 0f
             ) else motion
         // El Guardián (Legendario) tiene alas y corona: se dibuja un poco más pequeño para que quepa
-        val fit = if (stage == SeriStage.LEGENDARIO && mood == SeriMood.NORMAL) 0.84f else 1f
+        val fit = if (stage == SeriStage.LEGENDARIO) 0.84f else 1f
+        if (stage.isEgg) {
+            // Mientras es huevo: se mece de vez en cuando y brilla por dentro. En los ejercicios
+            // brilla al ritmo de la respiración o de la voz de Seri (que guía desde adentro).
+            val talk = if (speech != null && speech.speaking) speech.mouth else null
+            val heartbeat = if (animate) { val u = (phase * 2f) % 1f; if (u < 0.15f) u / 0.15f else if (u < 0.3f) 1f - (u - 0.15f) / 0.15f * 0.7f else if (u < 0.45f) 0.3f + (u - 0.3f) / 0.15f * 0.6f else 0.9f * (1f - (u - 0.45f) / 0.55f) } else 0.3f
+            val glow = (bl ?: talk ?: voice ?: heartbeat).coerceIn(0f, 1f)
+            val w = if (animate && phase > 0.7f) { val u = (phase - 0.7f) / 0.3f; sin(u * 3f * PI.toFloat()) * 4f * (1f - u) } else 0f
+            scale(scale = s, pivot = Offset.Zero) {
+                drawSeriEgg(crack = if (stage == SeriStage.GRIETA) 1f else 0f, glow = 0.25f + 0.75f * glow, wobble = w)
+            }
+            return@Canvas
+        }
         scale(scale = s, pivot = Offset.Zero) {
             scale(fit, pivot = Offset(80f, 84f)) {
               // Gestos del ejercicio: saltito, inclinación y aplastarse al caer
               translate(top = -mo.lift * 9f) {
                rotate(mo.lean, pivot = Offset(80f, 118f)) {
                 scale(scaleX = 1f + 0.06f * mo.squash, scaleY = 1f - 0.06f * mo.squash, pivot = Offset(80f, 118f)) {
-                idleMotion(if (animate) phase else 0f, if (mood == SeriMood.NORMAL) stage else null) {
+                if (stage == SeriStage.LEGENDARIO && stars > 0 && mood != SeriMood.MUERTO) rotate(spin, pivot = Offset(80f, 72f)) {
+                    for (n in 0 until stars) {
+                        val a = n.toFloat() / stars * 2f * PI.toFloat() - PI.toFloat() / 2f
+                        drawStar(Offset(80f + cos(a) * 92f, 72f + sin(a) * 92f), 7f, SeriDorado)
+                    }
+                }
+                // Débil: pierde color poco a poco. Muerto: gris, caído de lado y con una chispita en el pecho
+                val sat = when (mood) { SeriMood.CANSADO -> 0.7f; SeriMood.DEBIL -> 0.45f; SeriMood.MUY_DEBIL -> 0.25f; SeriMood.MUERTO -> 0f; else -> 1f }
+                withSaturation(sat, if (mood == SeriMood.MUERTO) 0.55f else 1f) {
+                rotate(if (mood == SeriMood.MUERTO) -8f else 0f, pivot = Offset(80f, 124f)) {
+                translate(top = if (mood == SeriMood.MUERTO) 4f else 0f) {
+                idleMotion(if (animate) phase else 0f, if (mood != SeriMood.MUERTO) stage else null) {
                     // Respiración real: el cuerpo se ensancha y el pecho sube al inhalar, y baja al exhalar
                     val b = bl ?: 0f
                     scale(scaleX = 1f + 0.07f * b, scaleY = 1f + 0.04f * b, pivot = Offset(80f, 118f)) {
@@ -270,6 +319,13 @@ fun Seri(
                             speech?.wide ?: 0.5f
                         )
                     }
+                }
+                }
+                }
+                }
+                if (mood == SeriMood.MUERTO) {
+                    drawCircle(Color(0xFFC7F2DF).copy(alpha = 0.25f + 0.45f * (breath - 1f) / 0.3f), 5f, Offset(80f, 92f))
+                    drawCircle(Color(0xFFC7F2DF), 2.5f, Offset(80f, 92f))
                 }
                 }
                }
@@ -412,26 +468,24 @@ private fun DrawScope.drawSeri(
     mouthWide: Float = 0.5f
 ) {
     // Débil o dormido: se ve flaco aunque haya crecido; las llamas y la flor se apagan
-    val stage = if (mood == SeriMood.NORMAL) stageIn else SeriStage.BROTE
+    val stage = stageIn
     val legend = stage == SeriStage.LEGENDARIO
     // Tamaño según la etapa: Brote es delgado y bajito; Súper y Legendario son grandes y robustos
     val w = when (stage) {
-        SeriStage.BROTE -> if (mood == SeriMood.NORMAL) 48f else 46f
+        SeriStage.HUEVO, SeriStage.GRIETA, SeriStage.BROTE -> 48f
         SeriStage.CRECIENDO -> 54f; SeriStage.FUERTE -> 60f; SeriStage.SUPER -> 66f; SeriStage.LEGENDARIO -> 70f
     }
     val top = when (stage) {
-        SeriStage.BROTE -> 44f; SeriStage.CRECIENDO -> 39f; SeriStage.FUERTE -> 34f; SeriStage.SUPER -> 30f; SeriStage.LEGENDARIO -> 28f
+        SeriStage.HUEVO, SeriStage.GRIETA, SeriStage.BROTE -> 44f; SeriStage.CRECIENDO -> 39f; SeriStage.FUERTE -> 34f; SeriStage.SUPER -> 30f; SeriStage.LEGENDARIO -> 28f
     }
     val dx = (w - 60f) / 2f
-    val armWidth = when (stage) { SeriStage.BROTE -> if (mood == SeriMood.NORMAL) 7f else 6f; SeriStage.CRECIENDO -> 9f; else -> 12f }
+    val armWidth = when (stage) { SeriStage.HUEVO, SeriStage.GRIETA, SeriStage.BROTE -> 7f; SeriStage.CRECIENDO -> 9f; else -> 12f }
     val sproutScale = when (stage) {
-        SeriStage.BROTE -> 0.55f; SeriStage.CRECIENDO -> 0.8f; SeriStage.FUERTE -> 1f; SeriStage.SUPER -> 1.2f; SeriStage.LEGENDARIO -> 1.3f
+        SeriStage.HUEVO, SeriStage.GRIETA, SeriStage.BROTE -> 0.55f; SeriStage.CRECIENDO -> 0.8f; SeriStage.FUERTE -> 1f; SeriStage.SUPER -> 1.2f; SeriStage.LEGENDARIO -> 1.3f
     }
     val isMint = bodyIn == SeriMenta
     val body = when {
         !isMint -> bodyIn
-        mood == SeriMood.DORMIDO -> Color(0xFF6E7A75)
-        mood == SeriMood.DEBIL -> Color(0xFF8FB8A6)
         stage == SeriStage.BROTE -> Color(0xFFA8DCC5)
         else -> bodyIn
     }
@@ -487,9 +541,9 @@ private fun DrawScope.drawSeri(
         quadraticTo(84f, 20f, 80f, 34f)
         close()
     }
-    if (mood != SeriMood.NORMAL) {
+    if (mood == SeriMood.MUY_DEBIL || mood == SeriMood.MUERTO) {
         // Brote caído y sin color
-        val wilted = if (mood == SeriMood.DORMIDO) Color(0xFF8A7B5A) else Color(0xFF8FAE7F)
+        val wilted = if (mood == SeriMood.MUERTO) Color(0xFF8A7B5A) else Color(0xFF8FAE7F)
         translate(top = top - 34f) {
             drawPath(Path().apply { moveTo(80f, 34f); quadraticTo(82f, 24f, 92f, 26f); quadraticTo(88f, 32f, 80f, 34f); close() }, wilted)
             drawPath(Path().apply { moveTo(80f, 34f); quadraticTo(86f, 30f, 94f, 40f); quadraticTo(86f, 40f, 80f, 34f); close() }, wilted)
@@ -580,7 +634,7 @@ private fun DrawScope.drawSeri(
     drawOval(feet, topLeft = Offset(83f, 112f), size = Size(18f, 8f))
 
     // Ojos
-    if (mood == SeriMood.DORMIDO) {
+    if (mood == SeriMood.MUERTO) {
         limb(quad(66f, 63f, 70f, 66f, 74f, 63f), Oscuro, 2.5f)
         limb(quad(86f, 63f, 90f, 66f, 94f, 63f), Oscuro, 2.5f)
     } else if (motion.tense > 0.5f) {
@@ -618,7 +672,14 @@ private fun DrawScope.drawSeri(
         }
     }
 
-    if (mood == SeriMood.DEBIL) {
+    if (mood.weak) {
+        // Párpados cansados (más caídos cuanto más débil) y una gotita de sudor
+        val lid = when (mood) { SeriMood.CANSADO -> 1f; SeriMood.DEBIL -> 2f; else -> 3f }
+        drawLine(body, Offset(64f, 57.5f + lid), Offset(76f, 57.5f + lid), strokeWidth = 3f + lid * 1.6f)
+        drawLine(body, Offset(84f, 57.5f + lid), Offset(96f, 57.5f + lid), strokeWidth = 3f + lid * 1.6f)
+        if (mood != SeriMood.CANSADO) drawPath(Path().apply { moveTo(104f, 50f); quadraticTo(108f, 57f, 104f, 59f); quadraticTo(100f, 57f, 104f, 50f); close() }, Color(0xFF9FD3F0))
+    }
+    if (false) {
         // Párpados cansados y una gotita de sudor
         drawLine(body, Offset(64f, 58.5f), Offset(76f, 58.5f), strokeWidth = 4f)
         drawLine(body, Offset(84f, 58.5f), Offset(96f, 58.5f), strokeWidth = 4f)
@@ -651,7 +712,7 @@ private fun DrawScope.drawSeri(
             drawOval(eyeColor, topLeft = Offset(85f + eyeDx, eyeY - 3.6f), size = Size(10f, 7.2f))
         }
     }
-    if (hero && mood == SeriMood.NORMAL && isMint && pose != SeriPose.RESPIRA) {
+    if (hero && (mood == SeriMood.NORMAL || mood == SeriMood.CANSADO) && isMint && pose != SeriPose.RESPIRA) {
         // Cejas de decidido
         drawLine(Oscuro, Offset(62f, 53f), Offset(75f, 57.5f), strokeWidth = 3f, cap = StrokeCap.Round)
         drawLine(Oscuro, Offset(98f, 53f), Offset(85f, 57.5f), strokeWidth = 3f, cap = StrokeCap.Round)
@@ -785,12 +846,101 @@ private fun DrawScope.drawSeri(
             drawLine(Color(0xFF8FB8D6).copy(alpha = 0.7f * rain), Offset(136f + n * 7f, 30f + y), Offset(134f + n * 7f, 34f + y), strokeWidth = 1.6f, cap = StrokeCap.Round)
         }
     }
-    if (mood == SeriMood.DORMIDO) {
+    if (false) {
         // "Z z" dibujadas con líneas
         val z = Color(0xFF9DA29F)
         translate(top = -3f - sway * 3f) {
         drawPath(Path().apply { moveTo(114f, 28f); lineTo(126f, 28f); lineTo(114f, 40f); lineTo(126f, 40f) }, z, style = Stroke(width = 2.5f, cap = StrokeCap.Round))
         drawPath(Path().apply { moveTo(130f, 16f); lineTo(137f, 16f); lineTo(130f, 23f); lineTo(137f, 23f) }, z, style = Stroke(width = 2f, cap = StrokeCap.Round))
+        }
+    }
+}
+
+/** Pinta lo de [block] con menos color (0 = gris) y algo transparente. */
+internal inline fun DrawScope.withSaturation(sat: Float, alpha: Float = 1f, block: DrawScope.() -> Unit) {
+    if (sat >= 1f && alpha >= 1f) { block(); return }
+    val paint = androidx.compose.ui.graphics.Paint().apply {
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(sat) })
+        this.alpha = alpha
+    }
+    drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(-80f, -80f, 260f, 240f), paint)
+    block()
+    drawContext.canvas.restore()
+}
+
+/** Estrella de 4 puntas. */
+internal fun DrawScope.drawStar(c: Offset, r: Float, color: Color) {
+    val k = r * 0.3f
+    drawPath(Path().apply {
+        moveTo(c.x, c.y - r); lineTo(c.x + k, c.y - k); lineTo(c.x + r, c.y); lineTo(c.x + k, c.y + k)
+        lineTo(c.x, c.y + r); lineTo(c.x - k, c.y + k); lineTo(c.x - r, c.y); lineTo(c.x - k, c.y - k); close()
+    }, color)
+}
+
+private val EggShell: Path get() = Path().apply {
+    moveTo(80f, 28f); cubicTo(104f, 28f, 116f, 70f, 116f, 92f); cubicTo(116f, 112f, 100f, 124f, 80f, 124f)
+    cubicTo(60f, 124f, 44f, 112f, 44f, 92f); cubicTo(44f, 70f, 56f, 28f, 80f, 28f); close()
+}
+/** La línea en zigzag por donde se parte el huevo al nacer Seri. */
+internal val EggZig = listOf(40f to 82f, 50f to 74f, 58f to 86f, 68f to 74f, 78f to 88f, 88f to 74f, 98f to 86f, 108f to 74f, 120f to 82f)
+private val SmallCrack = listOf(92f to 36f, 85f to 52f, 95f to 60f, 86f to 74f, 93f to 84f)
+
+private fun polyPath(points: List<Pair<Float, Float>>) = Path().apply {
+    points.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x, y) else lineTo(x, y) }
+}
+
+/** Dibuja un trazo hasta [progress] (0..1) de su largo. */
+internal fun DrawScope.drawPartial(path: Path, progress: Float, color: Color, width: Float, from: Float = 0f) {
+    if (progress <= 0f) return
+    val pm = PathMeasure(); pm.setPath(path, false)
+    val len = pm.length
+    val out = Path()
+    pm.getSegment(len * from.coerceIn(0f, 1f), len * progress.coerceIn(0f, 1f), out, true)
+    drawPath(out, color, style = Stroke(width = width, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+}
+
+private fun DrawScope.eggDeco() {
+    drawPath(EggShell, androidx.compose.ui.graphics.Brush.linearGradient(
+        listOf(Color(0xFFE4F7EE), Color(0xFFB9E6D1), Color(0xFF86C9AB)), start = Offset(48f, 30f), end = Offset(116f, 124f)
+    ))
+    val spot = Color(0xFF7FBFA4).copy(alpha = 0.45f)
+    drawOval(spot, Offset(60f, 56f), Size(12f, 8f)); drawOval(spot, Offset(92f, 47f), Size(8f, 6f))
+    drawOval(spot, Offset(92f, 96f), Size(14f, 10f)); drawOval(spot, Offset(57f, 101f), Size(8f, 6f))
+    rotate(-20f, pivot = Offset(63f, 54f)) { drawOval(Color.White.copy(alpha = 0.35f), Offset(57f, 41f), Size(12f, 26f)) }
+}
+
+/**
+ * El huevo de Seri (mismo sistema de coordenadas que Seri: 160 x 140).
+ * @param crack 0..1 cuánto se ve la grieta pequeña (día 2)
+ * @param zig 0..1 cuánto avanza la grieta grande en zigzag (al nacer)
+ * @param glow 0..1 brillo de adentro
+ * @param wobble grados de balanceo
+ * @param top/topRot/topAlpha/bottomDrop/bottomAlpha: para cuando la cáscara se rompe
+ */
+internal fun DrawScope.drawSeriEgg(
+    crack: Float = 0f, zig: Float = 0f, glow: Float = 0.3f, wobble: Float = 0f,
+    top: Offset = Offset.Zero, topRot: Float = 0f, topAlpha: Float = 1f, bottomDrop: Float = 0f, bottomAlpha: Float = 1f
+) {
+    drawOval(Color.White.copy(alpha = 0.07f * bottomAlpha), Offset(50f, 120f), Size(60f, 8f))
+    rotate(wobble, pivot = Offset(80f, 124f)) {
+        val broken = top != Offset.Zero || topAlpha < 1f || bottomDrop != 0f
+        if (!broken) eggDeco() else {
+            val zigTop = Path().apply { moveTo(10f, -20f); lineTo(150f, -20f); lineTo(150f, 82f); EggZig.reversed().forEach { (x, y) -> lineTo(x, y) }; lineTo(10f, 82f); close() }
+            val zigBot = Path().apply { moveTo(10f, 82f); EggZig.forEach { (x, y) -> lineTo(x, y) }; lineTo(150f, 82f); lineTo(150f, 150f); lineTo(10f, 150f); close() }
+            withSaturation(1f, bottomAlpha) { translate(top = bottomDrop) { clipPath(zigBot) { eggDeco() } } }
+            withSaturation(1f, topAlpha) {
+                translate(left = top.x, top = top.y) { rotate(topRot, pivot = Offset(80f, 60f)) { clipPath(zigTop) { eggDeco() } } }
+            }
+        }
+        if (!broken) {
+            drawOval(androidx.compose.ui.graphics.Brush.radialGradient(
+                listOf(Color(0xFFE9FFF4).copy(alpha = 0.9f * glow), Color(0x007FD1AE)), center = Offset(80f, 84f), radius = 30f
+            ), Offset(54f, 54f), Size(52f, 60f))
+            if (crack > 0f) {
+                drawPartial(polyPath(SmallCrack), crack, Color(0xFFE9FFF4).copy(alpha = 0.4f + 0.5f * glow), 6f)
+                drawPartial(polyPath(SmallCrack), crack, Color(0xFF2C5A48), 2.4f)
+            }
+            if (zig > 0f) drawPartial(polyPath(EggZig.drop(1).dropLast(1)), zig, Color(0xFF2C5A48), 2.4f)
         }
     }
 }

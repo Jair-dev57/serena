@@ -108,6 +108,23 @@ fun HomeScreen(
 
     // Diseño "Calma con Seri": solo saludo, Seri, su globo y un botón. Nada más.
     var showStage by remember { mutableStateOf(false) }
+
+    // Evolución de Seri: si cambió desde la última vez que lo viste (nació, creció, se desarmó,
+    // murió o revivió), aquí se ve la animación una sola vez, con vibración.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val seriStage = LocalSeriStage.current
+    val seriMood = LocalSeriMood.current
+    val seriDays = LocalSeriDays.current
+    val seriMissed = com.example.serena.ui.components.LocalSeriMissed.current
+    val seriLoaded = com.example.serena.ui.components.LocalSeriLoaded.current
+    val seriDead = seriMood == SeriMood.MUERTO
+    var seriChange by remember { mutableStateOf<com.example.serena.ui.components.SeriChange?>(null) }
+    var seriSays by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(seriLoaded, seriStage, seriDead) {
+        if (seriLoaded && seriChange == null) {
+            seriChange = com.example.serena.ui.components.SeriEvents.pending(ctx, seriStage, seriDead)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -151,6 +168,11 @@ fun HomeScreen(
             ) {
                 Text(
                     when {
+                        seriSays != null -> seriSays!!
+                        seriDead -> "Te esperé 7 días… Practica hoy para revivirme."
+                        seriMissed >= 5 -> "Casi no tengo fuerzas… Practica hoy y recupero mi energía."
+                        seriMissed >= 3 -> "Me estoy desarmando… Practica hoy y me recupero."
+                        seriMissed >= 1 -> "Ayer no practicamos y me siento cansado. ¿Practicamos hoy?"
                         noServer -> "Toca aquí para conectar el servidor."
                         dailySession == null -> "Estoy preparando tu sesión..."
                         // La frase del día la escribe Claude; si no hay, la de tu meta o la de siempre
@@ -182,13 +204,23 @@ fun HomeScreen(
                             CircleShape
                         )
                 )
-                Seri(SeriPose.ALARGA, size = 220.dp)
+                val change = seriChange
+                if (change != null) {
+                    com.example.serena.ui.components.SeriEvolutionScene(
+                        change = change,
+                        onMessage = { seriSays = it },
+                        onDone = {
+                            com.example.serena.ui.components.SeriEvents.markSeen(ctx, change.to, seriDead)
+                            seriChange = null
+                        }
+                    )
+                } else {
+                    Seri(if (seriStage.isEgg || seriMood != SeriMood.NORMAL) SeriPose.QUIETO else SeriPose.ALARGA, size = 220.dp)
+                }
             }
-            val stage = LocalSeriStage.current
-            val monthDays = LocalSeriDays.current
             Text(
                 // Debajo de Seri: qué toca hoy (al tocar a Seri, cómo va él)
-                if (showStage) "${stage.label} · $monthDays ${if (monthDays == 1) "día" else "días"} este mes"
+                if (showStage) seriStatus(seriStage, seriDays, seriMissed, seriDead)
                 else dailySession?.steps?.mapNotNull { shortStep(it.type) }?.distinct()?.take(4)?.joinToString(" · ")?.ifBlank { null }?.let { "Hoy: $it" } ?: " ",
                 color = TextSecondary,
                 fontSize = 14.sp,
@@ -273,4 +305,14 @@ private fun shortStep(type: String): String? = when (type) {
     "HABLA_ESPONTANEA", "LLAMADA_SIMULADA" -> "Conversar"
     "PENSAMIENTO_TCC" -> "Pensar"
     else -> null
+}
+
+/** Lo que se ve al tocar a Seri: su etapa y cuánto falta, o su energía si está débil. */
+private fun seriStatus(stage: com.example.serena.ui.components.SeriStage, days: Int, missed: Int, dead: Boolean): String {
+    if (dead) return "Practica hoy para revivir a Seri"
+    if (missed > 0) return "Energía ${maxOf(5, 100 - missed * 15)}% · practica hoy para recuperarlo"
+    val next = stage.next ?: return "${stage.label} · $days días de práctica"
+    val left = next.fromDays - days
+    val goal = if (next == com.example.serena.ui.components.SeriStage.BROTE) "nacer" else next.label
+    return "${stage.label} · $left ${if (left == 1) "día" else "días"} para $goal"
 }

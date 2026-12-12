@@ -109,9 +109,8 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val dao = db.exerciseDao()
 
-            // Días practicados este mes (Seri crece con ellos) y días sin practicar (se debilita o se duerme)
-            var monthDays by remember { mutableStateOf(0) }
-            var daysSinceLast by remember { mutableStateOf<Int?>(null) }
+            // Cómo está Seri: días de práctica (crece), días sin practicar (se debilita) y si murió
+            var seriGrowth by remember { mutableStateOf<ProgressCalculator.SeriGrowth?>(null) }
 
             suspend fun reload() {
                 if (dao.countExercises() == 0) {
@@ -129,8 +128,7 @@ class MainActivity : ComponentActivity() {
                     .exerciseIdsPracticedSince(ProgressCalculator.startOfDay() - 6L * 24 * 60 * 60 * 1000)
                     .toSet()
                 val growth = ProgressCalculator.seriGrowth(db.practiceSessionDao().getAll())
-                monthDays = growth.days
-                daysSinceLast = growth.daysSinceLast
+                seriGrowth = growth
                 exercises = com.example.serena.data.ExerciseCatalog.visible(dao.getAllExercises()).map {
                     val done = if (it.shortName in com.example.serena.data.ExerciseCatalog.weekly) it.id in doneThisWeek else it.id in doneToday
                     it.copy(completed = done)
@@ -311,10 +309,12 @@ class MainActivity : ComponentActivity() {
 
             SerenaTheme {
                 CompositionLocalProvider(
-                    LocalSeriStage provides SeriStage.forDays(monthDays),
-                    LocalSeriMood provides SeriMood.forDaysSince(daysSinceLast),
-                    LocalSeriDays provides monthDays,
-                    LocalSeriDaysSince provides daysSinceLast
+                    LocalSeriStage provides SeriStage.forDays(seriGrowth?.days ?: 0),
+                    LocalSeriMood provides SeriMood.from(seriGrowth?.missed ?: 0, seriGrowth?.dead == true),
+                    LocalSeriDays provides (seriGrowth?.days ?: 0),
+                    LocalSeriDaysSince provides seriGrowth?.daysSinceLast,
+                    com.example.serena.ui.components.LocalSeriMissed provides (seriGrowth?.missed ?: 0),
+                    com.example.serena.ui.components.LocalSeriLoaded provides (seriGrowth != null)
                 ) {
                 val user = currentUser
 

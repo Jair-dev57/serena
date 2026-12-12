@@ -23,7 +23,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (prefs?.remindersEnabled == false) return@launch
                 // El mensaje depende de cuántos días lleva Seri sin que practiques
                 val sessions = AppDatabase.getInstance(context).practiceSessionDao().getAll()
-                val (title, text) = messageFor(ProgressCalculator.seriGrowth(sessions).daysSinceLast)
+                val (title, text) = messageFor(ProgressCalculator.seriGrowth(sessions))
                 showNotification(context, title, text)
                 // Deja programado el recordatorio del dia siguiente
                 ReminderScheduler.scheduleNext(context)
@@ -42,8 +42,11 @@ class ReminderReceiver : BroadcastReceiver() {
             "Hola de Seri" to "¿Practicamos un ratito juntos?"
         )
 
-        fun messageFor(daysSince: Int?): Pair<String, String> = when {
-            daysSince != null && daysSince >= 3 -> "Seri te guardó un lugar" to "Volver es fácil: empieza con algo corto."
+        fun messageFor(g: ProgressCalculator.SeriGrowth): Pair<String, String> = when {
+            g.dead -> "Seri te necesita" to "Practica hoy y Vigía lo revive."
+            g.missed >= 5 -> "Seri está muy débil" to "Si practicas hoy, recupera toda su energía."
+            g.missed >= 3 -> "Seri se está desarmando" to "Unos minutos hoy y se recupera."
+            g.missed >= 1 -> "Seri te extraña" to "¿Practicamos un ratito juntos?"
             else -> calm[java.time.LocalDate.now().dayOfYear % calm.size]
         }
 

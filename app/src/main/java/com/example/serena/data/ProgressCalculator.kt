@@ -116,29 +116,57 @@ object ProgressCalculator {
             .count { (key, days) -> key != current && days.size >= minDays }
     }
 
+    /** Día de práctica en que empieza cada etapa de Seri (Huevo, Grieta, Bebé, Creciendo, Fuerte, Súper, Legendario). */
+    val SERI_STAGE_DAYS = intArrayOf(0, 2, 3, 5, 15, 30, 50)
+    private const val SERI_GROWING = 3   // índice de Creciendo: desde aquí faltar ya debilita a Seri
+
+    private fun stageIndex(days: Int): Int = SERI_STAGE_DAYS.indices.last { days >= SERI_STAGE_DAYS[it] }
+
     /**
      * Cómo está Seri hoy.
-     * @param days días de práctica que cuentan para crecer (este mes, y después del último descanso de 10+ días)
+     * @param days días de práctica que cuentan para su etapa (todos desde el inicio, menos lo que perdió al desarmarse)
      * @param daysSinceLast días desde la última práctica (0 = hoy; null = nunca ha practicado)
+     * @param missed días seguidos SIN practicar (ya terminados) desde que Seri empezó a crecer; 7 = muerto
+     * @param dead Seri murió (7 días sin practicar); al practicar, Vigía lo revive en la etapa que tenía
      */
-    data class SeriGrowth(val days: Int, val daysSinceLast: Int?)
+    data class SeriGrowth(val days: Int, val daysSinceLast: Int?, val missed: Int = 0, val dead: Boolean = false)
 
+    /**
+     * Recorre día por día desde la primera práctica:
+     * - día con práctica: +1 día (y si estaba muerto, revive; si estaba débil, se recupera)
+     * - día sin práctica (ya terminado, no cuenta hoy): mientras nace no pasa nada; desde Creciendo
+     *   se debilita, los días 3 y 5 seguidos pierde una etapa (nunca baja de bebé) y el día 7 muere.
+     */
     fun seriGrowth(sessions: List<PracticeSessionEntity>, now: Long = System.currentTimeMillis()): SeriGrowth {
         val dayMs = 24L * 60 * 60 * 1000
-        val days = sessions.map { startOfDay(it.completedAt) }.toSet().sorted()
-        if (days.isEmpty()) return SeriGrowth(0, null)
+        val practiced = sessions.map { startOfDay(it.completedAt) }.toSet()
+        if (practiced.isEmpty()) return SeriGrowth(0, null)
         val today = startOfDay(now)
-        val since = Math.round((today - days.last()).toDouble() / dayMs).toInt()
-        // 10 días o más sin practicar: Seri se durmió y vuelve a empezar como Brote
-        if (since >= 10) return SeriGrowth(0, since)
-        var start = 0
-        for (i in 1 until days.size) {
-            val gap = Math.round((days[i] - days[i - 1]).toDouble() / dayMs).toInt() - 1
-            if (gap >= 10) start = i
+        var days = 0
+        var missed = 0
+        var dead = false
+        var grown = false
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = practiced.min()
+        var guard = 0
+        while (guard++ < 5000) {
+            val day = startOfDay(cal.timeInMillis)
+            if (day > today) break
+            if (day in practiced) {
+                days++; missed = 0; dead = false
+            } else if (day < today && grown && !dead) {
+                missed++
+                if (missed == 3 || missed == 5) {
+                    val i = stageIndex(days)
+                    if (i > 2) days = SERI_STAGE_DAYS[i - 1]
+                }
+                if (missed >= 7) dead = true
+            }
+            if (stageIndex(days) >= SERI_GROWING) grown = true
+            cal.add(Calendar.DAY_OF_MONTH, 1)
         }
-        val key = monthKey(now)
-        val counted = days.drop(start).count { monthKey(it) == key }
-        return SeriGrowth(counted, since)
+        val since = Math.round((today - practiced.max()).toDouble() / dayMs).toInt()
+        return SeriGrowth(days, since, missed, dead)
     }
 
     private fun monthKey(millis: Long): Int {

@@ -45,16 +45,15 @@ import kotlinx.coroutines.delay
 fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
     val context = LocalContext.current
     var streak by remember { mutableStateOf<Int?>(null) }
-    var grewTo by remember { mutableStateOf<SeriStage?>(null) }
+    // Si Seri cambió (nació, creció o revivió), la animación espera en Inicio
+    var surprise by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Espera un momento a que se guarde la práctica de hoy, para contarla en la racha
         delay(600)
         val sessions = AppDatabase.getInstance(context).practiceSessionDao().getAll()
         streak = ProgressCalculator.getStreakDays(sessions)
-        // Si hoy Seri llegó a una etapa nueva, se celebra
-        val monthDays = ProgressCalculator.seriGrowth(sessions).days
-        val stage = SeriStage.forDays(monthDays)
-        if (stage != SeriStage.BROTE && monthDays == stage.fromDays) grewTo = stage
+        val growth = ProgressCalculator.seriGrowth(sessions)
+        surprise = com.example.serena.ui.components.SeriEvents.pending(context, SeriStage.forDays(growth.days), growth.dead) != null
     }
 
     val transition = rememberInfiniteTransition(label = "fiesta")
@@ -93,18 +92,17 @@ fun CelebrationScreen(serverMessage: String?, onDone: () -> Unit) {
             Seri(
                 SeriPose.HOLA,
                 size = 230.dp,
-                stage = grewTo ?: LocalSeriStage.current,
                 modifier = Modifier.graphicsLayer { translationY = -jump * 28.dp.toPx() }
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                grewTo?.let { "¡Seri creció!" } ?: "¡Lo lograste!",
+                "¡Lo lograste!",
                 color = TextPrimary,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold
             )
-            grewTo?.let {
-                Text("Ahora es ${it.label}", color = SeriDorado, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (surprise) {
+                Text("Vuelve a Inicio: Seri tiene una sorpresa", color = SeriDorado, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             }
             Spacer(modifier = Modifier.height(14.dp))
             val days = streak
