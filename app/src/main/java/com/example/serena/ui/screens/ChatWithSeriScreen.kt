@@ -525,6 +525,19 @@ private val chatRoles = listOf(
         "¡Hola! ¿Qué tal? ¿Cómo te fue el fin de semana?",
         listOf("¿Y qué hiciste el sábado?", "¿Vas a almorzar ahora?", "¿Qué te pareció lo de la reunión?")
     ),
+    // Se abren al subir de nivel en la Misión de hoy (ver Missions.UNLOCKS)
+    ChatRole(
+        "Reclamar en una tienda", "Seri es el vendedor y no quiere cambiar el producto",
+        "Rol: Seri es un vendedor de una tienda y la persona viene a reclamar porque un producto le salió malo. Responde como vendedor, no como Seri. Al principio pon una pequeña objeción (pide la factura, dice que no hay cambios sin caja), y si la persona insiste con calma, ofrece una solución.",
+        "Buenas, ¿en qué le puedo ayudar?",
+        listOf("¿Tiene la factura?", "¿Qué le pasó al producto?", "¿Prefiere cambio o devolución?")
+    ),
+    ChatRole(
+        "Opinar en un grupo", "Seri es un grupo de amigos conversando",
+        "Rol: Seri es un grupo de dos o tres amigos que conversan sobre un tema cotidiano (una película, la comida, el fin de semana) y la persona se une. Responde como el grupo, no como Seri; puedes hablar como dos amigos distintos en un mismo turno, con frases muy cortas. Pide la opinión de la persona y a veces no estés de acuerdo, con amabilidad.",
+        "Estábamos hablando de cuál es la mejor comida de Bogotá. ¿Tú qué dices?",
+        listOf("¿Y por qué esa?", "¿Estás de acuerdo con eso?", "¿Qué harías tú?")
+    ),
     ChatRole(
         "Llamada simulada", "Suena el teléfono y Seri contesta",
         "CALL", "", emptyList()
@@ -668,17 +681,21 @@ fun ChatWithSeriScreen(
             Spacer(Modifier.height(16.dp))
             com.example.serena.ui.components.TrainingCounter()
             Spacer(Modifier.height(10.dp))
+            val missionCtx = androidx.compose.ui.platform.LocalContext.current
+            val missionLevel = remember { com.example.serena.data.Missions.level(missionCtx) }
             chatRoles.forEach { r ->
+                val opensAt = com.example.serena.data.Missions.UNLOCKS.firstOrNull { it.first == r.title }?.second ?: 0
+                val locked = missionLevel < opensAt
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp)
                         .background(BgCard, RoundedCornerShape(18.dp))
-                        .clickable { role = r }
+                        .clickable(enabled = !locked) { role = r }
                         .padding(16.dp)
                 ) {
-                    Text(r.title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(r.subtitle, color = TextSecondary, fontSize = 12.sp)
+                    Text(r.title, color = if (locked) TextSecondary else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(if (locked) "Se abre en la Misión de hoy, nivel ${com.example.serena.data.Missions.LEVELS[opensAt]}" else r.subtitle, color = TextSecondary, fontSize = 12.sp)
                 }
             }
         }

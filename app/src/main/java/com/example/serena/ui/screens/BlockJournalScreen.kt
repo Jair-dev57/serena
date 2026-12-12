@@ -112,6 +112,8 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
             }
             // Una sola sección de palabras difíciles (las tuyas, con patrón y grabación)
             item { HardWordsCard() }
+            // Historial de misiones de la vida real (antes y después)
+            item { MissionHistoryCard() }
             val notes = entries.filter { it.note.isNotBlank() }.sortedByDescending { it.createdAt }
             if (notes.isNotEmpty()) {
                 item { Spacer(modifier = Modifier.height(6.dp)); Text("Mis notas", color = TextSecondary, fontSize = 13.sp) }

@@ -16,6 +16,12 @@ sealed interface Screen {
     data object Warmup : Screen
     data object Profile : Screen
 
+    /** Misión de hoy paso a paso (antes, misión, cuéntale a Seri, después). */
+    data object MissionFlow : Screen
+
+    /** La planta de Seri, el frasco de valentía y los niveles de las misiones. */
+    data object SeriPlant : Screen
+
     /** Fiesta de Seri al terminar la sesión del día. */
     data object Celebration : Screen
 

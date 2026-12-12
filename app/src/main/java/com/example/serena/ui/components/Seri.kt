@@ -75,7 +75,9 @@ data class SeriMotion(
     /** Tiembla rápido (bloqueo). */
     val shaking: Boolean = false,
     /** Saluda moviendo la mano sola. */
-    val waving: Boolean = false
+    val waving: Boolean = false,
+    /** Estira el brazo derecho hacia adelante (para regar la planta), 0..1. La mano queda en (136, 74). */
+    val reach: Float = 0f
 ) {
     companion object { val Still = SeriMotion() }
 }
@@ -523,7 +525,8 @@ private fun DrawScope.drawSeri(
         else -> quad(108f, 80f, 118f, 88f, 116f, 98f)
     }
     val rightArmFinal = motion.wave?.let { quad(108f, 80f, 122f + 3f * it, 76f, 116f + 7f * it, 60f) } ?: rightArm
-    val armsInFront = (motion.wave == null) && (pose == SeriPose.RESPIRA || pose == SeriPose.LEE || pose == SeriPose.PIENSA)
+        .let { arm -> if (motion.reach > 0f && motion.wave == null) { val r = motion.reach.coerceIn(0f, 1f); quad(108f, 80f, 118f + 6f * r, 88f - 8f * r, 116f + 20f * r, 98f - 24f * r) } else arm }
+    val armsInFront = (motion.wave == null && motion.reach == 0f) && (pose == SeriPose.RESPIRA || pose == SeriPose.LEE || pose == SeriPose.PIENSA)
     if (!armsInFront) {
         translate(left = -dx) { limb(leftArm, body, armWidth) }
         translate(left = dx) { limb(rightArmFinal, body, armWidth) }

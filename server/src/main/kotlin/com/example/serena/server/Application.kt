@@ -37,7 +37,8 @@ fun Application.serena(
     escritor: EscritorDeContenido = EscritorClaude(),
     prepararAlEncender: Boolean = true,
     redactor: RedactorDeInforme = RedactorClaude(),
-    conversador: ConversadorDeSeri = ConversadorClaude()
+    conversador: ConversadorDeSeri = ConversadorClaude(),
+    misiones: EscritorDeMisiones = MisionesClaude()
 ) {
     val armador = Armador(almacen, escritor)
 
@@ -94,6 +95,30 @@ fun Application.serena(
             val respuesta = withContext(Dispatchers.IO) { conversador.responder(pedido.copy(nivel = almacen.nivel(TipoEjercicio.HABLA_ESPONTANEA))) }
             if (respuesta == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
             else call.respond(respuesta)
+        }
+
+        // Misión de hoy: Claude la escribe con el nivel, la meta y las palabras difíciles
+        post("/api/mision") {
+            val pedido = runCatching { call.receive<PedidoDeMision>() }.getOrNull()
+            if (pedido == null) {
+                call.respond(HttpStatusCode.BadRequest, "Pedido de misión con formato incorrecto")
+                return@post
+            }
+            val m = withContext(Dispatchers.IO) { misiones.mision(pedido) }
+            if (m == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
+            else call.respond(m)
+        }
+
+        // Cuéntale a Seri: con lo que contaste, Seri te hace una pregunta
+        post("/api/mision/pregunta") {
+            val pedido = runCatching { call.receive<PedidoDePregunta>() }.getOrNull()
+            if (pedido == null) {
+                call.respond(HttpStatusCode.BadRequest, "Pedido con formato incorrecto")
+                return@post
+            }
+            val q = withContext(Dispatchers.IO) { misiones.pregunta(pedido) }
+            if (q == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
+            else call.respond(q)
         }
 
         // Para ver tus niveles en el navegador

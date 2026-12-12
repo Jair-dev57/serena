@@ -32,6 +32,8 @@ import com.example.serena.data.SessionSource
 import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.SessionManager
 import com.example.serena.data.UserEntity
+import com.example.serena.ui.screens.MissionFlowScreen
+import com.example.serena.ui.screens.SeriPlantScreen
 import com.example.serena.ui.screens.ChangePasswordScreen
 import com.example.serena.ui.screens.EditProfileScreen
 import com.example.serena.ui.screens.LoginScreen
@@ -387,6 +389,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onBack = { goBack() }
                         ) }
+                        Screen.MissionFlow -> MissionFlowScreen(onClose = { goBack() }, onOpenPlant = { goBack(); open(Screen.SeriPlant) })
+                        Screen.SeriPlant -> SeriPlantScreen(onBack = { goBack() })
                         Screen.Warmup -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { WarmupScreen(onFinish = { goBack() }) }
                         Screen.Celebration -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) { CelebrationScreen(serverMessage = celebrationMessage, onDone = { goBack() }) }
                         is Screen.Assessment -> SelfAssessmentScreen(
@@ -485,7 +489,9 @@ class MainActivity : ComponentActivity() {
                                             reloadDaily++
                                         },
                                         onStart = { exercise -> open(Screen.Exercise(exercise)) },
-                                        onOpenWarmup = { open(Screen.Warmup) }
+                                        onOpenWarmup = { open(Screen.Warmup) },
+                                        onOpenMission = { open(Screen.MissionFlow) },
+                                        onOpenPlant = { open(Screen.SeriPlant) }
                                     )
                                 }
                                 1 -> {
