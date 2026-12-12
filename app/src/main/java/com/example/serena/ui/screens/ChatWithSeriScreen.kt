@@ -110,7 +110,8 @@ private fun ChatSession(
     var lastPartialChangeAt by remember { mutableStateOf(0L) }
     var reviewResult by remember { mutableStateOf<Pair<Boolean, ExerciseEntity?>?>(null) }
     fun finishChat(result: ExerciseEntity?) {
-        if (result != null && candidates.isNotEmpty()) reviewResult = true to result else onFinish(result)
+        // Ya no se pregunta "¿te trabaste?": las palabras difíciles se eligen en Progreso
+        onFinish(result)
     }
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
