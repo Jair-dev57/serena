@@ -346,6 +346,24 @@ fun ProfileScreen(
             }
         }
 
+        SectionTitle("Practicar con presión")
+        SectionCard {
+            // Opcional: sirve para practicar como en la vida real, donde hay ruido y apuro
+            var noise by remember { mutableStateOf(com.example.serena.audio.PressureSound.noiseOn(context)) }
+            var rush by remember { mutableStateOf(com.example.serena.audio.PressureSound.rushOn(context)) }
+            ToggleRow(Icons.Filled.MusicNote, "Ruido de fondo", "Murmullo como en un café o la calle", noise) {
+                noise = it; com.example.serena.audio.PressureSound.setNoise(context, it)
+            }
+            RowSpacer()
+            ToggleRow(Icons.Filled.Schedule, "Prisa", "Un reloj con tic-tac rápido", rush) {
+                rush = it; com.example.serena.audio.PressureSound.setRush(context, it)
+            }
+            if (noise || rush) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("Suena en Hablar suave, Leer, Tartamudeo suave y Soltar bloqueo.", color = TextSecondary, fontSize = 11.sp)
+            }
+        }
+
         SectionTitle("Apariencia")
         SectionCard {
             ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", !prefs.darkModeEnabled) {

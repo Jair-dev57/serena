@@ -409,6 +409,13 @@ class MainActivity : ComponentActivity() {
                                         onClose = { onExerciseFinish(null) }
                                     )
                                 } else {
+                                    // Presión opcional (Configuración): ruido de fondo y/o reloj con prisa mientras dura el ejercicio
+                                    DisposableEffect(screen.exercise.shortName) {
+                                        if (com.example.serena.audio.PressureSound.appliesTo(screen.exercise.shortName)) {
+                                            com.example.serena.audio.PressureSound.start(applicationContext)
+                                        }
+                                        onDispose { com.example.serena.audio.PressureSound.stop() }
+                                    }
                                     ExerciseScreen(screen.exercise, screen.content, onExerciseFinish, screen.script)
                                 }
                             }
