@@ -31,7 +31,7 @@ data class PedidoDePregunta(val mision: String = "", val relato: String = "")
 data class PreguntaDeSeri(val texto: String)
 
 data class MisionDeClaude(
-    @field:JsonPropertyDescription("La misión, una sola frase de máximo 14 palabras, en tú, que empieza con un verbo. Ejemplo: Pide un café y un pan en la tienda.")
+    @field:JsonPropertyDescription("La misión, una sola acción en una frase de máximo 10 palabras, en tú, que empieza con un verbo. Ejemplo: Pide un café y un pan en la tienda.")
     val texto: String = "",
     @field:JsonPropertyDescription("Las palabras de la misión que la persona tiene que decir en voz alta y que empiezan con sus sonidos difíciles (máximo 3, tal como aparecen en el texto).")
     val palabras: List<String> = emptyList()
@@ -122,7 +122,7 @@ class MisionesClaude(
         val INSTRUCCIONES_MISION = """
             Escribes la misión de la vida real del día para Serena, una app de habla para un adulto con tartamudez en Bogotá, Colombia.
             La misión es algo concreto que la persona hace hoy fuera de la app, hablando con otra persona, en el nivel que se indica.
-            Reglas: una sola frase corta, en tú, con un verbo al inicio, español de Colombia con tildes. Realista, segura, gratis o barata,
+            Reglas: una sola acción en una frase muy corta (máximo 10 palabras), sin adornos como "con calma" o "mucho", en tú, con un verbo al inicio, español de Colombia con tildes. Realista, segura, gratis o barata,
             que se pueda hacer hoy en Bogotá en menos de 5 minutos. Debe obligar a decir en voz alta una o dos palabras difíciles de la persona.
             Sin consejos, sin explicar, sin emojis, sin comillas. Nunca menciones la tartamudez.
         """.trimIndent()

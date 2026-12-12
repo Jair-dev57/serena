@@ -134,7 +134,33 @@ private fun PillButton(text: String, modifier: Modifier = Modifier, primary: Boo
 
 /** Misión de hoy en Inicio: elegida para ti, con nivel, Cambiar (3 al día) y Hoy no puedo. */
 @Composable
-fun MissionCard(onStart: () -> Unit, onOpenPlant: () -> Unit) {
+fun MissionCard(onOpen: () -> Unit) {
+    val context = LocalContext.current
+    var mission by remember { mutableStateOf(Missions.current(context)) }
+    val status = remember { Missions.status(context) }
+    LaunchedEffect(Unit) { if (mission == null) mission = Missions.todayMission(context) }
+    // Una sola fila, igual que Calentamiento: lo demás está adentro
+    Row(
+        modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).clickable { onOpen() }.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Seri(SeriPose.HOLA, size = 52.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Misión de hoy", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                when (status) { "hecha" -> "Hecha ✓"; "descanso" -> "Hoy descansas"; else -> mission?.text ?: "…" },
+                color = if (status == "hecha") BlueAccent else TextSecondary, fontSize = 13.sp,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+        }
+        Icon(androidx.compose.material.icons.Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
+    }
+}
+
+/** Dentro de la misión: la misión grande, Empezar, cambiar y Hoy no puedo. */
+@Composable
+private fun MissionIntro(onStart: () -> Unit, onOpenPlant: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var mission by remember { mutableStateOf(Missions.current(context)) }
@@ -151,7 +177,9 @@ fun MissionCard(onStart: () -> Unit, onOpenPlant: () -> Unit) {
     }
     val alpha by animateFloatAsState(if (flipping) 0f else 1f, tween(250), label = "cambio")
 
-    Column(modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Seri(SeriPose.HOLA, size = 130.dp, motion = SeriMotion(waving = true), modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(16.dp))
         if (cantToday) {
             // Hoy no puedo: sin culpa
             Text("Está bien.", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -189,10 +217,10 @@ fun MissionCard(onStart: () -> Unit, onOpenPlant: () -> Unit) {
         }
         val m = mission
         Box(Modifier.graphicsAlpha(alpha)) {
-            if (m != null) Text(missionText(m.text, m.words), color = TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 25.sp)
+            if (m != null) Text(missionText(m.text, m.words), color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 30.sp)
             else Text("Seri está eligiendo tu misión…", color = TextSecondary, fontSize = 16.sp)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.weight(1f))
         if (status == "hecha") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Hecha hoy ✓", color = BlueAccent, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -230,15 +258,15 @@ private fun Modifier.graphicsAlpha(a: Float) = this.alpha(a)
 // La misión paso a paso
 // ---------------------------------------------------------------------------------------------
 
-private enum class MStep { ANTES, MISION, CUENTA, DESPUES, LISTO }
+private enum class MStep { INTRO, ANTES, MISION, CUENTA, DESPUES, LISTO }
 
 @Composable
 fun MissionFlowScreen(onClose: () -> Unit, onOpenPlant: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val mission = remember { Missions.current(context) }
-    val level = remember { Missions.todayLevel(context) }
-    var step by remember { mutableStateOf(MStep.ANTES) }
+    var mission by remember { mutableStateOf(Missions.current(context)) }
+    var level by remember { mutableStateOf(Missions.todayLevel(context)) }
+    var step by remember { mutableStateOf(MStep.INTRO) }
     var before by remember { mutableStateOf(5) }
     var after by remember { mutableStateOf(6) }
     var stuck by remember { mutableStateOf("") }
@@ -247,13 +275,13 @@ fun MissionFlowScreen(onClose: () -> Unit, onOpenPlant: () -> Unit) {
 
     BackHandler {
         when (step) {
-            MStep.ANTES, MStep.LISTO -> onClose()
+            MStep.INTRO, MStep.LISTO -> onClose()
+            MStep.ANTES -> step = MStep.INTRO
             MStep.MISION -> step = MStep.ANTES
             MStep.CUENTA -> step = MStep.MISION
             MStep.DESPUES -> step = MStep.CUENTA
         }
     }
-    if (mission == null) { LaunchedEffect(Unit) { onClose() }; return }
 
     Column(
         modifier = Modifier.fillMaxSize().background(BgPage).systemBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp),
@@ -262,22 +290,27 @@ fun MissionFlowScreen(onClose: () -> Unit, onOpenPlant: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("✕", color = TextSecondary, fontSize = 20.sp, modifier = Modifier.clickable { onClose() }.padding(10.dp))
             Text(
-                when (step) { MStep.ANTES -> "Antes"; MStep.MISION -> Missions.THEMES[level]; MStep.CUENTA -> "Cuéntale a Seri"; MStep.DESPUES -> "Después"; MStep.LISTO -> "Listo" },
+                when (step) { MStep.INTRO -> ""; MStep.ANTES -> "Antes"; MStep.MISION -> Missions.THEMES[level]; MStep.CUENTA -> "Cuéntale a Seri"; MStep.DESPUES -> "Después"; MStep.LISTO -> "Listo" },
                 color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center
             )
             Spacer(Modifier.width(40.dp))
         }
-        when (step) {
+        val cur = mission
+        if (step == MStep.INTRO) MissionIntro(
+            onStart = { mission = Missions.current(context); level = Missions.todayLevel(context); step = MStep.ANTES },
+            onOpenPlant = onOpenPlant
+        ) else if (cur != null) when (step) {
+            MStep.INTRO -> {}
             MStep.ANTES -> ScaleStep("¿Cómo te sientes?", before, "Muy nervioso", "Tranquilo", "Voy", { before = it }) { step = MStep.MISION }
-            MStep.MISION -> MissionStep(mission, level) { step = MStep.CUENTA }
-            MStep.CUENTA -> TellSeriStep(mission.text, onDone = { t -> told = t; step = MStep.DESPUES })
+            MStep.MISION -> MissionStep(cur, level) { step = MStep.CUENTA }
+            MStep.CUENTA -> TellSeriStep(cur.text, onDone = { t -> told = t; step = MStep.DESPUES })
             MStep.DESPUES -> ScaleStep("¿Cómo te fue?", after, "Mal", "Muy bien", "Guardar", { after = it }, stuck = stuck, onStuck = { stuck = it }) {
                 result = Missions.complete(context, before, after, stuck, told)
                 // También queda en las notas del diario (y en Progreso: "misiones de la vida real")
                 scope.launch(Dispatchers.IO) {
                     AppDatabase.getInstance(context).blockEntryDao().insert(
                         BlockEntryEntity(
-                            word = "", situation = "Misión: ${mission.text}",
+                            word = "", situation = "Misión: ${cur.text}",
                             intensity = when { after >= 7 -> BlockIntensity.LEVE; after >= 4 -> BlockIntensity.MEDIO; else -> BlockIntensity.FUERTE },
                             createdAt = System.currentTimeMillis(),
                             note = "Antes $before · me fue $after" + (if (stuck.isNotBlank()) " · $stuck" else "")
@@ -286,7 +319,7 @@ fun MissionFlowScreen(onClose: () -> Unit, onOpenPlant: () -> Unit) {
                 }
                 step = MStep.LISTO
             }
-            MStep.LISTO -> DoneStep(mission.text, before, after, told, result, onOpenPlant, onClose)
+            MStep.LISTO -> DoneStep(cur.text, before, after, told, result, onOpenPlant, onClose)
         }
     }
 }

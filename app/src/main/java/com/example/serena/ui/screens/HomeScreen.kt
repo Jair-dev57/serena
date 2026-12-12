@@ -224,7 +224,7 @@ fun HomeScreen(
             Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
         }
         Spacer(modifier = Modifier.height(12.dp))
-        MissionCard(onStart = onOpenMission, onOpenPlant = onOpenPlant)
+        MissionCard(onOpen = onOpenMission)
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
