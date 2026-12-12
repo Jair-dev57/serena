@@ -49,8 +49,7 @@ Una voz más natural, hecha en internet por ElevenLabs. El plan gratis da 10.000
 
 1. En elevenlabs.io > Developers > API Keys crea una clave (permisos: Text to Speech, Voices: read, User: read).
    Nunca la pegues en un chat ni la subas a GitHub.
-2. En elevenlabs.io > Voices agrega voces de la biblioteca ("Add to my voices", solo con plan pago)
-   o diseña una con Voice Design (el plan gratis tiene 3 espacios).
+2. Las 3 voces de Seri (Chris, George y Jessica) están fijas en `VozElevenLabs.kt` (`VOCES_SERI`); las demás voces de tu cuenta se ignoran.
 3. Antes de `./gradlew run`:
 
 ```bash

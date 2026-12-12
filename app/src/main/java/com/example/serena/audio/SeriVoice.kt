@@ -236,12 +236,15 @@ class SeriVoice(context: Context) {
         }
     }
 
+    /** Si no es null, Seri habla con esta voz en vez de la elegida (para escuchar una voz sin elegirla). */
+    var voiceOverride: String? = null
+
     /** Dice el texto; [done] se llama (en el hilo principal) cuando Seri termina de hablar. */
     fun speak(raw: String, done: (() -> Unit)? = null) {
         val text = forSpeech(raw)
         gen++
         stopPlayer()
-        if (ElevenLabsVoice.enabled(appContext)) speakEleven(gen, text, done)
+        if (voiceOverride != null || ElevenLabsVoice.enabled(appContext)) speakEleven(gen, text, done)
         else speakPhone(text, done)
     }
 
@@ -268,12 +271,13 @@ class SeriVoice(context: Context) {
         failedFrom = -1
         nextPart = 0
         playingPart = false
+        val override = voiceOverride
         val speed = rate
         val list = parts
         Thread {
             for (i in list.indices) {
                 if (gen != my) return@Thread
-                val clip = ElevenLabsVoice.fetch(appContext, list[i], speed)
+                val clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override)
                 main.post {
                     if (gen != my) return@post
                     if (clip == null) failedFrom = i else clips[i] = clip

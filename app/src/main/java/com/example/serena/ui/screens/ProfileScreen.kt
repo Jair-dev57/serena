@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Delete
@@ -364,23 +365,37 @@ fun ProfileScreen(
                 elevenAsked = true
             }
 
+            // Fila de una voz: tocarla la elige; el botón ▶ solo la deja escuchar
             @Composable
-            fun VoiceRow(code: String, name: String, description: String, elevenName: String? = null) {
-                val on = code == voiceChoice
-                Column(
+            fun VoiceRow(code: String, name: String, description: String, selected: Boolean, elevenName: String? = null) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 6.dp)
-                        .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
+                        .background(if (selected) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
                         .clickable {
                             voiceChoice = code
                             kv.setChoice(context, code, elevenName)
+                            sample.voiceOverride = null
                             sample.speak("Hola, soy Seri. Así sueno con esta voz.")
                         }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(name, color = if (on) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    if (description.isNotBlank()) Text(description, color = if (on) BgPage else TextSecondary, fontSize = 11.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(name, color = if (selected) BgPage else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        if (description.isNotBlank()) Text(description, color = if (selected) BgPage else TextSecondary, fontSize = 11.sp)
+                    }
+                    IconButton(onClick = {
+                        sample.voiceOverride = code
+                        sample.speak("Hola, soy Seri. Vamos con calma, paso a paso.")
+                    }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = "Escuchar a $name",
+                            tint = if (selected) BgPage else BlueAccent
+                        )
+                    }
                 }
             }
 
@@ -406,14 +421,12 @@ fun ProfileScreen(
                         color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                     if (st.message.isNotBlank()) Text(st.message, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                    val defName = st.voices.firstOrNull { it.id == st.defaultVoiceId }?.name
-                    VoiceRow(kv.AUTO, "Automática", if (defName != null) "La primera de tu cuenta: $defName" else "La primera voz de tu cuenta")
-                    st.voices.forEach { v -> VoiceRow(kv.EL_PREFIX + v.id, v.name, v.description, v.name) }
-                    Text(
-                        "Para agregar voces: en elevenlabs.io > Voices, busca en la biblioteca (español latino) y toca \"Add to my voices\", " +
-                            "o crea una en Voice Design. Luego toca Actualizar.",
-                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
-                    )
+                    // Solo las 3 voces de Seri. "auto" (sin elegir) cuenta como la primera (Chris).
+                    val current = if (voiceChoice == kv.AUTO) st.voices.firstOrNull()?.let { kv.EL_PREFIX + it.id } else voiceChoice
+                    st.voices.forEach { v ->
+                        val code = kv.EL_PREFIX + v.id
+                        VoiceRow(code, v.name, v.description, code == current, v.name)
+                    }
                     Text(
                         "Actualizar",
                         color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
@@ -421,14 +434,14 @@ fun ProfileScreen(
                     )
                 }
             }
-            VoiceRow(kv.PHONE, "Voz del teléfono", "Sin servidor ni internet")
+            VoiceRow(kv.PHONE, "Voz del teléfono", "Sin servidor ni internet", voiceChoice == kv.PHONE)
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 "Escuchar a Seri",
                 color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
-                    .clickable { sample.speak("Buenos días, Jair. Hoy toca respirar y leer. Vamos con calma.") }
+                    .clickable { sample.voiceOverride = null; sample.speak("Buenos días, Jair. Hoy toca respirar y leer. Vamos con calma.") }
                     .padding(top = 8.dp, bottom = 4.dp)
             )
         }

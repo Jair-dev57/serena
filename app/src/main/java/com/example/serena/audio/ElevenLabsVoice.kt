@@ -78,9 +78,12 @@ object ElevenLabsVoice {
         return out.ifEmpty { listOf(text) }
     }
 
-    /** Trae el audio de [text] (del teléfono si ya lo tiene, si no del servidor). Bloquea: llamar fuera del hilo principal. */
-    fun fetch(context: Context, text: String, speed: Float): Clip? {
-        val voice = choice(context)
+    /**
+     * Trae el audio de [text] (del teléfono si ya lo tiene, si no del servidor). Bloquea: llamar fuera del hilo principal.
+     * [voiceOverride] = otra voz solo para esta vez (el botón de escuchar en Configuración).
+     */
+    fun fetch(context: Context, text: String, speed: Float, voiceOverride: String? = null): Clip? {
+        val voice = voiceOverride ?: choice(context)
         if (voice == PHONE) return null
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val dir = File(context.cacheDir, "voz").apply { mkdirs() }

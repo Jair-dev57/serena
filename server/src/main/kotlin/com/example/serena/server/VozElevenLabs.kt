@@ -2,10 +2,8 @@ package com.example.serena.server
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -85,18 +83,9 @@ class VozElevenLabs(
 
     val activa: Boolean get() = clave != null
 
-    @Volatile private var vocesCache: List<VozDeCuenta> = emptyList()
-    @Volatile private var vocesLeidasEn = 0L
-
-    /**
-     * La voz que usa Seri si en la app no elegiste una: ELEVENLABS_VOZ (id) o la primera de tu cuenta
-     * (primero las que diseñaste o agregaste de la biblioteca, al final las de ElevenLabs).
-     */
-    fun vozPorDefecto(): String? {
-        System.getenv("ELEVENLABS_VOZ")?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-        if (vocesCache.isEmpty() || System.currentTimeMillis() - vocesLeidasEn > 10 * 60_000L) voces()
-        return vocesCache.firstOrNull()?.id
-    }
+    /** La voz que usa Seri si en la app no elegiste una: ELEVENLABS_VOZ (id) o Chris. */
+    fun vozPorDefecto(): String? =
+        System.getenv("ELEVENLABS_VOZ")?.trim()?.takeIf { it.isNotEmpty() } ?: VOCES_SERI.first().id
 
     /** Medio crédito por letra con los modelos Flash/Turbo; uno con los demás. */
     private fun creditosPorLetra(): Double = if ("flash" in modelo || "turbo" in modelo) 0.5 else 1.0
@@ -243,53 +232,20 @@ class VozElevenLabs(
         )
     }
 
-    /** Las voces de tu cuenta (y un mensaje si no se pudieron leer). */
-    private fun voces(): Pair<List<VozDeCuenta>, String> {
-        var mensaje = ""
-        val voces = runCatching {
-            val r = HttpRequest.newBuilder(URI("$api/v1/voices"))
-                .timeout(Duration.ofSeconds(8)).header("xi-api-key", clave).GET().build()
-            val resp = cliente.send(r, HttpResponse.BodyHandlers.ofString())
-            if (resp.statusCode() != 200) {
-                mensaje = "ElevenLabs no dejó ver tus voces (${resp.statusCode()}). Revisa que la clave tenga el permiso Voices: read."
-                emptyList()
-            } else {
-                json.parseToJsonElement(resp.body()).jsonObject["voices"]?.jsonArray.orEmpty().mapNotNull { v ->
-                    val o = v.jsonObject
-                    val id = o["voice_id"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    val tipo = o["category"]?.jsonPrimitive?.contentOrNull ?: ""
-                    VozDeCuenta(
-                        id = id,
-                        nombre = o["name"]?.jsonPrimitive?.contentOrNull ?: id,
-                        descripcion = describir(o),
-                        tipo = tipo
-                    )
-                }
-                    // primero las que diseñaste tú; las de ElevenLabs al final
-                    .sortedBy { if (it.tipo == "premade") 1 else 0 }
-            }
-        }.getOrElse { mensaje = "No se pudo hablar con ElevenLabs (${it.message})."; emptyList() }
-        if (voces.isNotEmpty()) { vocesCache = voces; vocesLeidasEn = System.currentTimeMillis() }
-        return voces to mensaje
-    }
-
-    private fun describir(o: JsonObject): String {
-        val labels = o["labels"] as? JsonObject
-        val partes = listOfNotNull(
-            labels?.get("gender")?.jsonPrimitive?.contentOrNull,
-            labels?.get("accent")?.jsonPrimitive?.contentOrNull,
-            labels?.get("age")?.jsonPrimitive?.contentOrNull,
-        )
-        val tipo = when (o["category"]?.jsonPrimitive?.contentOrNull) {
-            "generated" -> "diseñada por ti"
-            "premade" -> "de ElevenLabs"
-            "cloned", "professional" -> "clonada"
-            else -> null
-        }
-        return (listOfNotNull(tipo) + partes).joinToString(" · ")
-    }
+    /** Las voces de Seri (solo las 3 elegidas; las demás de la cuenta se ignoran). */
+    private fun voces(): Pair<List<VozDeCuenta>, String> = VOCES_SERI to ""
 
     companion object {
+        /**
+         * Las 3 voces que eligió Jair (voces de ElevenLabs, en este orden; la primera es la de siempre).
+         * Para cambiar una: reemplaza su id (lo ves en elevenlabs.io > Voices > ... > Copy voice ID).
+         */
+        val VOCES_SERI = listOf(
+            VozDeCuenta("iP95p4xoKVk53GoZ742B", "Chris", "Natural y cercano", "premade"),
+            VozDeCuenta("JBFqnCBsd6RMkjVDRZzb", "George", "Narrador cálido", "premade"),
+            VozDeCuenta("cgSgspJ2msm6clMCkdW9", "Jessica", "Alegre y cálida", "premade"),
+        )
+
         /** Pone la cabecera WAV a audio PCM de 16 bits mono (lo que la app ya sabe leer). */
         fun aWav(pcm: ByteArray, frecuencia: Int): ByteArray {
             val out = ByteArrayOutputStream(pcm.size + 44)
