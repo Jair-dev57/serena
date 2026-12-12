@@ -23,6 +23,8 @@ data class SesionDeHoy(
     val preguntas: List<String> = emptyList(),
     /** Para Practicar > Inicio suave: frases cortas que empiezan con vocal o sonido suave. */
     val iniciosSuaves: List<String> = emptyList(),
+    /** Frase del dia que Seri dice en Inicio (la escribe Claude; vacia = la app usa la suya). */
+    val fraseSeri: String = "",
     /** Palabras dificiles del diario con las que Claude escribio la sesion (vacio = ninguna). */
     val palabrasUsadas: List<String> = emptyList()
 )

@@ -22,6 +22,8 @@ data class ContenidoDelDia(
     val preguntas: List<String> = emptyList(),
     @field:JsonPropertyDescription("5 frases cortas sobre el tema de la semana que empiecen con vocal o con m, l, s, n, para practicar inicio suave.")
     val iniciosSuaves: List<String> = emptyList(),
+    @field:JsonPropertyDescription("Lo que Seri le dice hoy a la persona al abrir la app: una sola frase corta (maximo 12 palabras), calida y natural, en espanol de Colombia, sobre el tema de la semana o invitando a practicar. Sin emojis ni comillas.")
+    val fraseSeri: String = "",
     @field:JsonPropertyDescription("Segundos para inhalar en la respiracion de hoy (2 a 6).")
     val respiraInhalar: Int = 0,
     @field:JsonPropertyDescription("Segundos sosteniendo el aire (0 a 4).")
@@ -148,6 +150,11 @@ class EscritorClaude(
             Tema de la semana: todas las frases, la lectura, las preguntas y los inicios suaves
             hablan de ese tema, con ideas distintas cada dia para que no se repita. Si alguna
             situacion de la lista encaja con el tema, prefierela (respetando el nivel).
+
+            Frase de Seri: Seri es el companero amable de la app. Su frase del dia se lee en pantalla
+            y una voz la puede decir en voz alta: que suene como un amigo, no como un anuncio ni un
+            asistente. Ejemplos del tono: "Hoy practicamos pedir en un restaurante, ¿vamos?",
+            "Unos minutos de calma y arrancamos." Nada de frases de autoayuda exageradas.
 
             No incluyas consejos medicos ni nombres de personas reales.
         """.trimIndent()

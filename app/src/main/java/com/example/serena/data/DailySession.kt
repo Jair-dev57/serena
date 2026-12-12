@@ -26,7 +26,9 @@ data class DailySession(
     /** Contenido nuevo para Practicar: lectura, preguntas para conversar e inicios suaves. */
     val reading: List<String> = emptyList(),
     val questions: List<String> = emptyList(),
-    val softStarts: List<String> = emptyList()
+    val softStarts: List<String> = emptyList(),
+    /** Frase del día que Seri te dice en Inicio (la escribe Claude; vacía = la de siempre). */
+    val seriLine: String = ""
 ) {
     /**
      * Las frases de hoy para un ejercicio de Practicar (vacio = las de siempre).
@@ -221,7 +223,8 @@ class DailySessionRepository(context: Context) {
                 weeklyTheme = root.optString("temaSemana", ""),
                 reading = strings(root.optJSONArray("lectura")),
                 questions = strings(root.optJSONArray("preguntas")),
-                softStarts = strings(root.optJSONArray("iniciosSuaves"))
+                softStarts = strings(root.optJSONArray("iniciosSuaves")),
+                seriLine = root.optString("fraseSeri", "")
             )
         }
 

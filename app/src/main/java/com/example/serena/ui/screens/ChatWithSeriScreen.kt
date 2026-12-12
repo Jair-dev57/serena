@@ -282,7 +282,9 @@ private fun ChatSession(
                 } else {
                     val bank = (questions.drop(1) + backupQuestions).filter { it != firstQuestion }
                     val next = bank.getOrNull(count - 1) ?: backupQuestions[(count - 1) % backupQuestions.size]
-                    seriSays("Gracias por contarme. $next", thenListen = true)
+                    // Sin Claude, Seri no entiende lo que dijiste: una reacción corta y neutra (distinta cada vez) y la siguiente pregunta
+                    val reaction = listOf("Listo.", "", "Ah, bueno.", "Ya.", "", "Dale.")[(count - 1) % 6]
+                    seriSays("$reaction $next".trim(), thenListen = true)
                 }
             } else {
                 closing = reply.ends

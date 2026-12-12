@@ -63,6 +63,7 @@ class SeriVoice(context: Context) {
                     warn("Tu teléfono no tiene voz en español. Ve a Ajustes > Texto a voz y descarga español.")
                 }
             }
+            pickBestVoice(t)
             // Un poco más lenta y cálida
             t.setSpeechRate(rate)
             t.setPitch(1.05f)
@@ -188,8 +189,33 @@ class SeriVoice(context: Context) {
         wide += (targetWide - wide) * 0.3f
     }
 
+    /**
+     * Elige la voz en español más natural que tenga el teléfono (sin cambiar de motor):
+     * primero las de Latinoamérica (Colombia, EE. UU. en español, México), las de mejor calidad
+     * y las que funcionan sin internet. Si algo falla, se queda con la que puso setLanguage.
+     */
+    private fun pickBestVoice(t: TextToSpeech) {
+        runCatching {
+            val voices = t.voices?.filter { v ->
+                v.locale.language == "es" &&
+                    !v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+            }.orEmpty()
+            if (voices.isEmpty()) return
+            val countryRank = listOf("CO", "US", "MX", "419", "AR", "CL", "PE", "ES")
+            val best = voices.sortedWith(
+                compareBy<android.speech.tts.Voice>(
+                    { countryRank.indexOf(it.locale.country).let { i -> if (i < 0) countryRank.size else i } },
+                    { -it.quality },
+                    { if (it.isNetworkConnectionRequired) 1 else 0 }
+                )
+            ).first()
+            t.voice = best
+        }
+    }
+
     /** Dice el texto; [done] se llama (en el hilo principal) cuando Seri termina de hablar. */
-    fun speak(text: String, done: (() -> Unit)? = null) {
+    fun speak(raw: String, done: (() -> Unit)? = null) {
+        val text = forSpeech(raw)
         if (!ready) { pending = text; pendingDone = done; return }
         onDone = done
         words = buildWords(text)
@@ -229,6 +255,22 @@ class SeriVoice(context: Context) {
     }
 
     companion object {
+        /**
+         * Deja el texto listo para la voz del teléfono: quita titubeos que la voz lee horrible
+         * ("Mmm", "Eh...", "Hmm"), emojis, asteriscos y comillas, y cambia los puntos suspensivos por una coma.
+         */
+        fun forSpeech(text: String): String {
+            var t = text
+            t = t.replace(Regex("[\\p{So}\\p{Cs}\\u200D\\uFE0F]"), "")
+            t = t.replace(Regex("[*_#\"“”«»()\\[\\]]"), "")
+            t = t.replace(Regex("(?i)(^|[\\s,¡¿.])(m{2,}|h?m{2,}|e+h+|ah+m+|uff+|ejem)[.…,!?]*(?=\\s|$)"), "$1")
+            t = t.replace(Regex("[¿¡](?=\\s|$)"), "")
+            t = t.replace(Regex("\\.{2,}|…"), ",")
+            t = t.replace(Regex("\\s*,\\s*([,.?!])"), "$1")
+            t = t.replace(Regex("\\s+"), " ").trim().trimStart(',', ' ', '.')
+            return t.ifBlank { text.trim() }
+        }
+
         private const val STRONG = "aeoáéóàèò"
         private fun openness(c: Char): Float = when (c.lowercaseChar()) {
             'a', 'á' -> 1f

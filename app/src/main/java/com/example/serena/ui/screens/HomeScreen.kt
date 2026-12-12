@@ -156,7 +156,9 @@ fun HomeScreen(
                 when {
                     dailySession == null && serverUrl.isBlank() -> "Configura el servidor y practicamos juntos."
                     dailySession == null -> "Estoy preparando tu sesión..."
-                    else -> "¿${dailySession?.totalMinutes ?: 5} minutos conmigo?"
+                    // La frase del día la escribe Claude; si no hay, la de siempre
+                    dailySession.seriLine.isNotBlank() -> dailySession.seriLine
+                    else -> "¿${dailySession.totalMinutes} minutos conmigo?"
                 },
                 color = TextPrimary,
                 fontSize = 15.sp
@@ -190,7 +192,7 @@ fun HomeScreen(
             SeriMood.DORMIDO -> "Seri está dormido" to "Practica hoy para despertarlo"
             SeriMood.DEBIL -> "Seri está débil" to "Llevas $daysSince días sin practicar. A los 10 se duerme."
             SeriMood.NORMAL -> "${stage.label}  ·  $monthDays ${if (monthDays == 1) "día" else "días"} este mes" to
-                (if (next != null) "Faltan ${next.fromDays - monthDays} para que Seri sea ${next.label}" else "¡Seri está al máximo este mes!")
+                (if (next != null) (next.fromDays - monthDays).let { n -> "${if (n == 1) "Falta 1 día" else "Faltan $n días"} para la etapa ${next.label}" } else "¡Seri está al máximo este mes!")
         }
         Text(
             line1,

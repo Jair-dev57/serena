@@ -19,9 +19,9 @@ class Armador(
     suspend fun sesionDeHoy(hoy: LocalDate = LocalDate.now(), palabras: List<String> = emptyList()): SesionDeHoy = mutex.withLock {
         // Si Claude ya la escribio hoy, se reutiliza: una sola llamada (un solo cobro) por dia
         val guardada = almacen.datos().sesionGuardada
-        // (si es de antes del tema de la semana, se vuelve a escribir para que traiga todo)
+        // (si es de antes del tema de la semana o de la frase de Seri, se vuelve a escribir una vez para que traiga todo)
         if (guardada != null && guardada.fecha == hoy.toString() && guardada.escritaPor == "claude" &&
-            guardada.temaSemana.isNotBlank() &&
+            guardada.temaSemana.isNotBlank() && guardada.fraseSeri.isNotBlank() &&
             // Si hoy llegaron palabras dificiles y la sesion guardada no las uso, se escribe una vez mas
             (palabras.isEmpty() || guardada.palabrasUsadas.isNotEmpty())
         ) {
@@ -98,7 +98,8 @@ class Armador(
             escritaPor = "claude",
             lectura = contenido.lectura,
             preguntas = contenido.preguntas,
-            iniciosSuaves = contenido.iniciosSuaves
+            iniciosSuaves = contenido.iniciosSuaves,
+            fraseSeri = contenido.fraseSeri
         )
     }
 
@@ -160,7 +161,12 @@ class Armador(
                 respiraExhalar = c.respiraExhalar, respiraCiclos = c.respiraCiclos,
                 lectura = extra(c.lectura, 2..6),
                 preguntas = extra(c.preguntas, 2..5),
-                iniciosSuaves = extra(c.iniciosSuaves, 3..8)
+                iniciosSuaves = extra(c.iniciosSuaves, 3..8),
+                // Frase de Seri: corta, de una sola linea y sin emojis; si viene rara, la app usa la suya
+                fraseSeri = c.fraseSeri.trim().removeSurrounding("\"").replace(Regex("\\s+"), " ")
+                    .takeIf { it.length in 4..120 && it.none { ch -> Character.isSurrogate(ch) } }
+                    // nunca vacia en una sesion de Claude (asi la sesion guardada de hoy se reutiliza y no se paga dos veces)
+                    ?: "Unos minutos de calma y arrancamos."
             )
         }
     }
