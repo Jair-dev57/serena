@@ -365,9 +365,9 @@ fun ProfileScreen(
                 elevenAsked = true
             }
 
-            // Fila de una voz: tocarla la elige; el botón ▶ solo la deja escuchar
+            // Fila de una voz: tocarla la elige (y la saluda); el parlante solo la deja escuchar
             @Composable
-            fun VoiceRow(code: String, name: String, description: String, selected: Boolean, elevenName: String? = null) {
+            fun VoiceRow(code: String, name: String, selected: Boolean, elevenName: String? = null) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -379,13 +379,15 @@ fun ProfileScreen(
                             sample.voiceOverride = null
                             sample.speak("Hola, soy Seri. Así sueno con esta voz.")
                         }
-                        .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        .padding(start = 14.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(name, color = if (selected) BgPage else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        if (description.isNotBlank()) Text(description, color = if (selected) BgPage else TextSecondary, fontSize = 11.sp)
-                    }
+                    Text(
+                        name,
+                        color = if (selected) BgPage else TextPrimary,
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
                     IconButton(onClick = {
                         sample.voiceOverride = code
                         sample.speak("Hola, soy Seri. Vamos con calma, paso a paso.")
@@ -399,51 +401,51 @@ fun ProfileScreen(
                 }
             }
 
-            Text("ElevenLabs", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             val st = eleven
-            when {
-                !elevenAsked -> Text("Preguntando al servidor...", color = TextSecondary, fontSize = 11.sp)
-                st == null -> Text("El servidor de tu PC no responde. Enciéndelo para ver las voces de ElevenLabs.", color = TextSecondary, fontSize = 11.sp)
-                !st.active -> Text(st.message.ifBlank { "El servidor no tiene la clave de ElevenLabs." }, color = TextSecondary, fontSize = 11.sp)
-                else -> {
-                    val fmt = java.text.NumberFormat.getIntegerInstance(java.util.Locale("es", "CO"))
-                    val fraction = if (st.limit > 0) (st.used.toFloat() / st.limit).coerceIn(0f, 1f) else 0f
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(BgCardIcon, RoundedCornerShape(3.dp))) {
-                        Box(modifier = Modifier.fillMaxWidth(fraction).height(6.dp).background(if (st.used >= st.cap) TextSecondary else BlueAccent, RoundedCornerShape(3.dp)))
+            if (!elevenAsked) {
+                Text("Cargando voces...", color = TextSecondary, fontSize = 12.sp)
+            } else if (st == null || !st.active) {
+                // Solo si algo falla: una línea corta
+                Text(
+                    if (st == null) "Sin conexión con el servidor. Seri usa la voz del teléfono." else "Falta la clave de ElevenLabs en el servidor.",
+                    color = TextSecondary, fontSize = 12.sp
+                )
+            } else {
+                val fmt = java.text.NumberFormat.getIntegerInstance(java.util.Locale("es", "CO"))
+                val fraction = if (st.limit > 0) (st.used.toFloat() / st.limit).coerceIn(0f, 1f) else 0f
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f).height(4.dp).background(BgCardIcon, RoundedCornerShape(2.dp))) {
+                        Box(modifier = Modifier.fillMaxWidth(fraction).height(4.dp).background(BlueAccent, RoundedCornerShape(2.dp)))
                     }
-                    val reset = if (st.resetEpochSec > 0)
-                        " Se reinicia el " + java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO")).format(java.util.Date(st.resetEpochSec * 1000)) + "."
-                    else ""
                     Text(
-                        "Cuota del mes: ${fmt.format(st.used)} de ${fmt.format(st.limit)} créditos. Serena para en ${fmt.format(st.cap)}, te avisa y usa la voz del teléfono.$reset " +
-                            "${fmt.format(st.savedPhrases.toLong())} frases guardadas (ya no gastan).",
-                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
+                        "${fmt.format(st.used)} / ${fmt.format(st.limit)}",
+                        color = TextSecondary, fontSize = 11.sp,
+                        modifier = Modifier.padding(start = 10.dp)
                     )
-                    if (st.message.isNotBlank()) Text(st.message, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                    // Solo las 3 voces de Seri. "auto" (sin elegir) cuenta como la primera (Chris).
-                    val current = if (voiceChoice == kv.AUTO) st.voices.firstOrNull()?.let { kv.EL_PREFIX + it.id } else voiceChoice
-                    st.voices.forEach { v ->
-                        val code = kv.EL_PREFIX + v.id
-                        VoiceRow(code, v.name, v.description, code == current, v.name)
-                    }
-                    Text(
-                        "Actualizar",
-                        color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { elevenAsked = false; elevenRefresh++ }.padding(top = 6.dp)
+                    Icon(
+                        Icons.Filled.Replay, contentDescription = "Actualizar",
+                        tint = TextSecondary,
+                        modifier = Modifier.padding(start = 6.dp).size(18.dp).clickable { elevenAsked = false; elevenRefresh++ }
                     )
                 }
+                // El aviso solo sale cuando se acabó la cuota
+                if (st.used >= st.cap) {
+                    val reset = if (st.resetEpochSec > 0)
+                        java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO")).format(java.util.Date(st.resetEpochSec * 1000))
+                    else null
+                    Text(
+                        "Se acabó la cuota del mes. Seri usa la voz del teléfono" + (if (reset != null) " hasta el $reset." else "."),
+                        color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                // "auto" (sin elegir) cuenta como la primera (Chris)
+                val current = if (voiceChoice == kv.AUTO) st.voices.firstOrNull()?.let { kv.EL_PREFIX + it.id } else voiceChoice
+                st.voices.forEach { v ->
+                    val code = kv.EL_PREFIX + v.id
+                    VoiceRow(code, v.name, code == current, v.name)
+                }
             }
-            VoiceRow(kv.PHONE, "Voz del teléfono", "Sin servidor ni internet", voiceChoice == kv.PHONE)
-
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                "Escuchar a Seri",
-                color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clickable { sample.voiceOverride = null; sample.speak("Buenos días, Jair. Hoy toca respirar y leer. Vamos con calma.") }
-                    .padding(top = 8.dp, bottom = 4.dp)
-            )
+            VoiceRow(kv.PHONE, "Voz del teléfono", voiceChoice == kv.PHONE)
         }
 
         SectionTitle("Practicar con presión")
