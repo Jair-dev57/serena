@@ -348,7 +348,7 @@ fun HardWordsCard() {
     var editing by remember { mutableStateOf(false) }
     var pickRecord by remember { mutableStateOf(false) }
     var tick by remember { mutableStateOf(0) }
-    var recording by remember { mutableStateOf(0) } // 0 cerrado, 1 de a una, 2 mezcladas
+    var recording by remember { mutableStateOf(0) } // 0 cerrado, 1 de a una, 2 mezcladas, 3 frases, 4 lectura rápida
     val pattern = com.example.serena.data.HardWords.pattern(context).take(3)
     Column(
         modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(24.dp)).padding(16.dp),
@@ -393,7 +393,8 @@ fun HardWordsCard() {
                 listOf(
                     Triple(1, "De a una", "Una palabra a la vez. Lo más fácil."),
                     Triple(2, "Mezcladas", "Tres palabras seguidas y rápido."),
-                    Triple(3, "Frases completas", "Frases de la vida real. Lo más difícil.")
+                    Triple(3, "Frases completas", "Frases de la vida real. Lo más difícil."),
+                    Triple(4, "Lectura rápida (para entrenar)", "Frases con P, T, B y K que aparecen de sorpresa. Léelas rápido.")
                 ).forEach { (mode, title, desc) ->
                     Column(
                         Modifier.fillMaxWidth().background(BgCardIcon, RoundedCornerShape(16.dp))
@@ -421,10 +422,11 @@ fun HardWordsCard() {
                             .count { it in mine || com.example.serena.data.HardWords.soundOf(it) in sounds }
                     }.take(30)
                 }
+                4 -> QUICK_READ_PHRASES.shuffled().take(30)
                 else -> ws
             }
         }
-        WordRecorderDialog(prompts, mixed = recording == 2, phrases = recording == 3) { recording = 0; tick++; words = com.example.serena.data.HardWords.all(context) }
+        WordRecorderDialog(prompts, mixed = recording == 2, phrases = recording == 3, quick = recording == 4) { recording = 0; tick++; words = com.example.serena.data.HardWords.all(context) }
     }
 
     if (editing) {
@@ -526,4 +528,70 @@ private val HARD_PHRASES = listOf(
     "Cuando termine la clase, te busco en la cafetería",
     "Tengo que pedir permiso para salir temprano del trabajo",
     "Pagué con tarjeta, pero el cobro salió dos veces"
+)
+
+/**
+ * Lectura rápida para entrenar el detector: frases llenas de P, T, B y K al inicio, palabras largas,
+ * números y datos. Se leen rápido y sin técnicas, para que los bloqueos y repeticiones salgan de verdad.
+ */
+private val QUICK_READ_PHRASES = listOf(
+    "Pedro pidió permiso para pagar la pizza",
+    "Tengo turno temprano el martes en la tienda",
+    "Busco el banco de Bogotá en la calle tercera",
+    "Compré café, queso y pan para la casa",
+    "¿Puedo pagar con tarjeta o tiene que ser en efectivo?",
+    "Perdón, ¿cuánto cuesta el paquete completo?",
+    "Te paso el teléfono de la profesora Patricia",
+    "Buenas tardes, busco a la persona encargada de compras",
+    "Por favor, pásame la cuenta de cobro del contrato",
+    "Quiero cancelar la cita del próximo jueves",
+    "Tomás trajo tres tortas para la tarde",
+    "Pablo puso el plato en la puerta del patio",
+    "Carlos compró un carro color café",
+    "Benito bebe batido de banano en el bus",
+    "Mi número de cédula es uno, cero, cuatro, siete, dos, ocho",
+    "Mi teléfono es tres, uno, cero, dos, cinco, siete, nueve",
+    "La dirección es carrera catorce número treinta y dos",
+    "Pagué ciento cuarenta y cinco mil pesos",
+    "Quedamos a las cuatro y cuarto en el parque",
+    "El pedido llega el treinta de diciembre",
+    "Buenos días, ¿con quién tengo el gusto?",
+    "Perdón, ¿me puede repetir el código postal?",
+    "Tengo un problema con la transferencia de ayer",
+    "Quisiera confirmar la reserva para cuatro personas",
+    "¿Cuándo puedo pasar por el certificado?",
+    "Cuéntame cómo te fue con el proyecto",
+    "Presento el trabajo del colegio el próximo lunes",
+    "Pienso preguntarle al profesor por la tarea",
+    "Bueno, pues, también te puedo prestar el computador",
+    "Tranquilo, te devuelvo la plata pasado mañana",
+    "Prefiero comprar productos baratos en la plaza",
+    "Te propongo tomar un taxi para llegar puntual",
+    "¿Ya pusiste la batería del celular a cargar?",
+    "Para pedir el préstamo traigo la cédula y el recibo",
+    "Combinaron bien la presentación con el contrato",
+    "Pídele a tu compañero que te pase el correo",
+    "Trabajé todo el día en el computador de la oficina",
+    "Cuando termine la película te paso a buscar",
+    "Quiero que me cambien la camiseta por una talla más pequeña",
+    "Tengo que tomar el bus de las cinco y treinta",
+    "Buenas noches, llamo por el producto que compré ayer",
+    "Por la tarde paso a pagar la tarjeta de crédito",
+    "Tres tristes tigres tragaban trigo en un trigal",
+    "Pepe pide pan, pero Paco prefiere papas",
+    "Caco compra cocos y Coco come caquis",
+    "Bárbara barre bien la baranda del balcón",
+    "Particularmente prefiero participar el próximo período",
+    "La comunicación con la compañía fue complicada",
+    "Necesito la constancia de pago para la transferencia",
+    "Problemas técnicos con la plataforma de pagos",
+    "Mi nombre es Jair, ¿con quién hablo?",
+    "Perdón, ¿podría hablar un poquito más despacio?",
+    "Tengo treinta y tantos pendientes para el jueves",
+    "¿Cuánto tiempo tarda el trámite?",
+    "Te cuento que conseguí trabajo en una tienda",
+    "Pásate por la panadería y compra pan tostado",
+    "Quiero participar en la capacitación de computadores",
+    "Busco un buen precio para un boleto a Barranquilla",
+    "Compañero, ¿me colabora con la caja, por favor?"
 )
