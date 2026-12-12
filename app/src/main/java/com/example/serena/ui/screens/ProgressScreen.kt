@@ -406,7 +406,10 @@ fun HardWordsCard() {
                 Text("Toca una palabra para agregarla (azul) o quitarla.", color = TextSecondary, fontSize = 13.sp)
                 val have = words.map { it.first }.toSet()
                 val extras = words.map { it.first }.filter { w -> SUGGESTED_HARD_WORDS.none { g -> g.second.any { com.example.serena.data.HardWords.normalize(it) == w } } }
-                val groups = if (extras.isEmpty()) SUGGESTED_HARD_WORDS else SUGGESTED_HARD_WORDS + ("Otras mías" to extras)
+                val seen = mutableSetOf<String>()
+                val groups = (if (extras.isEmpty()) SUGGESTED_HARD_WORDS else SUGGESTED_HARD_WORDS + ("Otras mías" to extras))
+                    .map { (g, l) -> g to l.filter { w -> seen.add(com.example.serena.data.HardWords.normalize(w)) } }
+                    .filter { it.second.isNotEmpty() }
                 groups.forEach { (group, list) ->
                     Text(group, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
