@@ -48,6 +48,31 @@ bash instalar.sh      # crea .venv y baja la voz (~120 MB); si pide python3-venv
 Después, `./gradlew run` la enciende solo (verás "Voz de Seri lista"). Usa ~400 MB de RAM.
 En la app: Configuración > Voz de Seri (Dora, Alex, Santa o Teléfono). Sin servidor, Seri usa la voz del teléfono.
 
+## Voz de Seri con ElevenLabs (opcional)
+
+Una voz más natural, hecha en internet por ElevenLabs. El plan gratis da 10.000 créditos al mes
+(con el modelo Flash, 1 letra = medio crédito, o sea ~20.000 letras). Para gastar poco:
+
+- Cada frase se pide una sola vez y se guarda en `server/datos/voz-elevenlabs/` y en el teléfono.
+- Conversar, la llamada y las preguntas de la Misión siempre usan Kokoro (no gastan).
+- Serena para al 90 % de la cuota y sigue con Kokoro hasta que la cuota se reinicie.
+
+1. En elevenlabs.io > Developers > API Keys crea una clave (permisos: Text to Speech, Voices: read, User: read).
+   Nunca la pegues en un chat ni la subas a GitHub.
+2. En elevenlabs.io > Voices > Voice Design diseña la voz de Seri (el plan gratis tiene 3 espacios;
+   las voces de la biblioteca NO funcionan por API en el plan gratis).
+3. Antes de `./gradlew run`:
+
+```bash
+export ELEVENLABS_API_KEY=tu-clave
+# opcionales:
+# export ELEVENLABS_MODELO=eleven_multilingual_v2   # más natural, gasta el doble
+# export ELEVENLABS_TOPE=5000                       # créditos al mes que puede gastar Serena
+```
+
+En la app: Configuración > Voz de Seri > ElevenLabs: toca tu voz. Ahí ves cuánto va de la cuota.
+Ojo: el plan gratis es solo para uso personal y pide mencionar a ElevenLabs; para publicar la app hace falta un plan pago.
+
 ## Probarlo
 
 En el navegador del computador:

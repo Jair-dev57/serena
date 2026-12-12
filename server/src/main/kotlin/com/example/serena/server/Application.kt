@@ -43,6 +43,7 @@ fun Application.serena(
     misiones: EscritorDeMisiones = MisionesClaude()
 ) {
     val armador = Armador(almacen, escritor)
+    val elevenLabs = VozElevenLabs()
 
     install(CallLogging)
     install(ContentNegotiation) {
@@ -123,7 +124,7 @@ fun Application.serena(
             else call.respond(q)
         }
 
-        // Voz de Seri: devuelve el audio (WAV) hecho con Kokoro en tu PC.
+        // Voz de Seri: devuelve el audio (WAV) hecho con ElevenLabs (si elegiste una voz de ahí) o con Kokoro en tu PC.
         // Si Kokoro no está encendido responde 503 y la app usa la voz del teléfono.
         post("/api/voz") {
             val pedido = runCatching { call.receive<PedidoDeVoz>() }.getOrNull()
@@ -131,9 +132,18 @@ fun Application.serena(
                 call.respond(HttpStatusCode.BadRequest, "Falta el texto")
                 return@post
             }
-            val audio = withContext(Dispatchers.IO) { Voz.hablar(pedido) }
+            val audio = withContext(Dispatchers.IO) { Voz.responder(pedido, elevenLabs) }
             if (audio == null) call.respond(HttpStatusCode.ServiceUnavailable, "Kokoro no está encendido")
-            else call.respondBytes(audio, ContentType("audio", "wav"))
+            else {
+                // la app guarda en el teléfono solo lo que salió con la voz que pidió
+                call.response.headers.append("X-Voz-Motor", audio.motor)
+                call.respondBytes(audio.wav, ContentType("audio", "wav"))
+            }
+        }
+
+        // ElevenLabs: cuánto va de la cuota del mes y las voces de tu cuenta (Configuración > Voz de Seri)
+        get("/api/voz/elevenlabs") {
+            call.respond(withContext(Dispatchers.IO) { elevenLabs.estado() })
         }
 
         // Para ver tus niveles en el navegador
@@ -146,5 +156,9 @@ fun Application.serena(
     if (prepararAlEncender) {
         launch(Dispatchers.IO) { armador.sesionDeHoy() }
         launch(Dispatchers.IO) { println(Voz.encender()) }
+        println(
+            if (elevenLabs.activa) "Voz de Seri: ElevenLabs listo (clave encontrada). Elige la voz en Configuración > Voz de Seri."
+            else "Voz de Seri: ElevenLabs apagado (sin ELEVENLABS_API_KEY). Se usa Kokoro."
+        )
     }
 }

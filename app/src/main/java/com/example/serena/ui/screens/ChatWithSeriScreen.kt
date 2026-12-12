@@ -87,7 +87,7 @@ private fun ChatSession(
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context).apply { live = true } } // conversación en vivo: sin ElevenLabs
     val scope = rememberCoroutineScope()
     val turns = remember { mutableStateListOf<Pair<String, String>>() }
     var phase by remember { mutableStateOf(ChatPhase.SERI_HABLA) }

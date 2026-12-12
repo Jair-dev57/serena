@@ -235,12 +235,18 @@ class SeriVoice(context: Context) {
         }
     }
 
+    /**
+     * true en pantallas de conversación en vivo (Conversar, llamada): ahí Seri nunca usa ElevenLabs,
+     * así no se gasta la cuota del mes en frases que no se repiten.
+     */
+    var live = false
+
     /** Dice el texto; [done] se llama (en el hilo principal) cuando Seri termina de hablar. */
-    fun speak(raw: String, done: (() -> Unit)? = null) {
+    fun speak(raw: String, live: Boolean = this.live, done: (() -> Unit)? = null) {
         val text = forSpeech(raw)
         gen++
         stopPlayer()
-        if (KokoroVoice.enabled(appContext)) speakKokoro(gen, text, done)
+        if (KokoroVoice.enabled(appContext)) speakKokoro(gen, text, done, live)
         else speakPhone(text, done)
     }
 
@@ -259,7 +265,7 @@ class SeriVoice(context: Context) {
      * Con Kokoro: pide las frases al servidor una tras otra y las va diciendo.
      * Si alguna no llega (servidor apagado), lo que falta lo dice la voz del teléfono.
      */
-    private fun speakKokoro(my: Int, text: String, done: (() -> Unit)?) {
+    private fun speakKokoro(my: Int, text: String, done: (() -> Unit)?, live: Boolean) {
         if (ready) tts.stop()
         onDone = done
         parts = KokoroVoice.chunks(text)
@@ -272,7 +278,7 @@ class SeriVoice(context: Context) {
         Thread {
             for (i in list.indices) {
                 if (gen != my) return@Thread
-                val clip = KokoroVoice.fetch(appContext, list[i], speed)
+                val clip = KokoroVoice.fetch(appContext, list[i], speed, live)
                 main.post {
                     if (gen != my) return@post
                     if (clip == null) failedFrom = i else clips[i] = clip

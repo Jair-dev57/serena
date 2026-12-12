@@ -8,9 +8,23 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 
-/** Lo que pide la app: el texto que dice Seri, con qué voz y a qué velocidad. */
+/**
+ * Lo que pide la app: el texto que dice Seri, con qué voz y a qué velocidad.
+ * [voz] es una voz de Kokoro (ef_dora, em_alex, em_santa) o una de ElevenLabs ("el:" + id de la voz).
+ * [respaldo] es la voz de Kokoro que se usa si ElevenLabs no puede (sin clave, tope del mes o falla).
+ * [vivo] = true en la conversación en vivo: ahí siempre Kokoro, para no gastar cuota de ElevenLabs.
+ */
 @Serializable
-data class PedidoDeVoz(val texto: String, val voz: String = "ef_dora", val velocidad: Double = 0.9)
+data class PedidoDeVoz(
+    val texto: String,
+    val voz: String = "ef_dora",
+    val velocidad: Double = 0.9,
+    val respaldo: String = "ef_dora",
+    val vivo: Boolean = false
+)
+
+/** El audio y quién lo hizo ("elevenlabs" o "kokoro"). */
+class AudioDeVoz(val wav: ByteArray, val motor: String)
 
 /**
  * La voz de Seri con Kokoro. Kokoro corre en Python (carpeta voz/), solo dentro de tu PC.
@@ -46,7 +60,24 @@ object Voz {
         cliente.send(r, HttpResponse.BodyHandlers.discarding()).statusCode() == 200
     }.getOrDefault(false)
 
-    /** Devuelve el audio WAV, o null si Kokoro no está encendido. */
+    /**
+     * Elige el motor: ElevenLabs si la app pidió una voz "el:" y se puede (no en vivo, con clave y cuota);
+     * si no, Kokoro con la voz de respaldo. null = ninguno pudo (la app usa la voz del teléfono).
+     */
+    fun responder(pedido: PedidoDeVoz, elevenLabs: VozElevenLabs): AudioDeVoz? {
+        val texto = pedido.texto.take(1000)
+        if (pedido.voz.startsWith("el:")) {
+            if (!pedido.vivo) {
+                elevenLabs.hablar(pedido.voz.removePrefix("el:"), texto, pedido.velocidad)
+                    ?.let { return AudioDeVoz(it, "elevenlabs") }
+            }
+            val respaldo = pedido.respaldo.takeUnless { it.startsWith("el:") || it.isBlank() } ?: "ef_dora"
+            return hablar(pedido.copy(texto = texto, voz = respaldo))?.let { AudioDeVoz(it, "kokoro") }
+        }
+        return hablar(pedido.copy(texto = texto))?.let { AudioDeVoz(it, "kokoro") }
+    }
+
+    /** Devuelve el audio WAV de Kokoro, o null si Kokoro no está encendido. */
     fun hablar(pedido: PedidoDeVoz): ByteArray? = runCatching {
         val cuerpo = buildString {
             append("{\"texto\":")

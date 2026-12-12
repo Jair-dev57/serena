@@ -480,7 +480,7 @@ private fun TellSeriStep(missionText: String, onDone: (Boolean) -> Unit) {
             if (recognizer != null && words() < 4) { phase = 4; return@LaunchedEffect }
             question = Missions.question(context, missionText, heard)
             phase = 2
-            voice.speak(question)
+            voice.speak(question, live = true) // la pregunta cambia cada vez: sin ElevenLabs
         } else {
             onDone(true)
         }

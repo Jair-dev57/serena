@@ -376,10 +376,79 @@ fun ProfileScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                if (voiceChoice == com.example.serena.audio.KokoroVoice.PHONE) "La voz que trae tu teléfono. Funciona sin servidor."
-                else "Voz natural (Kokoro). Necesita el servidor de tu PC encendido; si no está, Seri usa la voz del teléfono. Las frases ya escuchadas quedan guardadas.",
+                when {
+                    voiceChoice == com.example.serena.audio.KokoroVoice.PHONE -> "La voz que trae tu teléfono. Funciona sin servidor."
+                    com.example.serena.audio.KokoroVoice.isEleven(voiceChoice) ->
+                        "Voz de ElevenLabs (" + com.example.serena.audio.KokoroVoice.elevenName(context) + "). Cada frase se pide una sola vez y queda guardada. " +
+                            "En Conversar y la llamada Seri usa Kokoro (" + (com.example.serena.audio.KokoroVoice.VOICES.firstOrNull { it.first == com.example.serena.audio.KokoroVoice.backup(context) }?.second ?: "Dora") + ") para no gastar la cuota."
+                    else -> "Voz natural (Kokoro). Necesita el servidor de tu PC encendido; si no está, Seri usa la voz del teléfono. Las frases ya escuchadas quedan guardadas."
+                },
                 color = TextSecondary, fontSize = 11.sp
             )
+
+            // ElevenLabs: voces de tu cuenta y cuánto va de la cuota del mes (lo pregunta al servidor)
+            var eleven by remember { mutableStateOf<com.example.serena.audio.KokoroVoice.ElevenStatus?>(null) }
+            var elevenAsked by remember { mutableStateOf(false) }
+            var elevenRefresh by remember { mutableStateOf(0) }
+            LaunchedEffect(elevenRefresh) {
+                eleven = withContext(Dispatchers.IO) { com.example.serena.audio.KokoroVoice.elevenStatus(context) }
+                elevenAsked = true
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text("ElevenLabs", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            val st = eleven
+            when {
+                !elevenAsked -> Text("Preguntando al servidor...", color = TextSecondary, fontSize = 11.sp)
+                st == null -> Text("El servidor de tu PC no responde. Enciéndelo para ver las voces de ElevenLabs.", color = TextSecondary, fontSize = 11.sp)
+                !st.active -> Text(st.message.ifBlank { "El servidor no tiene la clave de ElevenLabs." }, color = TextSecondary, fontSize = 11.sp)
+                else -> {
+                    val fmt = java.text.NumberFormat.getIntegerInstance(java.util.Locale("es", "CO"))
+                    val fraction = if (st.limit > 0) (st.used.toFloat() / st.limit).coerceIn(0f, 1f) else 0f
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(6.dp).background(BgCardIcon, RoundedCornerShape(3.dp))) {
+                        Box(modifier = Modifier.fillMaxWidth(fraction).height(6.dp).background(if (st.used >= st.cap) TextSecondary else BlueAccent, RoundedCornerShape(3.dp)))
+                    }
+                    val reset = if (st.resetEpochSec > 0)
+                        " Se reinicia el " + java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO")).format(java.util.Date(st.resetEpochSec * 1000)) + "."
+                    else ""
+                    Text(
+                        "Cuota del mes: ${fmt.format(st.used)} de ${fmt.format(st.limit)} créditos. Serena para en ${fmt.format(st.cap)} y sigue con Kokoro.$reset " +
+                            "${fmt.format(st.savedPhrases.toLong())} frases guardadas (ya no gastan).",
+                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
+                    )
+                    if (st.message.isNotBlank()) Text(st.message, color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                    st.voices.forEach { v ->
+                        val code = com.example.serena.audio.KokoroVoice.EL_PREFIX + v.id
+                        val on = code == voiceChoice
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
+                                .clickable {
+                                    voiceChoice = code
+                                    com.example.serena.audio.KokoroVoice.setChoice(context, code, v.name)
+                                    sample.speak("Hola, soy Seri. Así sueno con esta voz.")
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(v.name, color = if (on) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            if (v.description.isNotBlank()) Text(v.description, color = if (on) BgPage else TextSecondary, fontSize = 11.sp)
+                        }
+                    }
+                    Text(
+                        "Para una voz grave o épica en español latino: entra a elevenlabs.io > Voices > Voice Design, descríbela " +
+                            "(por ejemplo \"hombre adulto, voz grave y cálida, acento latinoamericano neutro, habla pausada\") y guárdala. Aparece aquí. " +
+                            "El plan gratis tiene 3 espacios para voces diseñadas; las de la biblioteca no funcionan gratis.",
+                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp)
+                    )
+                    Text(
+                        "Actualizar",
+                        color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { elevenAsked = false; elevenRefresh++ }.padding(top = 6.dp)
+                    )
+                }
+            }
             Text(
                 "Escuchar a Seri",
                 color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
