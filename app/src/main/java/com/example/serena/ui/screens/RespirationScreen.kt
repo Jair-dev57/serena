@@ -85,7 +85,7 @@ fun BreathingScreen(
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
-    val voice = remember { com.example.serena.audio.SeriVoice(context) }
+    val voice = remember { com.example.serena.audio.SeriVoice(context, "Respirar") }
     var soundOn by remember { mutableStateOf(true) }
 
     // Sonido de respiración + un toque suave al empezar cada fase (sostener es en silencio)

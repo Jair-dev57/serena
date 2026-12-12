@@ -64,7 +64,7 @@ fun ReadingScreen(
     var manualMode by remember { mutableStateOf(false) }
     var echoIdx by remember { mutableStateOf(0) }
     val context = LocalContext.current
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, "Leer") }
     var listening by remember { mutableStateOf(false) }
     // Pulsos por minuto del metronomo (40 a 120, de 5 en 5)
     var bpm by rememberSaveable { mutableStateOf(60) }

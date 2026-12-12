@@ -10,7 +10,9 @@ import kotlinx.serialization.Serializable
 data class PedidoDeVoz(
     val texto: String,
     val voz: String = "auto",
-    val velocidad: Double = 0.9
+    val velocidad: Double = 0.9,
+    /** Qué pantalla de la app habla (para contar en qué se va la cuota). */
+    val pantalla: String = "Otro"
 )
 
 /**
@@ -22,6 +24,6 @@ object Voz {
     fun responder(pedido: PedidoDeVoz, elevenLabs: VozElevenLabs): ByteArray? {
         if (!elevenLabs.activa) return null
         val id = if (pedido.voz.startsWith("el:")) pedido.voz.removePrefix("el:") else elevenLabs.vozPorDefecto()
-        return id?.let { elevenLabs.hablar(it, pedido.texto.take(1000), pedido.velocidad) }
+        return id?.let { elevenLabs.hablar(it, pedido.texto.take(1000), pedido.velocidad, pedido.pantalla.take(40).ifBlank { "Otro" }) }
     }
 }

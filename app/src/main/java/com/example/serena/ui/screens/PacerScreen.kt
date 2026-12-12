@@ -95,7 +95,7 @@ fun PacerScreen(
     val speed = (phraseIndex * speeds.size / phrases.size + bonus).coerceIn(0, speeds.lastIndex)
 
     // Seri habla: explica el ejercicio al empezar y dice cada frase como ejemplo antes de tu turno
-    val voice = remember { SeriVoice(ctx) }
+    val voice = remember { SeriVoice(ctx, "Hablar a ritmo") }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     val instruction = when (mode) {
         PacerMode.ALARGAR -> "Escucha cómo la digo yo, estirando cada palabra. Luego tú."

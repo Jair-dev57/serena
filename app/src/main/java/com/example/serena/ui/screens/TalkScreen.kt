@@ -182,7 +182,7 @@ fun TalkScreen(
 
     // Seri dice en voz alta cada frase o pregunta antes de tu turno.
     // Mientras habla, la grabación se pausa para que no quede su voz en tu grabación.
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, "Hablar suave") }
     var seriTalking by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     LaunchedEffect(promptIndex) {

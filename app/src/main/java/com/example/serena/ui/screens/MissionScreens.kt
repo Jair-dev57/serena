@@ -411,7 +411,7 @@ private fun MissionStep(mission: Missions.Mission, level: Int, onNext: () -> Uni
 @Composable
 private fun rememberSeriVoice(): SeriVoice {
     val context = LocalContext.current
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, "Misión de hoy") }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     return voice
 }

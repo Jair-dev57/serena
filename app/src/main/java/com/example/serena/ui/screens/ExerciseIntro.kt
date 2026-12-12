@@ -77,7 +77,7 @@ fun hasIntro(shortName: String) = stepsFor(shortName).isNotEmpty()
 fun ExerciseIntro(exercise: ExerciseEntity, onStart: () -> Unit, onClose: () -> Unit) {
     val steps = remember(exercise.shortName) { stepsFor(exercise.shortName) }
     val context = LocalContext.current
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, "Explicaciones") }
     val title = friendlyName(exercise)
     val spoken = remember(steps) { title + ". " + steps.joinToString(" ") }
 

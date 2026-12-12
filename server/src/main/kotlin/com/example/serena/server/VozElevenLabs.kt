@@ -25,6 +25,20 @@ import java.time.YearMonth
 @Serializable
 data class VozDeCuenta(val id: String, val nombre: String, val descripcion: String = "", val tipo: String = "")
 
+/** Cuánto gastó una pantalla este mes. */
+@Serializable
+data class GastoDePantalla(
+    val pantalla: String,
+    /** Créditos de ElevenLabs que gastó (frases nuevas). */
+    val creditos: Long = 0,
+    /** Frases nuevas que hubo que pedir a ElevenLabs. */
+    val nuevas: Int = 0,
+    /** Frases que salieron de la caché del servidor (no gastaron). */
+    val repetidas: Int = 0,
+    /** Créditos que se ahorraron gracias a la caché. */
+    val ahorrados: Long = 0
+)
+
 /** Lo que la app muestra en Configuración > Voz de Seri. */
 @Serializable
 data class EstadoElevenLabs(
@@ -43,7 +57,11 @@ data class EstadoElevenLabs(
     val voces: List<VozDeCuenta> = emptyList(),
     /** id de la voz que usa Seri si no elegiste una. */
     val porDefecto: String = "",
-    val mensaje: String = ""
+    val mensaje: String = "",
+    /** En qué pantallas se fue la cuota este mes (de más a menos). */
+    val gasto: List<GastoDePantalla> = emptyList(),
+    /** Modelo de ElevenLabs que se usa (Flash = medio crédito por letra). */
+    val modelo: String = ""
 )
 
 /**
@@ -73,6 +91,10 @@ class VozElevenLabs(
 
     @Serializable
     private data class UsoLocal(val mes: String = "", val creditos: Long = 0)
+
+    @Serializable
+    private data class GastoDelMes(val mes: String = "", val pantallas: Map<String, GastoDePantalla> = emptyMap())
+    private val archivoGasto = File(carpeta, "gasto.json")
 
     // Lo último que dijo ElevenLabs de la cuota (se pregunta como mucho cada 10 minutos)
     @Volatile private var cuotaUsados = -1L
@@ -104,13 +126,19 @@ class VozElevenLabs(
      * El audio WAV de [texto] con la voz [vozId] de tu cuenta.
      * Devuelve null si no hay clave, se llegó al tope o ElevenLabs falló (entonces la app usa la voz del teléfono).
      */
-    fun hablar(vozId: String, texto: String, velocidad: Double): ByteArray? {
+    fun hablar(vozId: String, textoOriginal: String, velocidad: Double, pantalla: String = "Otro"): ByteArray? {
         if (clave == null || vozId.isBlank()) return null
+        // Mismo texto con espacios distintos = misma frase (así la caché acierta más)
+        val texto = textoOriginal.replace(Regex("\\s+"), " ").trim()
+        if (texto.isEmpty()) return null
         val vel = velocidadEl(velocidad)
         val archivo = archivoDe(vozId, vel, texto)
-        if (archivo.length() > 44) return runCatching { archivo.readBytes() }.getOrNull()
-
         val costo = Math.ceil(texto.length * creditosPorLetra()).toLong()
+        if (archivo.length() > 44) {
+            anotar(pantalla, 0, ahorrado = costo)
+            return runCatching { archivo.readBytes() }.getOrNull()
+        }
+
         if (!hayCuota(costo)) {
             if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa la voz del teléfono hasta que se reinicie.")
             avisoTope = true
@@ -152,6 +180,8 @@ class VozElevenLabs(
             tmp.writeBytes(wav)
             tmp.renameTo(archivo)
             sumarUso(costo)
+            anotar(pantalla, costo, ahorrado = 0)
+            println("Voz de Seri: +$costo créditos ($pantalla): ${texto.take(80)}")
             wav
         }.onFailure { println("Voz de Seri: no se pudo hablar con ElevenLabs (${it.message})") }.getOrNull()
     }
@@ -209,6 +239,27 @@ class VozElevenLabs(
         if (cuotaUsados >= 0) cuotaUsados += creditos
     }
 
+    private fun gastoDelMes(): GastoDelMes = runCatching {
+        val g = json.decodeFromString(GastoDelMes.serializer(), archivoGasto.readText())
+        if (g.mes == YearMonth.now().toString()) g else GastoDelMes(YearMonth.now().toString())
+    }.getOrDefault(GastoDelMes(YearMonth.now().toString()))
+
+    /** Suma lo que gastó (o ahorró) una pantalla este mes, en datos/voz-elevenlabs/gasto.json. */
+    @Synchronized
+    private fun anotar(pantalla: String, creditos: Long, ahorrado: Long) {
+        val g = gastoDelMes()
+        val antes = g.pantallas[pantalla] ?: GastoDePantalla(pantalla)
+        val ahora = if (creditos > 0) antes.copy(creditos = antes.creditos + creditos, nuevas = antes.nuevas + 1)
+        else antes.copy(repetidas = antes.repetidas + 1, ahorrados = antes.ahorrados + ahorrado)
+        runCatching {
+            carpeta.mkdirs()
+            archivoGasto.writeText(json.encodeToString(GastoDelMes.serializer(), g.copy(pantallas = g.pantallas + (pantalla to ahora))))
+        }
+    }
+
+    /** En qué pantallas se fue la cuota este mes, de más a menos. */
+    fun gasto(): List<GastoDePantalla> = gastoDelMes().pantallas.values.sortedByDescending { it.creditos }
+
     /** Para Configuración > Voz de Seri: cuota y voces de tu cuenta. */
     fun estado(): EstadoElevenLabs {
         if (clave == null) return EstadoElevenLabs(
@@ -228,7 +279,9 @@ class VozElevenLabs(
             frasesGuardadas = guardadas,
             voces = voces,
             porDefecto = vozPorDefecto() ?: "",
-            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz del teléfono hasta que se reinicie la cuota." else "" }
+            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz del teléfono hasta que se reinicie la cuota." else "" },
+            gasto = gasto(),
+            modelo = modelo
         )
     }
 

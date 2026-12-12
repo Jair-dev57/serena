@@ -64,15 +64,16 @@ object ElevenLabsVoice {
     const val FRAME_MS = 20
 
     /**
-     * Parte el texto en frases cortas para que Seri empiece a hablar rápido:
-     * mientras dice la primera, el servidor ya prepara la siguiente.
+     * Parte el texto en frases: cada frase se pide y se guarda por separado.
+     * Así Seri empieza a hablar rápido y, sobre todo, las frases que se repiten ("Listo.", "¿Algo más?",
+     * las instrucciones de un ejercicio) salen de la caché y no vuelven a gastar ElevenLabs.
      */
     fun chunks(text: String): List<String> {
         val sentences = text.split(Regex("(?<=[.!?;])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
         val out = ArrayList<String>()
         for (s in sentences) {
-            // la primera frase va sola (arranca antes); las demás se juntan hasta ~180 letras
-            if (out.size > 1 && out.last().length + s.length < 180) out[out.size - 1] = out.last() + " " + s
+            // solo se pegan trocitos sueltos de 1 o 2 letras (no vale la pena un audio aparte)
+            if (out.isNotEmpty() && s.length <= 2) out[out.size - 1] = out.last() + " " + s
             else out.add(s)
         }
         return out.ifEmpty { listOf(text) }
@@ -82,7 +83,7 @@ object ElevenLabsVoice {
      * Trae el audio de [text] (del teléfono si ya lo tiene, si no del servidor). Bloquea: llamar fuera del hilo principal.
      * [voiceOverride] = otra voz solo para esta vez (el botón de escuchar en Configuración).
      */
-    fun fetch(context: Context, text: String, speed: Float, voiceOverride: String? = null): Clip? {
+    fun fetch(context: Context, text: String, speed: Float, voiceOverride: String? = null, screen: String = "Otro"): Clip? {
         val voice = voiceOverride ?: choice(context)
         if (voice == PHONE) return null
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
@@ -99,7 +100,7 @@ object ElevenLabsVoice {
             c.connectTimeout = 1500
             c.readTimeout = 20000
             c.setRequestProperty("Content-Type", "application/json")
-            val body = JSONObject().put("texto", text).put("voz", voice).put("velocidad", sp.toDouble())
+            val body = JSONObject().put("texto", text).put("voz", voice).put("velocidad", sp.toDouble()).put("pantalla", screen)
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             if (c.responseCode != 200) {
                 failedAt = SystemClock.elapsedRealtime()
@@ -171,8 +172,14 @@ object ElevenLabsVoice {
         val resetEpochSec: Long,
         val savedPhrases: Int,
         val voices: List<ElevenVoice>,
-        val message: String
+        val message: String,
+        /** En qué pantallas se fue la cuota este mes (de más a menos). */
+        val spending: List<ScreenSpend> = emptyList(),
+        val model: String = ""
     )
+
+    /** Lo que gastó una pantalla este mes: créditos, frases nuevas y frases repetidas (gratis). */
+    class ScreenSpend(val screen: String, val credits: Long, val newPhrases: Int, val repeated: Int, val saved: Long)
 
     /** Pregunta al servidor por ElevenLabs. null si el servidor no responde. Bloquea: llamar fuera del hilo principal. */
     fun elevenStatus(context: Context): ElevenStatus? {
@@ -198,7 +205,14 @@ object ElevenLabsVoice {
                 resetEpochSec = o.optLong("reinicio"),
                 savedPhrases = o.optInt("frasesGuardadas"),
                 voices = voices,
-                message = o.optString("mensaje")
+                message = o.optString("mensaje"),
+                spending = o.optJSONArray("gasto")?.let { g ->
+                    (0 until g.length()).map { i ->
+                        val x = g.getJSONObject(i)
+                        ScreenSpend(x.optString("pantalla"), x.optLong("creditos"), x.optInt("nuevas"), x.optInt("repetidas"), x.optLong("ahorrados"))
+                    }
+                } ?: emptyList(),
+                model = o.optString("modelo")
             )
         } catch (e: Exception) {
             null
@@ -207,11 +221,11 @@ object ElevenLabsVoice {
         }
     }
 
-    /** No guarda más de 400 frases: borra las más viejas. */
+    /** Guarda hasta 1.200 frases en el teléfono (unos 100 MB como mucho): borra las más viejas. */
     private fun prune(dir: File) {
         val files = dir.listFiles { f -> f.name.endsWith(".wav") } ?: return
-        if (files.size <= 400) return
-        files.sortedBy { it.lastModified() }.take(files.size - 300).forEach { it.delete() }
+        if (files.size <= 1200) return
+        files.sortedBy { it.lastModified() }.take(files.size - 1000).forEach { it.delete() }
     }
 
     private fun sha1(s: String): String =

@@ -60,3 +60,33 @@ class LargoDeConversacionTest {
         assertTrue(ConversadorClaude.largoPedido(9).contains("20 palabras"))
     }
 }
+
+class LlamadaTest {
+    @Test
+    fun `en la llamada Seri dice como mucho dos frases cortas`() {
+        val t = ConversadorClaude.recortarLlamada("Listo. Ya le reviso. Un momentico por favor. ¿Algo más?")
+        assertEquals("Listo. Ya le reviso.", t)
+        val largo = ConversadorClaude.recortarLlamada("a".repeat(150) + ". " + "b".repeat(50) + ".")
+        assertEquals("a".repeat(150) + ".", largo)
+        val p = PedidoDeConversacion(modo = "llamada", respuestasDadas = 1)
+        assertEquals("Hola. ¿Qué necesita?", ConversadorClaude.limpiar(RespuestaDeClaude("Hola. ¿Qué necesita? Dígame."), p)?.texto)
+    }
+
+    @Test
+    fun `la ficha de la llamada lleva personaje, datos y giro`() {
+        val l = LlamadasClaude.armar(
+            LlamadaDeClaude("Clínica Sonrisas", "Pide cita el jueves.", "Marta, recepcionista", "Limpieza cuesta ochenta mil pesos", "No hay jueves, ofrece viernes", "Clínica Sonrisas, habla Marta. ¿En qué le ayudo?"),
+            "apurado", listOf("perro")
+        )
+        assertNotNull(l)
+        assertTrue(l.ficha.contains("Marta") && l.ficha.contains("ochenta mil") && l.ficha.contains("viernes") && l.ficha.contains("perro"))
+        assertNull(LlamadasClaude.armar(LlamadaDeClaude(nombre = ""), "x", emptyList()))
+    }
+
+    @Test
+    fun `sin Claude la llamada responde 503`() = testApplication {
+        application { serena(Almacen.enMemoria(), SinClaude, prepararAlEncender = false, llamadas = SinLlamadas) }
+        val r = client.post("/api/llamada") { contentType(ContentType.Application.Json); setBody("{}") }
+        assertEquals(HttpStatusCode.ServiceUnavailable, r.status)
+    }
+}

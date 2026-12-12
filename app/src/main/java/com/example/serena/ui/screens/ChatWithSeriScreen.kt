@@ -83,11 +83,13 @@ private fun ChatSession(
     onFinish: (ExerciseEntity?) -> Unit,
     onFallback: () -> Unit,
     /** Llamada simulada: cronómetro, botón Colgar y presión de silencio ("¿Aló? ¿Me escucha?"). */
-    callName: String? = null
+    callName: String? = null,
+    /** Llamada: lo que necesitas lograr (se ve chiquito arriba, por si se te olvida). */
+    callGoal: String = ""
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, if (callName != null) "Llamada simulada" else "Conversar") }
     val scope = rememberCoroutineScope()
     val turns = remember { mutableStateListOf<Pair<String, String>>() }
     var phase by remember { mutableStateOf(ChatPhase.SERI_HABLA) }
@@ -268,7 +270,7 @@ private fun ChatSession(
         val count = answers
         scope.launch {
             val reply = withContext(Dispatchers.IO) {
-                ChatClient.reply(context, topic, snapshot, count, MAX_ANSWERS)
+                ChatClient.reply(context, topic, snapshot, count, MAX_ANSWERS, if (callName != null) "llamada" else "")
             }
             if (reply == null) {
                 // Sin servidor la charla sigue: Seri te hace la siguiente pregunta de la lista
@@ -280,8 +282,9 @@ private fun ChatSession(
                     closing = true
                     seriSays("Muy bien, terminamos. Gracias por conversar conmigo.", thenListen = false)
                 } else {
-                    val bank = (questions.drop(1) + backupQuestions).filter { it != firstQuestion }
-                    val next = bank.getOrNull(count - 1) ?: backupQuestions[(count - 1) % backupQuestions.size]
+                    val backup = if (callName != null) callBackupQuestions else backupQuestions
+                    val bank = (questions.drop(1) + backup).filter { it != firstQuestion }
+                    val next = bank.getOrNull(count - 1) ?: backup[(count - 1) % backup.size]
                     // Sin Claude, Seri no entiende lo que dijiste: una reacción corta y neutra (distinta cada vez) y la siguiente pregunta
                     val reaction = listOf("Listo.", "", "Ah, bueno.", "Ya.", "", "Dale.")[(count - 1) % 6]
                     seriSays("$reaction $next".trim(), thenListen = true)
@@ -345,7 +348,10 @@ private fun ChatSession(
             if ((heard + " " + partial).isBlank() && phase == ChatPhase.ESCUCHA) {
                 nudges += 1
                 runCatching { recognizer?.stopListening() }
-                seriSays(if (nudges == 1) "¿Aló? ¿Me escucha?" else "¿Sigue ahí? Tómese su tiempo.", thenListen = true)
+                // Frases fijas: cada una se pide a ElevenLabs una sola vez y luego sale de la caché
+                val options = if (nudges == 1) listOf("¿Aló? ¿Me escucha?", "¿Aló?", "¿Hola? ¿Sigue en la línea?", "¿Me escucha bien?")
+                else listOf("¿Sigue ahí? Tómese su tiempo.", "Tranquilo, aquí sigo.", "Lo escucho, dígame.", "Aquí estoy, sin afán.")
+                seriSays(options.random(), thenListen = true)
             }
         }
     }
@@ -366,9 +372,10 @@ private fun ChatSession(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             if (callName != null) {
-                Column {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(callName, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("%d:%02d".format(callSeconds / 60, callSeconds % 60), color = BlueAccent, fontSize = 13.sp)
+                    if (callGoal.isNotBlank()) Text(callGoal, color = TextSecondary, fontSize = 11.sp, lineHeight = 14.sp)
                 }
                 // Colgar: si ya hablaste cuenta como hecho; si colgaste al inicio, no
                 Box(
@@ -583,45 +590,73 @@ private fun BlockReview(words: List<String>, onDone: (List<String>) -> Unit) {
     }
 }
 
-/** Escenarios de la llamada: uno al azar cada vez, para que no sepas qué te van a preguntar. */
-private data class CallScenario(val name: String, val topic: String, val opening: String, val questions: List<String>)
+/** Si se cae el servidor en plena llamada: preguntas de teléfono (no de charla). */
+private val callBackupQuestions = listOf(
+    "¿Me regala su nombre, por favor?",
+    "¿Me repite qué necesita?",
+    "¿Me confirma un número de contacto?",
+    "¿Algo más en lo que le pueda ayudar?"
+)
+
+/**
+ * Escenarios de la llamada. Con el servidor encendido, Claude inventa una llamada nueva cada vez
+ * (lugar, personaje, datos y un giro); estos cuatro quedan de respaldo si no hay servidor.
+ */
+private data class CallScenario(val name: String, val topic: String, val opening: String, val questions: List<String>, val goal: String = "")
 
 private val callScenarios = listOf(
     CallScenario(
         "Servicio al cliente",
         "Rol: Seri atiende una llamada de servicio al cliente y la persona es quien llama. Responde como la persona que atiende, no como Seri. Habla con un poco de prisa, como en una llamada real. Pide el nombre, el motivo de la llamada y un dato como la cédula o el número. Si la persona se demora, espera con paciencia.",
         "Aló, buenas tardes. Habla con servicio al cliente. ¿Con quién tengo el gusto?",
-        listOf("¿Cuál es el motivo de su llamada?", "¿Me puede confirmar su número de cédula?", "¿Algo más en lo que le pueda ayudar?")
+        listOf("¿Cuál es el motivo de su llamada?", "¿Me puede confirmar su número de cédula?", "¿Algo más en lo que le pueda ayudar?"),
+        "Reclama porque te llegó un cobro que no reconoces."
     ),
     CallScenario(
         "Consultorio médico",
         "Rol: Seri es la recepcionista de un consultorio médico y la persona llama para pedir una cita. Responde como recepcionista, no como Seri. Pregunta el nombre completo, el motivo de la cita y qué día le queda bien. Ofrece dos horarios y pide que elija.",
         "Consultorio médico, buenas tardes. ¿En qué le puedo colaborar?",
-        listOf("¿Me regala su nombre completo?", "¿Para qué día quiere la cita?", "¿Le queda bien a las diez o a las tres?")
+        listOf("¿Me regala su nombre completo?", "¿Para qué día quiere la cita?", "¿Le queda bien a las diez o a las tres?"),
+        "Pide una cita médica para esta semana."
     ),
     CallScenario(
         "Pedir un domicilio",
         "Rol: Seri recibe pedidos por teléfono en una pizzería y la persona llama a pedir un domicilio. Responde como quien toma el pedido, no como Seri. Pregunta qué quiere, el tamaño, la dirección y cómo va a pagar, con un poco de prisa.",
         "Pizzería, buenas noches. ¿Qué se le ofrece?",
-        listOf("¿De qué tamaño la quiere?", "¿Me confirma la dirección?", "¿Va a pagar en efectivo o con tarjeta?")
+        listOf("¿De qué tamaño la quiere?", "¿Me confirma la dirección?", "¿Va a pagar en efectivo o con tarjeta?"),
+        "Pide una pizza a domicilio para tu casa."
     ),
     CallScenario(
         "Preguntar un horario",
         "Rol: Seri atiende el teléfono de un banco y la persona llama a preguntar por horarios y un trámite. Responde como quien atiende, no como Seri. Da respuestas breves y haz una pregunta de seguimiento, como si tuvieras otras llamadas esperando.",
         "Banco, buenas tardes, le habla Seri. ¿En qué le puedo ayudar?",
-        listOf("¿Es para un trámite en la oficina?", "¿Me confirma su nombre?", "¿Hay algo más que necesite saber?")
+        listOf("¿Es para un trámite en la oficina?", "¿Me confirma su nombre?", "¿Hay algo más que necesite saber?"),
+        "Pregunta a qué hora abren el sábado y qué necesitas para abrir una cuenta."
     )
 )
 
-/** Pantalla de timbre: suena unos segundos y luego contestan. */
+/**
+ * Pantalla de timbre: suena mientras Claude inventa la llamada y contestan cuando ya está lista
+ * (dejando unos segundos para leer lo que necesitas).
+ */
 @Composable
-private fun CallRinging(name: String, onAnswer: () -> Unit, onHangUp: () -> Unit) {
+private fun CallRinging(name: String, goal: String, ready: Boolean, onAnswer: () -> Unit, onHangUp: () -> Unit) {
     var dots by remember { mutableStateOf(0) }
+    val isReady by rememberUpdatedState(ready)
     LaunchedEffect(Unit) {
         val tone = runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 70) }.getOrNull()
         try {
-            runCatching { tone?.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 2600) }
-            repeat(8) { delay(400); dots = (dots + 1) % 4 }
+            val start = System.currentTimeMillis()
+            var readyAt = 0L
+            var lastTone = -10_000L
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (now - lastTone >= 3200) { runCatching { tone?.startTone(android.media.ToneGenerator.TONE_SUP_RINGTONE, 2600) }; lastTone = now }
+                if (isReady && readyAt == 0L) readyAt = now
+                // contesta cuando ya hay llamada, sonó al menos 4 s y tuviste 3 s para leer el objetivo
+                if (readyAt != 0L && now - start >= 4000 && now - readyAt >= 3000) break
+                delay(400); dots = (dots + 1) % 4
+            }
             onAnswer()
         } finally {
             tone?.release()
@@ -636,9 +671,20 @@ private fun CallRinging(name: String, onAnswer: () -> Unit, onHangUp: () -> Unit
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Seri(SeriPose.QUIETO, size = 150.dp, motion = SeriMotion(gazeY = -0.3f))
             Spacer(Modifier.height(16.dp))
-            Text(name, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(name.ifBlank { "Marcando" }, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Text("Llamando" + ".".repeat(dots), color = TextSecondary, fontSize = 15.sp)
+            if (goal.isNotBlank()) {
+                Spacer(Modifier.height(22.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Lo que necesitas", color = TextSecondary, fontSize = 12.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(goal, color = TextPrimary, fontSize = 16.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                }
+            }
         }
         Box(
             modifier = Modifier
@@ -668,9 +714,19 @@ fun ChatWithSeriScreen(
             if (ws.isEmpty()) "" else " Palabras que le cuestan a la persona: ${ws.joinToString(", ")}. Haz que salgan de forma natural en tus preguntas, sin señalarlas."
         }
     }
-    // Llamada: se elige un escenario al azar y primero suena el timbre
-    val scenario = remember(role) { if (role?.topic == "CALL") callScenarios.random() else null }
+    // Llamada: mientras suena el timbre, Claude inventa una llamada nueva (si no hay servidor, una de las 4 guardadas)
+    val isCall = role?.topic == "CALL"
+    var scenario by remember(role) { mutableStateOf<CallScenario?>(null) }
     var answered by remember(role) { mutableStateOf(false) }
+    LaunchedEffect(role) {
+        if (!isCall) return@LaunchedEffect
+        val words = com.example.serena.data.HardWords.top(hardCtx, 4, emptyList())
+        val made = kotlinx.coroutines.withTimeoutOrNull(9000L) {
+            withContext(Dispatchers.IO) { ChatClient.newCall(hardCtx, words) }
+        }
+        scenario = made?.let { CallScenario(it.name, it.brief, it.greeting, emptyList(), it.goal) }
+            ?: callScenarios.random().let { it.copy(topic = it.topic + hardHint) }
+    }
     if (chosen == null) {
         androidx.compose.foundation.layout.Column(
             modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(20.dp)
@@ -699,9 +755,10 @@ fun ChatWithSeriScreen(
                 }
             }
         }
-    } else if (scenario != null) {
-        if (!answered) CallRinging(scenario.name, onAnswer = { answered = true }, onHangUp = { onFinish(null) })
-        else ChatSession(exercise, scenario.topic + hardHint, scenario.opening, scenario.questions, onFinish, onFallback, callName = scenario.name)
+    } else if (isCall) {
+        val sc = scenario
+        if (!answered || sc == null) CallRinging(sc?.name ?: "", sc?.goal ?: "", ready = sc != null, onAnswer = { answered = true }, onHangUp = { onFinish(null) })
+        else ChatSession(exercise, sc.topic, sc.opening, sc.questions, onFinish, onFallback, callName = sc.name, callGoal = sc.goal)
     } else if (chosen.topic.isBlank()) {
         ChatSession(exercise, topic, firstQuestion, questions, onFinish, onFallback)
     } else {

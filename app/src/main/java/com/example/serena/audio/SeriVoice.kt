@@ -26,7 +26,9 @@ import kotlin.coroutines.resume
  * palabras se cierra, y en las comas y puntos descansa. Si el teléfono avisa en qué palabra va
  * (onRangeStart), la boca se sincroniza con ella; si no, sigue un ritmo calculado del texto.
  */
-class SeriVoice(context: Context) {
+class SeriVoice(context: Context, screen: String = "Otro") {
+    /** Qué pantalla habla: el servidor cuenta cuánta voz de ElevenLabs gasta cada una (Configuración > Voz de Seri). */
+    var screen: String = screen
     private val appContext = context.applicationContext
     private fun warn(text: String) = main.post { android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show() }
 
@@ -274,10 +276,11 @@ class SeriVoice(context: Context) {
         val override = voiceOverride
         val speed = rate
         val list = parts
+        val tag = screen
         Thread {
             for (i in list.indices) {
                 if (gen != my) return@Thread
-                val clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override)
+                val clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
                 main.post {
                     if (gen != my) return@post
                     if (clip == null) failedFrom = i else clips[i] = clip

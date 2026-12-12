@@ -40,7 +40,8 @@ fun Application.serena(
     prepararAlEncender: Boolean = true,
     redactor: RedactorDeInforme = RedactorClaude(),
     conversador: ConversadorDeSeri = ConversadorClaude(),
-    misiones: EscritorDeMisiones = MisionesClaude()
+    misiones: EscritorDeMisiones = MisionesClaude(),
+    llamadas: InventorDeLlamadas = LlamadasClaude()
 ) {
     val armador = Armador(almacen, escritor)
     val elevenLabs = VozElevenLabs()
@@ -98,6 +99,14 @@ fun Application.serena(
             val respuesta = withContext(Dispatchers.IO) { conversador.responder(pedido.copy(nivel = almacen.nivel(TipoEjercicio.HABLA_ESPONTANEA))) }
             if (respuesta == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
             else call.respond(respuesta)
+        }
+
+        // Llamada simulada: Claude inventa una llamada nueva (lugar, personaje, datos y un giro), distinta cada vez
+        post("/api/llamada") {
+            val pedido = runCatching { call.receive<PedidoDeLlamada>() }.getOrNull() ?: PedidoDeLlamada()
+            val l = withContext(Dispatchers.IO) { llamadas.inventar(pedido) }
+            if (l == null) call.respond(HttpStatusCode.ServiceUnavailable, "Claude no esta disponible")
+            else call.respond(l)
         }
 
         // Misión de hoy: Claude la escribe con el nivel, la meta y las palabras difíciles

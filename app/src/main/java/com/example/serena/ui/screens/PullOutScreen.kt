@@ -204,7 +204,7 @@ fun PullOutScreen(
 
     // Seri te guía en voz alta: dice la palabra y qué hacer en cada paso.
     // Mientras habla, el tiempo y la grabación esperan.
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, "Soltar bloqueo") }
     var seriTalking by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     LaunchedEffect(wordIndex, phaseIndex) {

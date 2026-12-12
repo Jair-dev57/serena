@@ -80,7 +80,7 @@ fun ThinkScreen(
     val answers = remember { mutableStateListOf(situation.orEmpty(), "", "", "") }
 
     // Seri lee en voz alta cada pregunta y, al final, tu pensamiento nuevo
-    val voice = remember { SeriVoice(context) }
+    val voice = remember { SeriVoice(context, "Pensar") }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     LaunchedEffect(step) {
         if (step < steps.size) voice.say(steps[step].question)

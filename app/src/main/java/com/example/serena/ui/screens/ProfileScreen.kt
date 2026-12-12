@@ -354,7 +354,7 @@ fun ProfileScreen(
             // Si se acaba la cuota o no hay servidor, Seri usa la voz del teléfono (y te avisa si fue la cuota).
             val kv = com.example.serena.audio.ElevenLabsVoice
             var voiceChoice by remember { mutableStateOf(kv.choice(context)) }
-            val sample = remember { com.example.serena.audio.SeriVoice(context) }
+            val sample = remember { com.example.serena.audio.SeriVoice(context, "Probar voces") }
             DisposableEffect(Unit) { onDispose { sample.shutdown() } }
 
             var eleven by remember { mutableStateOf<com.example.serena.audio.ElevenLabsVoice.ElevenStatus?>(null) }
@@ -436,6 +436,33 @@ fun ProfileScreen(
                     Text(
                         "Se acabó la cuota del mes. Seri usa la voz del teléfono" + (if (reset != null) " hasta el $reset." else "."),
                         color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+                // ¿En qué se va la voz? Lo que gastó cada pantalla este mes (lo cuenta el servidor)
+                if (st.spending.isNotEmpty()) {
+                    Text(
+                        "En qué se fue este mes", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                    )
+                    val spentTotal = st.spending.sumOf { it.credits }.coerceAtLeast(1L)
+                    st.spending.filter { it.credits > 0 }.take(6).forEach { g ->
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(g.screen, color = TextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text(
+                                "${fmt.format(g.credits)} · ${g.credits * 100 / spentTotal} %",
+                                color = TextPrimary, fontSize = 12.sp
+                            )
+                        }
+                    }
+                    val saved = st.spending.sumOf { it.saved }
+                    val repeated = st.spending.sumOf { it.repeated }
+                    if (repeated > 0) Text(
+                        "$repeated frases repetidas salieron gratis (${fmt.format(saved)} créditos ahorrados).",
+                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
+                    )
+                    if (st.model.isNotBlank() && "flash" !in st.model && "turbo" !in st.model) Text(
+                        "El servidor usa ${st.model}, que gasta el doble que Flash.",
+                        color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
                 // "auto" (sin elegir) cuenta como la primera (Chris)
