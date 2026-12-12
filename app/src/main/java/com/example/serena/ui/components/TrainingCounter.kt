@@ -18,9 +18,9 @@ const val TRAINING_GOAL = 200
 
 /** Cuántas grabaciones de tu voz llevas para entrenar el modelo (meta: 200). */
 @Composable
-fun TrainingCounter(modifier: Modifier = Modifier, plain: Boolean = false) {
+fun TrainingCounter(modifier: Modifier = Modifier, plain: Boolean = false, refresh: Int = 0) {
     val context = LocalContext.current
-    val n = remember { LabelStore.audioCount(context) }
+    val n = remember(refresh) { LabelStore.audioCount(context) }
     Column(
         modifier.fillMaxWidth().then(if (plain) Modifier else Modifier.background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp)),
         verticalArrangement = Arrangement.spacedBy(6.dp)

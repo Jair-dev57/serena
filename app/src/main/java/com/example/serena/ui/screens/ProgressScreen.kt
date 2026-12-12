@@ -347,6 +347,7 @@ fun HardWordsCard() {
     var words by remember { mutableStateOf(com.example.serena.data.HardWords.all(context)) }
     var editing by remember { mutableStateOf(false) }
     var pickRecord by remember { mutableStateOf(false) }
+    var tick by remember { mutableStateOf(0) }
     var recording by remember { mutableStateOf(0) } // 0 cerrado, 1 de a una, 2 mezcladas
     val pattern = com.example.serena.data.HardWords.pattern(context).take(3)
     Column(
@@ -374,7 +375,7 @@ fun HardWordsCard() {
                 }
             }
         }
-        com.example.serena.ui.components.TrainingCounter(plain = true)
+        com.example.serena.ui.components.TrainingCounter(plain = true, refresh = tick)
     }
 
     if (pickRecord) {
@@ -418,7 +419,7 @@ fun HardWordsCard() {
                 else -> ws
             }
         }
-        WordRecorderDialog(prompts, mixed = recording == 2, phrases = recording == 3) { recording = 0; words = com.example.serena.data.HardWords.all(context) }
+        WordRecorderDialog(prompts, mixed = recording == 2, phrases = recording == 3) { recording = 0; tick++; words = com.example.serena.data.HardWords.all(context) }
     }
 
     if (editing) {
