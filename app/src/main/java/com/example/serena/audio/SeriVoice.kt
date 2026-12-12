@@ -16,7 +16,8 @@ import kotlin.coroutines.resume
 
 /**
  * La voz de Seri. Con el servidor de tu PC encendido, Seri habla con la voz natural de ElevenLabs
- * elegida en Configuración > Voz de Seri (o Kokoro de respaldo si se acaba la cuota) ([KokoroVoice]).
+ * elegida en Configuración > Voz de Seri ([ElevenLabsVoice]). Si se acaba la cuota del mes, te avisa
+ * y usa la voz del teléfono.
  * Si no hay servidor, usa la voz en español que ya trae el teléfono (gratis y sin internet).
  * Las pantallas no notan la diferencia: siguen llamando speak / say / stop.
  *
@@ -55,14 +56,14 @@ class SeriVoice(context: Context) {
     private var targetWide = 0.5f
     private var loopOn = false
 
-    // ---- Kokoro (audio del servidor) ----
+    // ---- ElevenLabs (audio del servidor) ----
     @Volatile private var gen = 0                 // cambia con cada frase nueva o stop(): descarta audio viejo
     private var player: android.media.MediaPlayer? = null
     private var env: FloatArray? = null           // fuerza de la voz cada 20 ms: abre la boca
     private var audioBase = 0L
     private var timeScale = 1f                    // ajusta el ritmo de sílabas calculado al audio real
     private var parts: List<String> = emptyList()
-    private var clips = arrayOfNulls<KokoroVoice.Clip>(0)
+    private var clips = arrayOfNulls<ElevenLabsVoice.Clip>(0)
     private var failedFrom = -1
     private var nextPart = 0
     private var playingPart = false
@@ -174,7 +175,7 @@ class SeriVoice(context: Context) {
     private fun tickMouth() {
         val p = player
         val pos = if (p != null) runCatching { p.currentPosition.toLong() }.getOrDefault(0L) else 0L
-        // Con Kokoro el reloj es el audio: así la boca no se adelanta ni se atrasa
+        // Con ElevenLabs el reloj es el audio: así la boca no se adelanta ni se atrasa
         val now = if (p != null) audioBase + (pos * timeScale).toLong() else SystemClock.uptimeMillis()
         var target = 0f
         var wd = targetWide
@@ -201,7 +202,7 @@ class SeriVoice(context: Context) {
         val e = env
         if (p != null && e != null) {
             // la boca abre según lo fuerte que suena la voz real en este momento
-            target = e.getOrElse((pos / KokoroVoice.FRAME_MS).toInt()) { 0f }
+            target = e.getOrElse((pos / ElevenLabsVoice.FRAME_MS).toInt()) { 0f }
         }
         targetMouth = target
         targetWide = wd
@@ -240,7 +241,7 @@ class SeriVoice(context: Context) {
         val text = forSpeech(raw)
         gen++
         stopPlayer()
-        if (KokoroVoice.enabled(appContext)) speakKokoro(gen, text, done)
+        if (ElevenLabsVoice.enabled(appContext)) speakEleven(gen, text, done)
         else speakPhone(text, done)
     }
 
@@ -256,13 +257,13 @@ class SeriVoice(context: Context) {
     }
 
     /**
-     * Con Kokoro: pide las frases al servidor una tras otra y las va diciendo.
+     * Con ElevenLabs: pide las frases al servidor una tras otra y las va diciendo.
      * Si alguna no llega (servidor apagado), lo que falta lo dice la voz del teléfono.
      */
-    private fun speakKokoro(my: Int, text: String, done: (() -> Unit)?) {
+    private fun speakEleven(my: Int, text: String, done: (() -> Unit)?) {
         if (ready) tts.stop()
         onDone = done
-        parts = KokoroVoice.chunks(text)
+        parts = ElevenLabsVoice.chunks(text)
         clips = arrayOfNulls(parts.size)
         failedFrom = -1
         nextPart = 0
@@ -272,13 +273,21 @@ class SeriVoice(context: Context) {
         Thread {
             for (i in list.indices) {
                 if (gen != my) return@Thread
-                val clip = KokoroVoice.fetch(appContext, list[i], speed)
+                val clip = ElevenLabsVoice.fetch(appContext, list[i], speed)
                 main.post {
                     if (gen != my) return@post
                     if (clip == null) failedFrom = i else clips[i] = clip
                     advance(my)
                 }
-                if (clip == null) return@Thread
+                if (clip == null) {
+                    if (ElevenLabsVoice.quotaOut && !quotaWarned) {
+                        quotaWarned = true
+                        val reset = ElevenLabsVoice.quotaResetSec
+                        val until = if (reset > 0) " hasta el " + java.text.SimpleDateFormat("d 'de' MMMM", Locale("es", "CO")).format(java.util.Date(reset * 1000)) else " hasta que se reinicie"
+                        warn("Se acabó la cuota de ElevenLabs de este mes. Seri usa la voz del teléfono$until.")
+                    }
+                    return@Thread
+                }
             }
         }.start()
     }
@@ -299,7 +308,7 @@ class SeriVoice(context: Context) {
         // si no, todavía está llegando: se espera
     }
 
-    private fun playClip(my: Int, clip: KokoroVoice.Clip, part: String) {
+    private fun playClip(my: Int, clip: ElevenLabsVoice.Clip, part: String) {
         val mp = android.media.MediaPlayer()
         val ok = runCatching {
             mp.setAudioAttributes(
@@ -395,6 +404,9 @@ class SeriVoice(context: Context) {
     }
 
     companion object {
+        /** El aviso de "se acabó la cuota" sale una sola vez cada vez que abres la app. */
+        @Volatile private var quotaWarned = false
+
         /**
          * Deja el texto listo para la voz del teléfono: quita titubeos que la voz lee horrible
          * ("Mmm", "Eh...", "Hmm"), emojis, asteriscos y comillas, y cambia los puntos suspensivos por una coma.

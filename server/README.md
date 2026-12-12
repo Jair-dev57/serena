@@ -36,28 +36,15 @@ cd server
 La primera vez tarda unos minutos porque descarga librerías. Cuando veas
 `Responding at http://0.0.0.0:8080` ya está encendido. Para apagarlo: Ctrl+C.
 
-## Voz de Seri con Kokoro (opcional, una sola vez)
-
-Seri puede hablar con una voz natural (Kokoro, gratis, corre en tu PC sin internet):
-
-```bash
-cd server/voz
-bash instalar.sh      # crea .venv y baja la voz (~120 MB); si pide python3-venv: sudo apt install python3-venv
-```
-
-Después, `./gradlew run` la enciende solo (verás "Voz de Seri lista"). Usa ~400 MB de RAM.
-En la app: Configuración > Voz de Seri (Dora, Alex, Santa o Teléfono). Sin servidor, Seri usa la voz del teléfono.
-
-## Voz de Seri con ElevenLabs (opcional)
+## Voz de Seri con ElevenLabs
 
 Una voz más natural, hecha en internet por ElevenLabs. El plan gratis da 10.000 créditos al mes
 (con el modelo Flash, 1 letra = medio crédito, o sea ~20.000 letras). Para gastar poco:
 
 - Con la clave puesta, Seri habla con ElevenLabs en todo (también en Conversar y la llamada).
 - Cada frase se pide una sola vez y se guarda en `server/datos/voz-elevenlabs/` y en el teléfono.
-- Serena para al 90 % de la cuota y sigue con Kokoro (solo se enciende en ese momento, si está instalado)
-  o con la voz del teléfono hasta que la cuota se reinicie.
-- Con clave, Kokoro NO se enciende al arrancar (ahorra RAM).
+- Serena para al 90 % de la cuota: la app te avisa y usa la voz del teléfono hasta que la cuota se reinicie.
+- Sin clave o sin servidor, Seri usa la voz del teléfono.
 - `export ELEVENLABS_VOZ=id` fija la voz por defecto; si no, se usa la primera de tu cuenta.
 
 1. En elevenlabs.io > Developers > API Keys crea una clave (permisos: Text to Speech, Voices: read, User: read).

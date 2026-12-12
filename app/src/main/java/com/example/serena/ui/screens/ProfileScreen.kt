@@ -350,14 +350,13 @@ fun ProfileScreen(
         SectionTitle("Voz de Seri")
         SectionCard {
             // ElevenLabs: voz natural hecha en internet por el servidor de tu PC (con tope al mes).
-            // Si se acaba la cuota, Seri usa Kokoro de respaldo; sin servidor, la voz del teléfono.
-            val kv = com.example.serena.audio.KokoroVoice
+            // Si se acaba la cuota o no hay servidor, Seri usa la voz del teléfono (y te avisa si fue la cuota).
+            val kv = com.example.serena.audio.ElevenLabsVoice
             var voiceChoice by remember { mutableStateOf(kv.choice(context)) }
-            var backupChoice by remember { mutableStateOf(kv.backup(context)) }
             val sample = remember { com.example.serena.audio.SeriVoice(context) }
             DisposableEffect(Unit) { onDispose { sample.shutdown() } }
 
-            var eleven by remember { mutableStateOf<com.example.serena.audio.KokoroVoice.ElevenStatus?>(null) }
+            var eleven by remember { mutableStateOf<com.example.serena.audio.ElevenLabsVoice.ElevenStatus?>(null) }
             var elevenAsked by remember { mutableStateOf(false) }
             var elevenRefresh by remember { mutableStateOf(0) }
             LaunchedEffect(elevenRefresh) {
@@ -402,7 +401,7 @@ fun ProfileScreen(
                         " Se reinicia el " + java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO")).format(java.util.Date(st.resetEpochSec * 1000)) + "."
                     else ""
                     Text(
-                        "Cuota del mes: ${fmt.format(st.used)} de ${fmt.format(st.limit)} créditos. Serena para en ${fmt.format(st.cap)} y sigue con la voz de respaldo.$reset " +
+                        "Cuota del mes: ${fmt.format(st.used)} de ${fmt.format(st.limit)} créditos. Serena para en ${fmt.format(st.cap)}, te avisa y usa la voz del teléfono.$reset " +
                             "${fmt.format(st.savedPhrases.toLong())} frases guardadas (ya no gastan).",
                         color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
@@ -424,28 +423,7 @@ fun ProfileScreen(
             }
             VoiceRow(kv.PHONE, "Voz del teléfono", "Sin servidor ni internet")
 
-            // Respaldo: solo suena si se acaba la cuota o ElevenLabs falla (y Kokoro está instalado en tu PC)
-            Spacer(modifier = Modifier.height(14.dp))
-            Text("Respaldo si se acaba la cuota", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                kv.VOICES.forEach { (code, label, _) ->
-                    val on = code == backupChoice
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
-                            .clickable { backupChoice = code; kv.setBackup(context, code) }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(label, color = if (on) BgPage else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            Text(
-                "Kokoro (en tu PC) solo se enciende si hace falta. Si no está instalado, el respaldo es la voz del teléfono.",
-                color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)
-            )
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 "Escuchar a Seri",
                 color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,

@@ -124,8 +124,8 @@ fun Application.serena(
             else call.respond(q)
         }
 
-        // Voz de Seri: devuelve el audio (WAV) hecho con ElevenLabs (si elegiste una voz de ahí) o con Kokoro en tu PC.
-        // Si Kokoro no está encendido responde 503 y la app usa la voz del teléfono.
+        // Voz de Seri: devuelve el audio (WAV) hecho con ElevenLabs.
+        // Si no se puede responde 503 y la app usa la voz del teléfono. X-Voz-Aviso: "cuota" = se acabó la cuota del mes.
         post("/api/voz") {
             val pedido = runCatching { call.receive<PedidoDeVoz>() }.getOrNull()
             if (pedido == null || pedido.texto.isBlank()) {
@@ -133,11 +133,16 @@ fun Application.serena(
                 return@post
             }
             val audio = withContext(Dispatchers.IO) { Voz.responder(pedido, elevenLabs) }
-            if (audio == null) call.respond(HttpStatusCode.ServiceUnavailable, "Kokoro no está encendido")
+            if (audio != null) call.respondBytes(audio, ContentType("audio", "wav"))
             else {
-                // la app guarda en el teléfono solo lo que salió con la voz que pidió
-                call.response.headers.append("X-Voz-Motor", audio.motor)
-                call.respondBytes(audio.wav, ContentType("audio", "wav"))
+                val aviso = when {
+                    !elevenLabs.activa -> "sin-clave"
+                    elevenLabs.sinCuota() -> "cuota"
+                    else -> "error"
+                }
+                call.response.headers.append("X-Voz-Aviso", aviso)
+                call.response.headers.append("X-Voz-Reinicio", elevenLabs.reinicio().toString())
+                call.respond(HttpStatusCode.ServiceUnavailable, "ElevenLabs no pudo ($aviso)")
             }
         }
 
@@ -155,11 +160,9 @@ fun Application.serena(
     // Escribe la sesion de hoy apenas enciende, asi el telefono no espera a Claude
     if (prepararAlEncender) {
         launch(Dispatchers.IO) { armador.sesionDeHoy() }
-        // Con clave de ElevenLabs, Kokoro NO se enciende al arrancar (ahorra RAM): solo si se acaba la cuota.
-        if (elevenLabs.activa) println("Voz de Seri: ElevenLabs listo (clave encontrada). Kokoro queda apagado como respaldo.")
-        else {
-            println("Voz de Seri: ElevenLabs apagado (sin ELEVENLABS_API_KEY). Se usa Kokoro.")
-            launch(Dispatchers.IO) { println(Voz.encender()) }
-        }
+        println(
+            if (elevenLabs.activa) "Voz de Seri: ElevenLabs listo (clave encontrada)."
+            else "Voz de Seri: falta ELEVENLABS_API_KEY. Seri usa la voz del teléfono."
+        )
     }
 }

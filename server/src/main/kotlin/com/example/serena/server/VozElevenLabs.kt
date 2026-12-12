@@ -36,7 +36,7 @@ data class EstadoElevenLabs(
     val usados: Long = 0,
     /** Créditos del plan al mes (10.000 en el plan gratis). */
     val limite: Long = 0,
-    /** Hasta aquí gasta Serena; después usa la voz de respaldo. */
+    /** Hasta aquí gasta Serena; después usa la voz del teléfono y te avisa. */
     val tope: Long = 0,
     /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
     val reinicio: Long = 0,
@@ -51,8 +51,8 @@ data class EstadoElevenLabs(
 /**
  * La voz de Seri con ElevenLabs (en internet). Pensada para gastar lo mínimo:
  * - Cada frase se pide UNA sola vez: se guarda en server/datos/voz-elevenlabs/ y también en el teléfono.
- * - Con clave, Seri habla con ElevenLabs en todo (también en Conversar y la llamada).
- * - Hay un tope al mes: al llegar, Seri pasa sola a Kokoro (si está instalado) o a la voz del teléfono hasta que se reinicie la cuota.
+ * - Seri habla con ElevenLabs en todo (también en Conversar y la llamada).
+ * - Hay un tope al mes: al llegar, la app te avisa y usa la voz del teléfono hasta que se reinicie la cuota.
  *
  * La clave se lee del entorno, igual que la de Claude:  export ELEVENLABS_API_KEY=...
  * Nunca va en la app ni en el repositorio.
@@ -113,7 +113,7 @@ class VozElevenLabs(
 
     /**
      * El audio WAV de [texto] con la voz [vozId] de tu cuenta.
-     * Devuelve null si no hay clave, se llegó al tope o ElevenLabs falló (entonces se usa Kokoro).
+     * Devuelve null si no hay clave, se llegó al tope o ElevenLabs falló (entonces la app usa la voz del teléfono).
      */
     fun hablar(vozId: String, texto: String, velocidad: Double): ByteArray? {
         if (clave == null || vozId.isBlank()) return null
@@ -123,7 +123,7 @@ class VozElevenLabs(
 
         val costo = Math.ceil(texto.length * creditosPorLetra()).toLong()
         if (!hayCuota(costo)) {
-            if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa la voz de respaldo hasta que se reinicie.")
+            if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa la voz del teléfono hasta que se reinicie.")
             avisoTope = true
             return null
         }
@@ -166,6 +166,12 @@ class VozElevenLabs(
             wav
         }.onFailure { println("Voz de Seri: no se pudo hablar con ElevenLabs (${it.message})") }.getOrNull()
     }
+
+    /** true si ya se llegó al tope del mes. */
+    fun sinCuota(): Boolean { leerCuota(); return maxOf(cuotaUsados, usoLocal()) >= tope() || avisoTope }
+
+    /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
+    fun reinicio(): Long = cuotaReinicio
 
     /** ¿Queda cuota para gastar [costo] créditos sin pasar el tope? */
     private fun hayCuota(costo: Long): Boolean {
@@ -233,7 +239,7 @@ class VozElevenLabs(
             frasesGuardadas = guardadas,
             voces = voces,
             porDefecto = vozPorDefecto() ?: "",
-            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz de respaldo hasta que se reinicie la cuota." else "" }
+            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz del teléfono hasta que se reinicie la cuota." else "" }
         )
     }
 

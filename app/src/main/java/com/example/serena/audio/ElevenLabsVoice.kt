@@ -12,57 +12,43 @@ import java.nio.ByteOrder
 import java.security.MessageDigest
 
 /**
- * Voz natural de Seri con Kokoro: el servidor de tu PC hace el audio y el teléfono lo reproduce.
+ * Voz natural de Seri con ElevenLabs: el servidor de tu PC pide el audio y el teléfono lo reproduce.
  * - Las frases ya escuchadas se guardan en el teléfono: la segunda vez salen al instante, aun sin servidor.
- * - Si el servidor no está o Kokoro no está instalado, devuelve null y Seri usa la voz del teléfono.
+ * - Si no se puede (sin servidor, sin clave o se acabó la cuota), devuelve null y Seri usa la voz del teléfono.
+ *   Si fue por la cuota, [quotaOut] queda en true para avisarte.
  * Elegir la voz: Configuración > Voz de Seri.
- *
- * Ahora la voz principal es ElevenLabs: "auto" (la voz por defecto de tu cuenta) o "el:" + id de una voz.
- * El servidor la hace en internet (con tope mensual). Si se acaba la cuota usa Kokoro (Dora, Alex o Santa)
- * de respaldo, y si tampoco está, Seri usa la voz del teléfono.
  */
-object KokoroVoice {
+object ElevenLabsVoice {
     const val PHONE = "google"
-    /** Las voces en español de Kokoro (código, nombre en pantalla, descripción). */
-    val VOICES = listOf(
-        Triple("ef_dora", "Dora", "Mujer"),
-        Triple("em_alex", "Alex", "Hombre"),
-        Triple("em_santa", "Santa", "Hombre, grave"),
-    )
+    const val EL_PREFIX = "el:"
+    /** La voz por defecto (la primera de tu cuenta de ElevenLabs, o la que fije el servidor). */
+    const val AUTO = "auto"
 
     private const val PREFS = "serena_voz"
     private const val KEY = "voz"
-    private const val KEY_BACKUP = "voz_respaldo"
     private const val KEY_EL_NAME = "voz_el_nombre"
-    const val EL_PREFIX = "el:"
-    /** La voz por defecto de ElevenLabs (la que el servidor elija de tu cuenta). */
-    const val AUTO = "auto"
     private const val RETRY_MS = 60_000L
     @Volatile private var failedAt = 0L
 
-    /** auto, el:<id> o google. Si quedó guardada una voz de Kokoro (versión anterior), cuenta como auto. */
+    /** true si la última vez el servidor dijo que se acabó la cuota del mes. */
+    @Volatile var quotaOut = false
+        private set
+    /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
+    @Volatile var quotaResetSec = 0L
+        private set
+
+    /** auto, el:<id> o google. Si quedó guardada una voz vieja de otra versión, cuenta como auto. */
     fun choice(context: Context): String {
         val v = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, AUTO) ?: AUTO
         return if (v == PHONE || isEleven(v)) v else AUTO
     }
 
-    /** Elige la voz de Kokoro de respaldo (Dora, Alex o Santa). */
-    fun setBackup(context: Context, voice: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BACKUP, voice).apply()
-    }
-
     fun setChoice(context: Context, voice: String, elevenName: String? = null) {
         val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, voice)
-        // la última voz de Kokoro elegida queda de respaldo para ElevenLabs y la conversación en vivo
-        if (VOICES.any { it.first == voice }) e.putString(KEY_BACKUP, voice)
         if (elevenName != null) e.putString(KEY_EL_NAME, elevenName)
         e.apply()
         failedAt = 0L // probar el servidor otra vez enseguida
     }
-
-    /** La voz de Kokoro que se usa cuando ElevenLabs no puede (y siempre en la conversación en vivo). */
-    fun backup(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_BACKUP, "ef_dora") ?: "ef_dora"
 
     fun isEleven(voice: String) = voice.startsWith(EL_PREFIX)
 
@@ -96,7 +82,6 @@ object KokoroVoice {
     fun fetch(context: Context, text: String, speed: Float): Clip? {
         val voice = choice(context)
         if (voice == PHONE) return null
-        val backupVoice = backup(context)
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val dir = File(context.cacheDir, "voz").apply { mkdirs() }
         val file = File(dir, sha1("$voice|$sp|$text") + ".wav")
@@ -112,18 +97,19 @@ object KokoroVoice {
             c.readTimeout = 20000
             c.setRequestProperty("Content-Type", "application/json")
             val body = JSONObject().put("texto", text).put("voz", voice).put("velocidad", sp.toDouble())
-                .put("respaldo", backupVoice)
             c.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (c.responseCode != 200) { failedAt = SystemClock.elapsedRealtime(); return null }
-            // Solo se guarda en el teléfono lo que salió con ElevenLabs. Si llegó Kokoro de respaldo
-            // (tope del mes o sin internet), se usa esta vez y no se guarda: así luego se pide con la voz buena.
-            val motor = c.getHeaderField("X-Voz-Motor") ?: "kokoro"
-            val target = if (motor == "elevenlabs") file else File(dir, "r-" + file.name)
-            val tmp = File(dir, target.name + ".tmp")
+            if (c.responseCode != 200) {
+                failedAt = SystemClock.elapsedRealtime()
+                quotaOut = c.getHeaderField("X-Voz-Aviso") == "cuota"
+                quotaResetSec = c.getHeaderField("X-Voz-Reinicio")?.toLongOrNull() ?: 0L
+                return null
+            }
+            quotaOut = false
+            val tmp = File(dir, file.name + ".tmp")
             c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            tmp.renameTo(target)
+            tmp.renameTo(file)
             prune(dir)
-            load(target)
+            load(file)
         } catch (e: Exception) {
             failedAt = SystemClock.elapsedRealtime()
             null
