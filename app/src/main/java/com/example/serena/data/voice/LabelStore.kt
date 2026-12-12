@@ -75,6 +75,16 @@ object LabelStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, arr.toString()).apply()
     }
 
+    /** Grabaciones de audio con tu marca (palabras o clips), la meta es llegar a unas 200. */
+    fun audioCount(context: Context): Int {
+        val arr = load(context); var n = 0
+        for (i in 0 until arr.length()) {
+            val t = arr.getJSONObject(i).optString("type")
+            if (t.startsWith("PALABRA_") || t.startsWith("CLIP_")) n++
+        }
+        return n
+    }
+
     fun count(context: Context): Int = load(context).length()
     fun countReal(context: Context): Int {
         val arr = load(context); var n = 0

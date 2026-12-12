@@ -106,27 +106,11 @@ private fun ChatSession(
     var nudges by remember { mutableStateOf(0) }
     // Palabras donde parece que te trabaste (pausa larga antes de una palabra, o repetida); tú confirmas al final
     val candidates = remember { mutableStateListOf<String>() }
-    // En qué milisegundo de la grabación se marcó cada palabra (para poder oír ese momento al final)
-    val candidateTimes = remember { mutableStateMapOf<String, Long>() }
-    val recorder = remember { com.example.serena.audio.ChatRecorder(context) }
-    // Tus turnos de habla (ms de la grabación): solo ahí se buscan bloqueos con el sonido
-    val turnRanges = remember { mutableListOf<LongRange>() }
-    var turnStartMs by remember { mutableStateOf(-1L) }
-    var audioMoments by remember { mutableStateOf<List<com.example.serena.audio.ChatRecorder.Moment>>(emptyList()) }
-    fun closeTurn() {
-        if (turnStartMs >= 0) { turnRanges.add(turnStartMs..recorder.elapsedMs()); turnStartMs = -1L }
-    }
-    DisposableEffect(Unit) { onDispose { recorder.delete() } }
     var prevPartialWords by remember { mutableStateOf(listOf<String>()) }
     var lastPartialChangeAt by remember { mutableStateOf(0L) }
     var reviewResult by remember { mutableStateOf<Pair<Boolean, ExerciseEntity?>?>(null) }
-    fun userWords(): List<String> = turns.filter { it.first == "tu" }.joinToString(" ") { it.second }
-        .split(" ", "\n").map { it.trim(',', '.', '¿', '?', '¡', '!', ';', ':', '"') }.filter { it.isNotBlank() }
     fun finishChat(result: ExerciseEntity?) {
-        closeTurn()
-        recorder.stop()
-        if (recorder.heardSomething) audioMoments = recorder.analyzeTurns(turnRanges.toList())
-        if (result != null && userWords().isNotEmpty()) reviewResult = true to result else onFinish(result)
+        if (result != null && candidates.isNotEmpty()) reviewResult = true to result else onFinish(result)
     }
     var hasMic by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -195,29 +179,18 @@ private fun ChatSession(
         if (phase != ChatPhase.ESCUCHA) return
         recActive = true
         recStartedAt = System.currentTimeMillis()
-        val feed = if (recorder.canShareNow) recorder.newFeed() else null
-        val feedIntent = if (feed != null) Intent(intent).apply {
-            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, feed)
-            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
-            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
-            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, com.example.serena.audio.ChatRecorder.RATE)
-        } else intent
-        runCatching { recognizer?.startListening(feedIntent) }.onFailure { recActive = false }
+        runCatching { recognizer?.startListening(intent) }.onFailure { recActive = false }
     }
 
     fun beginListening() {
         heard = ""; partial = ""; lastHeardAt = 0L
         setBeepMuted(true)
-        if (com.example.serena.audio.ChatRecorder.canShare && !recorder.running) recorder.start()
-        if (turnStartMs < 0 && recorder.running) turnStartMs = recorder.elapsedMs()
         phase = ChatPhase.ESCUCHA
         view.hapticTick()
         listen()
     }
 
     fun seriSays(text: String, thenListen: Boolean) {
-        closeTurn()
-        recorder.endFeed()
         setBeepMuted(false)
         seriLine = text
         turns.add("seri" to text)
@@ -247,9 +220,9 @@ private fun ChatSession(
                 val ws = partial.split(" ").map { com.example.serena.data.HardWords.normalize(it) }.filter { it.isNotBlank() }
                 if (ws.size > prevPartialWords.size && prevPartialWords.isNotEmpty() && now - lastPartialChangeAt > 1800L) {
                     val w = ws[prevPartialWords.size]
-                    if (com.example.serena.data.HardWords.isCandidate(w) && w !in candidates) { candidates.add(w); candidateTimes[w] = recorder.elapsedMs() }
+                    if (com.example.serena.data.HardWords.isCandidate(w) && w !in candidates) candidates.add(w)
                 }
-                for (i in 1 until ws.size) if (ws[i] == ws[i - 1] && com.example.serena.data.HardWords.isCandidate(ws[i]) && ws[i] !in candidates) { candidates.add(ws[i]); candidateTimes[ws[i]] = recorder.elapsedMs() }
+                for (i in 1 until ws.size) if (ws[i] == ws[i - 1] && com.example.serena.data.HardWords.isCandidate(ws[i]) && ws[i] !in candidates) candidates.add(ws[i])
                 if (ws.size != prevPartialWords.size) lastPartialChangeAt = now
                 prevPartialWords = ws
             }
@@ -375,12 +348,10 @@ private fun ChatSession(
     }
 
     reviewResult?.let { (_, res) ->
-        WordReview(
-            words = userWords(),
-            suggested = candidates.toList(),
-            onDone = { stuck, all ->
-                if (stuck.isNotEmpty()) com.example.serena.data.HardWords.add(context, stuck)
-                com.example.serena.data.voice.LabelStore.saveWords(context, all, stuck)
+        BlockReview(
+            words = candidates.toList(),
+            onDone = { chosen ->
+                if (chosen.isNotEmpty()) com.example.serena.data.HardWords.add(context, chosen)
                 onFinish(res)
             }
         )
@@ -564,48 +535,8 @@ private val chatRoles = listOf(
 /** Al terminar: ¿en cuáles de estas palabras te trabaste? Las que marcas pasan a "Mis palabras difíciles". */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun BlockReview(
-    words: List<String>,
-    recorder: com.example.serena.audio.ChatRecorder,
-    times: Map<String, Long>,
-    moments: List<com.example.serena.audio.ChatRecorder.Moment>,
-    onDone: (List<String>) -> Unit
-) {
-    val ctx = LocalContext.current
+private fun BlockReview(words: List<String>, onDone: (List<String>) -> Unit) {
     val picked = remember { mutableStateListOf<String>() }
-    val answered = remember { mutableStateMapOf<String, Boolean>() }
-    var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
-    DisposableEffect(Unit) { onDispose { runCatching { player?.release() } } }
-    // Cada tarjeta es un momento. Con audio: los que marcó el sonido (y la palabra más cercana que oyó el reconocimiento).
-    // Sin audio: las palabras donde el reconocimiento notó una pausa o repetición.
-    class Item(val key: String, val title: String, val word: String?, val tMs: Long)
-    val items = remember {
-        if (moments.isNotEmpty()) moments.take(12).mapIndexed { i, m ->
-            val near = times.entries.minByOrNull { Math.abs(it.value - m.startMs) }?.takeIf { Math.abs(it.value - m.startMs) < 3500 }?.key
-            val what = when (m.type) {
-                com.example.serena.data.voice.VoiceEvent.Type.POSIBLE_BLOQUEO -> "Pausa larga"
-                com.example.serena.data.voice.VoiceEvent.Type.REPETICION -> "Sonidos repetidos"
-                else -> "Sonido alargado"
-            }
-            Item("m$i", if (near != null) "$what · \"$near\"" else what, near, (m.startMs + m.endMs) / 2)
-        } else words.map { Item(it, it, it, times[it] ?: 0L) }
-    }
-    val clips = remember {
-        items.associate { it.key to run {
-            val f = java.io.File(ctx.filesDir, "etiquetas/clip_${System.currentTimeMillis()}_${it.key.hashCode()}.wav")
-            if (recorder.clip(it.tMs - 2500, it.tMs + 2000, f)) f else null
-        } }
-    }
-    fun play(f: java.io.File) {
-        runCatching { player?.release() }
-        player = android.media.MediaPlayer().apply { setDataSource(f.path); prepare(); start() }
-    }
-    fun label(item: Item, real: Boolean) {
-        answered[item.key] = real
-        val w = item.word
-        if (w != null) { if (real) { if (w !in picked) picked.add(w) } else picked.remove(w) }
-        clips[item.key]?.let { com.example.serena.data.voice.LabelStore.saveClip(ctx, it.path, item.title, real, "CONVERSAR") }
-    }
     Column(
         modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -615,31 +546,17 @@ private fun BlockReview(
         Spacer(Modifier.height(12.dp))
         Text("¿Te trabaste en alguna?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
-        Text("Noté una pausa o una repetición en estas palabras. Oye cada una y dime si de verdad te trabaste: así aprendo a detectar tus bloqueos.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+        Text("Noté una pausa o una repetición en estas palabras. Toca las que sí te costaron y las guardo para practicarlas.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(18.dp))
-        if (!recorder.heardSomething) {
-            Text("Ojo: no pude grabar tu voz en esta charla (el micrófono lo usaba el reconocimiento), así que no hay audio para oír. Igual puedes confirmar las palabras.",
-                color = OrangeStreak, fontSize = 12.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(10.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            items.forEach { item ->
-                val ans = answered[item.key]
-                val clip = clips[item.key]
-                Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (clip != null && recorder.heardSomething) {
-                            Text("▶ Oír", color = BgPage, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.background(BlueAccent, RoundedCornerShape(50)).clickable { play(clip) }.padding(horizontal = 14.dp, vertical = 8.dp))
-                        }
-                        listOf(true to "Sí me trabé", false to "No").forEach { (v, txt) ->
-                            val sel = ans == v
-                            Text(txt, color = if (sel) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.background(if (sel) BlueAccent else androidx.compose.ui.graphics.Color(0x22FFFFFF), RoundedCornerShape(50)).clickable { label(item, v) }.padding(horizontal = 14.dp, vertical = 8.dp))
-                        }
-                    }
-                }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            words.forEach { w ->
+                val on = w in picked
+                Box(
+                    modifier = Modifier
+                        .background(if (on) BlueAccent else BgCard, RoundedCornerShape(16.dp))
+                        .clickable { if (on) picked.remove(w) else picked.add(w) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) { Text(w, color = if (on) BgPage else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -746,6 +663,8 @@ fun ChatWithSeriScreen(
             Spacer(Modifier.height(24.dp))
             Text("¿Con qué quieres practicar?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
+            com.example.serena.ui.components.TrainingCounter()
+            Spacer(Modifier.height(10.dp))
             chatRoles.forEach { r ->
                 Column(
                     modifier = Modifier
@@ -767,52 +686,5 @@ fun ChatWithSeriScreen(
         ChatSession(exercise, topic, firstQuestion, questions, onFinish, onFallback)
     } else {
         ChatSession(exercise, chosen.topic + hardHint, chosen.opening, chosen.questions, onFinish, onFallback)
-    }
-}
-
-
-/** Al terminar: todo lo que dijiste, palabra por palabra. Toca donde te trabaste. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun WordReview(words: List<String>, suggested: List<String>, onDone: (List<String>, List<String>) -> Unit) {
-    val picked = remember { mutableStateListOf<Int>() }
-    Column(
-        modifier = Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(24.dp))
-        Seri(SeriPose.QUIETO, size = 100.dp)
-        Spacer(Modifier.height(12.dp))
-        Text("¿Dónde te trabaste?", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text("Esto es lo que dijiste. Toca las palabras donde te costó. Las subrayadas son donde noté una pausa o repetición.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(16.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            words.forEachIndexed { i, w ->
-                val on = i in picked
-                val hint = com.example.serena.data.HardWords.normalize(w) in suggested
-                Box(
-                    modifier = Modifier
-                        .background(if (on) BlueAccent else BgCard, RoundedCornerShape(12.dp))
-                        .clickable { if (on) picked.remove(i) else picked.add(i) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        w, color = if (on) BgPage else TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        textDecoration = if (hint) androidx.compose.ui.text.style.TextDecoration.Underline else null
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Box(
-            modifier = Modifier.fillMaxWidth().background(BlueAccent, RoundedCornerShape(18.dp))
-                .clickable {
-                    val stuck = picked.sorted().map { words[it] }
-                    onDone(stuck.map { com.example.serena.data.HardWords.normalize(it) }.filter { com.example.serena.data.HardWords.isCandidate(it) }, words)
-                }
-                .padding(vertical = 14.dp),
-            contentAlignment = Alignment.Center
-        ) { Text(if (picked.isEmpty()) "No me trabé, seguir" else "Guardar ${picked.size}", color = BgPage, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
     }
 }

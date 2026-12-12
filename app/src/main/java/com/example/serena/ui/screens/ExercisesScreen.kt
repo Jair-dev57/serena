@@ -79,6 +79,8 @@ fun ExercisesScreen(
     ) {
         Text("Ejercicios", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp))
         Text("Elige uno", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        com.example.serena.ui.components.TrainingCounter(Modifier.padding(horizontal = 8.dp))
         Spacer(modifier = Modifier.height(14.dp))
 
         LazyVerticalGrid(
