@@ -483,6 +483,13 @@ fun ProfileScreen(
                     VoiceRow(code, v.name, code == current, v.name)
                 }
             }
+            // Presentaciones, explicaciones e instrucciones: sin voz por defecto (ya salen escritas y gastan mucho).
+            // Seri siempre habla en lo que es el ejercicio: frases de ejemplo, Leer en coro/eco, la charla y la llamada.
+            var instr by remember { mutableStateOf(kv.speakInstructions(context)) }
+            Spacer(Modifier.height(10.dp))
+            ToggleRow(Icons.AutoMirrored.Filled.VolumeUp, "Seri habla las instrucciones", "Gasta más voz. Si está apagado, salen escritas", instr) {
+                instr = it; kv.setSpeakInstructions(context, it)
+            }
         }
 
         SectionTitle("Practicar con presión")

@@ -83,8 +83,9 @@ fun ThinkScreen(
     val voice = remember { SeriVoice(context, "Pensar") }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     LaunchedEffect(step) {
-        if (step < steps.size) voice.say(steps[step].question)
-        else voice.say("Tu pensamiento nuevo: " + answers[3] + ". Dilo conmigo, despacio.")
+        // Las preguntas ya están escritas en pantalla: con voz solo si está encendido en Configuración
+        if (step < steps.size) voice.sayInstruction(steps[step].question, showText = false)
+        else voice.sayInstruction("Tu pensamiento nuevo: " + answers[3] + ". Dilo conmigo, despacio.", showText = false)
     }
     // La nube del miedo se aclara a medida que avanzas: gris con lluvia al empezar, menta al terminar
     val cloudTarget = if (step >= steps.size) 1f else step / steps.size.toFloat() * 0.85f

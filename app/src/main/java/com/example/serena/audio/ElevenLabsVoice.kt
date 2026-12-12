@@ -64,6 +64,19 @@ object ElevenLabsVoice {
         failedAt = 0L // probar el servidor otra vez enseguida
     }
 
+    private const val KEY_INSTR = "instrucciones"
+
+    /**
+     * true si Seri dice en voz alta las presentaciones, explicaciones e instrucciones.
+     * Apagado por defecto: gastan mucha cuota y ya salen escritas. Configuración > Voz de Seri.
+     */
+    fun speakInstructions(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_INSTR, false)
+
+    fun setSpeakInstructions(context: Context, on: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_INSTR, on).apply()
+    }
+
     fun isEleven(voice: String) = voice.startsWith(EL_PREFIX)
 
     /** Nombre de la voz de ElevenLabs elegida (para mostrarlo sin preguntar al servidor). */

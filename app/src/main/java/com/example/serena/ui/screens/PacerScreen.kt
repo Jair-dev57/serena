@@ -146,7 +146,8 @@ fun PacerScreen(
     LaunchedEffect(phraseIndex) {
         wordIndex = -1
         delay(400)
-        if (phraseIndex == 0) voice.say(instruction)
+        // Instrucción: sin voz salvo que esté encendido en Configuración (sale escrita abajo). La frase de ejemplo sí la dice Seri.
+        if (phraseIndex == 0) voice.sayInstruction(instruction)
         while (paused) delay(100)
         // Alargar: Seri habla más despacio según la velocidad del momento
         voice.setRate(if (mode == PacerMode.ALARGAR) listOf(0.55f, 0.7f, 0.85f)[speed] else 0.85f)

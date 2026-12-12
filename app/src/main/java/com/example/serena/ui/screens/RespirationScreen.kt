@@ -136,7 +136,7 @@ fun BreathingScreen(
 
     LaunchedEffect(Unit) {
         // Seri te guía con su voz y luego empieza el sonido
-        voice.speak("Respira conmigo. Inhala por la nariz, suelta suave.")
+        voice.speakInstruction("Respira conmigo. Inhala por la nariz, suelta suave.")
         delay(3500)
         goToPhase(0, 0)
         while (true) {

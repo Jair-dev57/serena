@@ -211,7 +211,8 @@ fun PullOutScreen(
         val phase = phasesFor(wordIndex)[phaseIndex]
         seriTalking = true
         try { recorder?.pause() } catch (e: Exception) { }
-        voice.say(if (phaseIndex == 0) "${pullOutWords[wordIndex]}. ${phase.instruction}" else phase.instruction)
+        // La palabra y la instrucción ya están escritas: con voz solo si está encendido en Configuración
+        voice.sayInstruction(if (phaseIndex == 0) "${pullOutWords[wordIndex]}. ${phase.instruction}" else phase.instruction, showText = false)
         try { if (!paused) recorder?.resume() } catch (e: Exception) { }
         seriTalking = false
     }
