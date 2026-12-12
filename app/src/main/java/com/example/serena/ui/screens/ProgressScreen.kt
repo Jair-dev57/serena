@@ -376,6 +376,11 @@ fun HardWordsCard() {
             }
         }
         com.example.serena.ui.components.TrainingCounter(plain = true, refresh = tick)
+        Text("Exportar para entrenar", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable {
+                val n = com.example.serena.data.voice.TrainingExport.export(context)
+                android.widget.Toast.makeText(context, if (n != null) "Guardado en Descargas: $n" else "No pude exportar", android.widget.Toast.LENGTH_LONG).show()
+            }.padding(vertical = 2.dp))
     }
 
     if (pickRecord) {
