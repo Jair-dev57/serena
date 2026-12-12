@@ -385,6 +385,10 @@ fun HardWordsCard() {
                     contentAlignment = Alignment.Center
                 ) { Text("Mezcladas (más difícil)", color = TextPrimary, fontSize = 13.sp) }
             }
+            Box(
+                Modifier.fillMaxWidth().background(BgCardIcon, RoundedCornerShape(14.dp)).clickable { recording = 3; pickRecord = false }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) { Text("Frases completas", color = TextPrimary, fontSize = 13.sp) }
         }
         com.example.serena.ui.components.TrainingCounter(plain = true)
     }
@@ -392,9 +396,21 @@ fun HardWordsCard() {
     if (recording != 0) {
         val prompts = remember(recording) {
             val ws = words.map { it.first }
-            if (recording == 2) ws.shuffled().chunked(3).filter { it.size >= 2 }.map { it.joinToString(" · ") } else ws
+            when (recording) {
+                2 -> ws.shuffled().chunked(3).filter { it.size >= 2 }.map { it.joinToString(" · ") }
+                3 -> {
+                    // Las frases con más palabras de tus sonidos (y de tus palabras) van primero
+                    val sounds = com.example.serena.data.HardWords.pattern(context).take(3).map { it.first }.toSet()
+                    val mine = ws.toSet()
+                    HARD_PHRASES.sortedByDescending { f ->
+                        f.split(" ").map { com.example.serena.data.HardWords.normalize(it) }
+                            .count { it in mine || com.example.serena.data.HardWords.soundOf(it) in sounds }
+                    }.take(30)
+                }
+                else -> ws
+            }
         }
-        WordRecorderDialog(prompts, mixed = recording == 2) { recording = 0; words = com.example.serena.data.HardWords.all(context) }
+        WordRecorderDialog(prompts, mixed = recording == 2, phrases = recording == 3) { recording = 0; words = com.example.serena.data.HardWords.all(context) }
     }
 
     if (editing) {
@@ -452,4 +468,48 @@ private val SUGGESTED_HARD_WORDS = listOf(
     "Empiezan con vocal" to listOf("aló", "así", "ahora", "es", "usted", "entrevista", "ayuda", "ocupado", "empresa", "estudiar", "entonces", "oficina", "otro", "igual", "información", "inscripción", "interesa", "aquí", "allá", "ayer", "año", "abrir", "apellido", "adelante", "ustedes", "entregar", "evento", "examen"),
     "Frases cortas de llamadas" to listOf("quisiera pedir una cita", "buenas tardes", "mi nombre es", "con quién hablo", "me puede ayudar", "un momento por favor", "cuánto cuesta", "a qué hora abren", "necesito hablar con", "gracias por su ayuda", "perdón, no entendí", "me repite por favor"),
     "Nombres, lugares y datos" to listOf("Colombia", "Computadora", "Medellín", "Bogotá", "mi nombre", "mi cédula", "mi número", "mi dirección", "mi correo", "Cartagena", "Cali", "Barranquilla", "Bucaramanga", "mi apellido", "mi teléfono", "mi edad", "mi barrio", "mi trabajo")
+)
+
+/** Frases de la vida real para grabar: llamadas, tienda, trabajo, familia. */
+private val HARD_PHRASES = listOf(
+    "Buenas tardes, quisiera pedir una cita para mañana",
+    "Mi nombre es Jair y quiero hacer una pregunta",
+    "Perdón, ¿me puede repetir el precio, por favor?",
+    "Necesito pagar la cuenta con tarjeta",
+    "¿Cuánto cuesta el producto que está en la vitrina?",
+    "Quiero cambiar este pedido por otro, pero no tengo la factura",
+    "Buenos días, me comunica con el gerente, por favor",
+    "Tengo un problema con mi cuenta del banco",
+    "¿A qué hora abren la tienda el sábado?",
+    "Te llamo para preguntarte si puedes venir temprano",
+    "Voy a trabajar toda la tarde en el proyecto",
+    "Pásame el teléfono de tu compañero, por favor",
+    "Quiero pedir una pizza grande para el domicilio",
+    "Mi cédula es la que aparece en el documento",
+    "Disculpe, ¿dónde queda la oficina de pagos?",
+    "Pienso que podemos terminar la tarea para el jueves",
+    "Cuando llegue a casa te cuento todo con calma",
+    "Perdón por la tardanza, tuve un problema en el camino",
+    "Compré un carro pequeño para ir al colegio",
+    "Tengo cita con el doctor a las cuatro de la tarde",
+    "Gracias por su paciencia, ya le paso con el jefe",
+    "Quiero hablar con alguien de servicio al cliente",
+    "¿Puedo dejarle un mensaje para que me devuelva la llamada?",
+    "Bueno, pues, creo que tiene razón en lo que dice",
+    "Por favor, necesito el recibo con mi nombre completo",
+    "Tomé el bus para llegar temprano a la reunión",
+    "Les cuento que terminé el trabajo con tiempo",
+    "Mi dirección es calle cuarenta con carrera diez",
+    "Perdone, ¿tiene este producto en otro color?",
+    "Cuando pueda, me confirma el turno para la consulta",
+    "Buenas noches, tengo una reserva para cuatro personas",
+    "Quiero presentarme: soy Jair, mucho gusto",
+    "Mañana a primera hora paso por el banco a pagar",
+    "Perdón, creo que me equivoqué de número",
+    "Todavía tengo una duda sobre el contrato",
+    "Puedo explicarle el problema en un momento, si quiere",
+    "Compramos pan, queso y café para el desayuno",
+    "Cuando termine la clase, te busco en la cafetería",
+    "Tengo que pedir permiso para salir temprano del trabajo",
+    "Pagué con tarjeta, pero el cobro salió dos veces"
 )
