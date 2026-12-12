@@ -81,7 +81,8 @@ fun ExerciseIntro(exercise: ExerciseEntity, onStart: () -> Unit, onClose: () -> 
     val title = friendlyName(exercise)
     val spoken = remember(steps) { title + ". " + steps.joinToString(" ") }
 
-    LaunchedEffect(Unit) { voice.speak(spoken) }
+    // La explicación ya está escrita: Seri la dice solo si está encendido en Configuración (o si tocas el parlante)
+    LaunchedEffect(Unit) { voice.speakInstruction(spoken, showText = false) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
 
     Column(

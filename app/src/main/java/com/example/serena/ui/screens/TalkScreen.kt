@@ -189,7 +189,8 @@ fun TalkScreen(
         seriTalking = true
         try { recorder?.pause() } catch (e: Exception) { }
         if (promptIndex == 0 && exercise.shortName == "Inicio") {
-            voice.say("Escucha cómo la digo, empezando con un poquito de aire. Luego tú, y me tocas al terminar.")
+            // Instrucción: sin voz salvo que esté encendido en Configuración (sale escrita abajo)
+            voice.sayInstruction("Escucha cómo la digo, empezando con un poquito de aire. Luego tú, y me tocas al terminar.")
         }
         voice.say(prompts[promptIndex])
         try { if (!isPaused) recorder?.resume() } catch (e: Exception) { }

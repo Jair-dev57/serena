@@ -380,7 +380,8 @@ private fun ScaleStep(
 @Composable
 private fun MissionStep(mission: Missions.Mission, level: Int, onNext: () -> Unit) {
     val voice = rememberSeriVoice()
-    LaunchedEffect(Unit) { voice.speak(mission.text) }
+    // La misión ya está escrita: con voz solo si está encendido en Configuración
+    LaunchedEffect(Unit) { voice.speakInstruction(mission.text, showText = false) }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(8.dp))
         Seri(SeriPose.HOLA, size = 140.dp, speech = voice, motion = SeriMotion(waving = true, happy = !voice.speaking))

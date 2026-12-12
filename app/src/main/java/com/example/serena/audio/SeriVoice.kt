@@ -373,6 +373,32 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         return pending.all { ElevenLabsVoice.isCached(appContext, it, speed) }
     }
 
+    /**
+     * Para presentaciones, explicaciones e instrucciones (lo que NO es el ejercicio en sí).
+     * Con voz solo si está encendido "Seri habla las instrucciones" (Configuración > Voz de Seri,
+     * apagado por defecto para no gastar ElevenLabs). Si no, no gasta nada: si [showText], sale escrito
+     * abajo el tiempo que tardaría en decirlo; si la pantalla ya lo muestra, no hace nada.
+     */
+    fun speakInstruction(text: String, showText: Boolean = true) {
+        if (ElevenLabsVoice.speakInstructions(appContext)) { speak(text); return }
+        gen++
+        stopPlayer()
+        if (showText) showText(gen, forSpeech(text), null)
+    }
+
+    /** Como [speakInstruction], pero espera a que termine (o a que se lea, si sale escrito). */
+    suspend fun sayInstruction(text: String, showText: Boolean = true) {
+        if (ElevenLabsVoice.speakInstructions(appContext)) { say(text); return }
+        gen++
+        stopPlayer()
+        if (!showText || text.isBlank()) return
+        val my = gen
+        suspendCancellableCoroutine<Unit> { cont ->
+            showText(my, forSpeech(text)) { if (cont.isActive) cont.resume(Unit) }
+            cont.invokeOnCancellation { stop() }
+        }
+    }
+
     /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */
     fun setRate(rate: Float) {
         this.rate = rate
