@@ -499,6 +499,11 @@ class MainActivity : ComponentActivity() {
                                 }
                                 3 -> ProfileScreen(
                                     user = user,
+                                    onRepeatWelcome = {
+                                        com.example.serena.ui.screens.Welcome.reset(applicationContext)
+                                        selectedTab = 0
+                                        welcomeSeen = false
+                                    },
                                     onEditProfile = { open(Screen.EditProfile) },
                                     onChangePassword = { open(Screen.ChangePassword) },
                                     onUserUpdated = { updated -> currentUser = updated },

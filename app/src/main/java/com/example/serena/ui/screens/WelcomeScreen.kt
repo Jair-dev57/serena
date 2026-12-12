@@ -21,14 +21,39 @@ data class PlanRow(val day: String, val text: String)
 object Welcome {
     private const val PREFS = "serena_bienvenida"
 
+    /** Para qué entrena: sirve para cualquiera, tartamudee o no. */
+    const val GOAL_STUTTER = "Tartamudez"
     val GOALS = listOf(
-        "Hablar con más fluidez",
-        "Perder el miedo a hablar",
-        "Entrevistas de trabajo",
-        "Hablar en público",
+        "Hablar con más calma",
+        "Presentaciones y hablar en público",
         "Llamadas por teléfono",
-        "Hablar más claro y con calma"
+        "Entrevistas de trabajo",
+        "Sentirme seguro al hablar",
+        GOAL_STUTTER
     )
+    /** Una frase corta de Seri bajo cada meta. */
+    val GOAL_HINTS = mapOf(
+        "Hablar con más calma" to "Ritmo y aire",
+        "Presentaciones y hablar en público" to "Voz firme frente a otros",
+        "Llamadas por teléfono" to "Sin nervios al contestar",
+        "Entrevistas de trabajo" to "Responder con claridad",
+        "Sentirme seguro al hablar" to "Menos miedo, más tú",
+        GOAL_STUTTER to "Fluidez paso a paso"
+    )
+
+    /** Las preguntas de tartamudez solo salen si eligió esa meta (o una vieja que ya la implicaba). */
+    fun isStutterGoal(goal: String?) = goal == GOAL_STUTTER || goal == "Hablar con más fluidez"
+
+    /** Lo que Seri te dice en Inicio según tu meta. */
+    fun homeLine(goal: String?): String? = when (goal) {
+        null -> null
+        "Hablar con más calma", "Hablar más claro y con calma" -> "Hoy, despacio y con aire."
+        "Presentaciones y hablar en público", "Hablar en público" -> "Cada práctica es un ensayo."
+        "Llamadas por teléfono" -> "Un paso más cerca de esa llamada."
+        "Entrevistas de trabajo" -> "Practica hoy lo que dirás mañana."
+        "Sentirme seguro al hablar", "Perder el miedo a hablar" -> "Tu voz ya vale. Vamos a usarla."
+        else -> "Sin prisa: cada día cuenta."
+    }
     val HARD = listOf(
         "Llamadas por teléfono", "Pedir comida o pagar", "Presentarme", "Hablar con mi jefe",
         "Entrevistas", "Con desconocidos", "En grupo", "Leer en voz alta"
@@ -72,6 +97,11 @@ object Welcome {
             .putInt("minutos", a.minutes)
             .putInt("dias", a.days)
             .apply()
+    }
+
+    /** Para verla otra vez desde Configuración. Las respuestas anteriores se quedan como punto de partida. */
+    fun reset(c: Context) {
+        prefs(c).edit().putBoolean("vista", false).apply()
     }
 
     fun finish(c: Context, signedAt: Long) {
@@ -120,13 +150,14 @@ object Welcome {
         if (a.anxiety >= 7) add("La ansiedad pesa: vamos a trabajarla con calma desde la primera semana.")
     }
 
-    fun minutesFor(a: OnboardingAnswers) = if (!a.aiPlan) a.minutes else when (level(a)) { "Leve" -> 10; "Moderado" -> 15; else -> 20 }
-    fun daysFor(a: OnboardingAnswers) = if (!a.aiPlan) a.days else if (level(a) == "Leve") 5 else 6
+    fun minutesFor(a: OnboardingAnswers) = if (!a.aiPlan) a.minutes else if (!isStutterGoal(a.goal)) 10 else when (level(a)) { "Leve" -> 10; "Moderado" -> 15; else -> 20 }
+    fun daysFor(a: OnboardingAnswers) = if (!a.aiPlan) a.days else if (!isStutterGoal(a.goal) || level(a) == "Leve") 5 else 6
 
     fun weekRows(a: OnboardingAnswers): List<PlanRow> {
         val situation = when {
             "Llamadas por teléfono" in a.hardWhen || a.goal == "Llamadas por teléfono" -> "Práctica de llamadas"
             "Entrevistas" in a.hardWhen || a.goal == "Entrevistas de trabajo" -> "Práctica de entrevista"
+            a.goal == "Presentaciones y hablar en público" -> "Leer en voz alta · Conversar"
             else -> "Conversar"
         }
         val all = listOf(

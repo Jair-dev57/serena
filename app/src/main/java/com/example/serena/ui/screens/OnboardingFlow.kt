@@ -72,7 +72,16 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
         scanExercise = db.exerciseDao().getAllExercises().firstOrNull { it.shortName == "Escaneo" }
     }
 
-    BackHandler(enabled = page in 1..9) { page = if (page == 3) 1 else page - 1 }
+    // Sin tartamudez no salen las preguntas 3 y 4 (ni el nivel): del video se pasa directo a lo que noté
+    val stutter = Welcome.isStutterGoal(a.goal)
+
+    BackHandler(enabled = page in 1..9) {
+        page = when {
+            page == 3 -> 1
+            page == 5 && !stutter -> 1
+            else -> page - 1
+        }
+    }
 
     fun next() { page++ }
 
@@ -80,12 +89,12 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
     if (page == 2) {
         val ex = scanExercise
         if (ex == null) {
-            LaunchedEffect(Unit) { delay(300); if (scanExercise == null) page = 3 }
+            LaunchedEffect(Unit) { delay(300); if (scanExercise == null) page = if (stutter) 3 else 6 }
             Box(Modifier.fillMaxSize().background(BgPage))
         } else {
             VideoScanScreen(
                 exercise = ex,
-                onFinish = { page = 3 },
+                onFinish = { page = if (stutter) 3 else 5 },
                 maxSeconds = 120,
                 heading = "TU VOZ HOY",
                 instruction = "Hasta 2 minutos. Habla normal, sin esforzarte:",
@@ -148,14 +157,20 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Spacer(Modifier.height(20.dp))
                         Title("Hola, soy Seri")
                         Spacer(Modifier.height(8.dp))
-                        Sub("Voy a conocerte para armar tu plan. Son unos 5 minutos y se hace una sola vez.")
+                        Sub("Entrena tu voz conmigo. Primero te conozco un poco: es una sola vez.")
                     }
                     1 -> {
                         Seri(SeriPose.PIENSA, size = 130.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("¿Para qué quieres entrenar tu voz?", 24)
-                        Spacer(Modifier.height(14.dp))
+                        Sub("Elige una. Puedes cambiarla después.", 13)
+                        Spacer(Modifier.height(12.dp))
                         Welcome.GOALS.forEach { g ->
-                            GoalOption(g, a.goal == g) { view.hapticTick(); a = a.copy(goal = g) }
+                            GoalOption(g, Welcome.GOAL_HINTS[g], a.goal == g) {
+                                view.hapticTick()
+                                // Si no es tartamudez, se borran respuestas viejas de esas preguntas
+                                a = if (Welcome.isStutterGoal(g)) a.copy(goal = g)
+                                else a.copy(goal = g, hardWhen = emptySet(), easyWhen = emptySet(), blocks = emptySet(), impact = 5, anxiety = 5)
+                            }
                         }
                     }
                     3 -> {
@@ -196,14 +211,16 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         }
                         val voice = entry?.metrics
                         Seri(SeriPose.HOLA, size = 100.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                        Title("Esto fue lo que noté", 22)
+                        Title(if (stutter) "Esto fue lo que noté" else "Así suena tu voz hoy", 22)
                         Spacer(Modifier.height(12.dp))
-                        LevelCard(Welcome.level(a, voice), Welcome.levelPosition(a, voice))
-                        Text(
-                            "Sale de tus respuestas (afectación ${a.impact}/10, ansiedad ${a.anxiety}/10)" +
-                                if (voice != null && voice.usable) " y de lo medido en tu video." else ".",
-                            color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
-                        )
+                        if (stutter) {
+                            LevelCard(Welcome.level(a, voice), Welcome.levelPosition(a, voice))
+                            Text(
+                                "Sale de tus respuestas (afectación ${a.impact}/10, ansiedad ${a.anxiety}/10)" +
+                                    if (voice != null && voice.usable) " y de lo medido en tu video." else ".",
+                                color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
                         Spacer(Modifier.height(12.dp))
                         if (voice == null) {
                             Text("Midiendo tu voz…", color = BlueAccent, fontSize = 13.sp)
@@ -223,8 +240,8 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "Tu video quedó guardado como punto de partida para ver cuánto mejoras en la Evaluación del mes. " +
-                                "Esto es una estimación con tus respuestas, no un diagnóstico: lo ideal es validarlo con un logopeda.",
+                            "Tu video quedó guardado como punto de partida para ver cuánto mejoras en la Evaluación del mes." +
+                                if (stutter) " Esto es una estimación con tus respuestas, no un diagnóstico: lo ideal es validarlo con un logopeda." else "",
                             color = TextSecondary, fontSize = 12.sp
                         )
                     }
@@ -475,7 +492,7 @@ private fun Sub(text: String, size: Int = 16) =
     Text(text, color = TextSecondary, fontSize = size.sp, textAlign = TextAlign.Center)
 
 @Composable
-private fun GoalOption(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun GoalOption(text: String, hint: String?, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -485,7 +502,10 @@ private fun GoalOption(text: String, selected: Boolean, onClick: () -> Unit) {
             .clickable { onClick() }
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
-        Text(text, color = if (selected) BlueAccent else TextPrimary, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        Column {
+            Text(text, color = if (selected) BlueAccent else TextPrimary, fontSize = 16.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+            if (hint != null) Text(hint, color = TextSecondary, fontSize = 12.sp)
+        }
     }
 }
 

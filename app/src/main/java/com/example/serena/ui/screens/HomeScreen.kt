@@ -140,6 +140,7 @@ fun HomeScreen(
         if (goal != null) {
             Spacer(modifier = Modifier.height(4.dp))
             Text("Tu meta: $goal", color = TextSecondary, fontSize = 13.sp)
+            Welcome.homeLine(goal)?.let { Text(it, color = BlueAccent.copy(alpha = 0.8f), fontSize = 13.sp) }
         }
         Spacer(modifier = Modifier.height(24.dp))
 

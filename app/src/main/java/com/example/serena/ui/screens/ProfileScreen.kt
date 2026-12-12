@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
@@ -71,7 +72,8 @@ fun ProfileScreen(
     onChangePassword: () -> Unit,
     onUserUpdated: (UserEntity) -> Unit,
     onLogout: () -> Unit,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    onRepeatWelcome: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
@@ -313,6 +315,10 @@ fun ProfileScreen(
             ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
             RowSpacer()
             ActionRow(Icons.Filled.Lock, "Cambiar contraseña", "Actualiza tu clave de acceso") { onChangePassword() }
+            if (onRepeatWelcome != null) {
+                RowSpacer()
+                ActionRow(Icons.Filled.Replay, "Ver la bienvenida otra vez", "Cambia tu meta y rehaz tu plan con Seri") { onRepeatWelcome() }
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
