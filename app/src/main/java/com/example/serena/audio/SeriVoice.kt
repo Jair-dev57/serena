@@ -15,8 +15,10 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * La voz de Seri: usa la voz en español que ya trae el teléfono (gratis y sin internet).
- * Más adelante se puede cambiar por una voz de mejor calidad sin tocar las pantallas.
+ * La voz de Seri. Si en Configuración > Voz de Seri elegiste una voz de Kokoro (Dora, Alex o Santa)
+ * y el servidor de tu PC la tiene, Seri habla con esa voz natural ([KokoroVoice]).
+ * Si no hay servidor, usa la voz en español que ya trae el teléfono (gratis y sin internet).
+ * Las pantallas no notan la diferencia: siguen llamando speak / say / stop.
  *
  * También calcula cómo debe moverse la boca de Seri según lo que dice:
  * cada sílaba abre la boca según su vocal (a muy abierta, i y u poco), entre sílabas y entre
@@ -53,6 +55,18 @@ class SeriVoice(context: Context) {
     private var targetWide = 0.5f
     private var loopOn = false
 
+    // ---- Kokoro (audio del servidor) ----
+    @Volatile private var gen = 0                 // cambia con cada frase nueva o stop(): descarta audio viejo
+    private var player: android.media.MediaPlayer? = null
+    private var env: FloatArray? = null           // fuerza de la voz cada 20 ms: abre la boca
+    private var audioBase = 0L
+    private var timeScale = 1f                    // ajusta el ritmo de sílabas calculado al audio real
+    private var parts: List<String> = emptyList()
+    private var clips = arrayOfNulls<KokoroVoice.Clip>(0)
+    private var failedFrom = -1
+    private var nextPart = 0
+    private var playingPart = false
+
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         if (status == TextToSpeech.SUCCESS) {
             val t = tts
@@ -78,7 +92,7 @@ class SeriVoice(context: Context) {
                 }
             })
             ready = true
-            pending?.let { speak(it, pendingDone) }
+            pending?.let { speakPhone(it, pendingDone) }
             pending = null
             pendingDone = null
         } else {
@@ -158,7 +172,10 @@ class SeriVoice(context: Context) {
     }
 
     private fun tickMouth() {
-        val now = SystemClock.uptimeMillis()
+        val p = player
+        val pos = if (p != null) runCatching { p.currentPosition.toLong() }.getOrDefault(0L) else 0L
+        // Con Kokoro el reloj es el audio: así la boca no se adelanta ni se atrasa
+        val now = if (p != null) audioBase + (pos * timeScale).toLong() else SystemClock.uptimeMillis()
         var target = 0f
         var wd = targetWide
         if (words.isNotEmpty() && wordIdx < words.size) {
@@ -180,6 +197,11 @@ class SeriVoice(context: Context) {
                 target = w.sylls[si] * (0.25f + 0.75f * env)
                 wd = w.wides[si]
             }
+        }
+        val e = env
+        if (p != null && e != null) {
+            // la boca abre según lo fuerte que suena la voz real en este momento
+            target = e.getOrElse((pos / KokoroVoice.FRAME_MS).toInt()) { 0f }
         }
         targetMouth = target
         targetWide = wd
@@ -216,6 +238,14 @@ class SeriVoice(context: Context) {
     /** Dice el texto; [done] se llama (en el hilo principal) cuando Seri termina de hablar. */
     fun speak(raw: String, done: (() -> Unit)? = null) {
         val text = forSpeech(raw)
+        gen++
+        stopPlayer()
+        if (KokoroVoice.enabled(appContext)) speakKokoro(gen, text, done)
+        else speakPhone(text, done)
+    }
+
+    /** Con la voz del teléfono (Google u otro motor que tenga). */
+    private fun speakPhone(text: String, done: (() -> Unit)?) {
         if (!ready) { pending = text; pendingDone = done; return }
         onDone = done
         words = buildWords(text)
@@ -223,6 +253,104 @@ class SeriVoice(context: Context) {
         wordT0 = SystemClock.uptimeMillis()
         rangeSeen = false
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "seri")
+    }
+
+    /**
+     * Con Kokoro: pide las frases al servidor una tras otra y las va diciendo.
+     * Si alguna no llega (servidor apagado), lo que falta lo dice la voz del teléfono.
+     */
+    private fun speakKokoro(my: Int, text: String, done: (() -> Unit)?) {
+        if (ready) tts.stop()
+        onDone = done
+        parts = KokoroVoice.chunks(text)
+        clips = arrayOfNulls(parts.size)
+        failedFrom = -1
+        nextPart = 0
+        playingPart = false
+        val speed = rate
+        val list = parts
+        Thread {
+            for (i in list.indices) {
+                if (gen != my) return@Thread
+                val clip = KokoroVoice.fetch(appContext, list[i], speed)
+                main.post {
+                    if (gen != my) return@post
+                    if (clip == null) failedFrom = i else clips[i] = clip
+                    advance(my)
+                }
+                if (clip == null) return@Thread
+            }
+        }.start()
+    }
+
+    /** Dice la siguiente frase si ya llegó; si falló, pasa a la voz del teléfono. */
+    private fun advance(my: Int) {
+        if (gen != my || playingPart) return
+        if (nextPart >= parts.size) { fire(); return }
+        val clip = clips[nextPart]
+        if (clip != null) { playClip(my, clip, parts[nextPart]); return }
+        if (failedFrom == nextPart) {
+            val rest = parts.drop(nextPart).joinToString(" ")
+            val cb = onDone
+            onDone = null
+            endMouth()
+            speakPhone(rest, cb)
+        }
+        // si no, todavía está llegando: se espera
+    }
+
+    private fun playClip(my: Int, clip: KokoroVoice.Clip, part: String) {
+        val mp = android.media.MediaPlayer()
+        val ok = runCatching {
+            mp.setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            mp.setDataSource(clip.file.absolutePath)
+            mp.prepare()
+        }.isSuccess
+        if (!ok) {
+            mp.release()
+            clip.file.delete()
+            failedFrom = nextPart
+            clips[nextPart] = null
+            advance(my)
+            return
+        }
+        val onEnd = {
+            if (gen == my && player === mp) {
+                stopPlayer()
+                playingPart = false
+                nextPart++
+                advance(my)
+            }
+        }
+        mp.setOnCompletionListener { onEnd() }
+        mp.setOnErrorListener { _, _, _ -> onEnd(); true }
+        words = buildWords(part)
+        val estimated = words.sumOf { it.ms + it.pauseMs }.coerceAtLeast(1L)
+        timeScale = estimated.toFloat() / clip.durationMs.coerceAtLeast(1L)
+        env = clip.envelope
+        player = mp
+        playingPart = true
+        wordIdx = 0
+        rangeSeen = false
+        audioBase = SystemClock.uptimeMillis()
+        wordT0 = audioBase
+        mp.start()
+        speaking = true
+        startLoop()
+    }
+
+    private fun stopPlayer() {
+        val mp = player ?: return
+        player = null
+        env = null
+        playingPart = false
+        runCatching { mp.stop() }
+        mp.release()
     }
 
     /**
@@ -246,9 +374,21 @@ class SeriVoice(context: Context) {
         if (ready) tts.setSpeechRate(rate)
     }
 
-    fun stop() { onDone = null; tts.stop(); main.post { endMouth() } }
+    fun stop() {
+        gen++
+        onDone = null
+        onMain { stopPlayer(); endMouth() }
+        tts.stop()
+    }
+
+    /** En el hilo principal: ya mismo si estamos en él (para no apagar una frase que empiece justo después). */
+    private fun onMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
+    }
 
     fun shutdown() {
+        gen++
+        onMain { stopPlayer() }
         tts.stop()
         tts.shutdown()
         endMouth()

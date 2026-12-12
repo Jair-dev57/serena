@@ -10,6 +10,8 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
+import io.ktor.server.response.respondBytes
+import io.ktor.http.ContentType
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.http.HttpStatusCode
@@ -121,6 +123,19 @@ fun Application.serena(
             else call.respond(q)
         }
 
+        // Voz de Seri: devuelve el audio (WAV) hecho con Kokoro en tu PC.
+        // Si Kokoro no está encendido responde 503 y la app usa la voz del teléfono.
+        post("/api/voz") {
+            val pedido = runCatching { call.receive<PedidoDeVoz>() }.getOrNull()
+            if (pedido == null || pedido.texto.isBlank()) {
+                call.respond(HttpStatusCode.BadRequest, "Falta el texto")
+                return@post
+            }
+            val audio = withContext(Dispatchers.IO) { Voz.hablar(pedido) }
+            if (audio == null) call.respond(HttpStatusCode.ServiceUnavailable, "Kokoro no está encendido")
+            else call.respondBytes(audio, ContentType("audio", "wav"))
+        }
+
         // Para ver tus niveles en el navegador
         get("/api/niveles") {
             call.respond(Niveles.conNivel.associateWith { almacen.nivel(it) })
@@ -130,5 +145,6 @@ fun Application.serena(
     // Escribe la sesion de hoy apenas enciende, asi el telefono no espera a Claude
     if (prepararAlEncender) {
         launch(Dispatchers.IO) { armador.sesionDeHoy() }
+        launch(Dispatchers.IO) { println(Voz.encender()) }
     }
 }

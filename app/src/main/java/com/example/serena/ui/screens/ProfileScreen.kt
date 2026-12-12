@@ -347,6 +347,48 @@ fun ProfileScreen(
             }
         }
 
+        SectionTitle("Voz de Seri")
+        SectionCard {
+            // Kokoro: voz natural hecha en el servidor de tu PC. Sin servidor, Seri usa la voz del teléfono.
+            var voiceChoice by remember { mutableStateOf(com.example.serena.audio.KokoroVoice.choice(context)) }
+            val sample = remember { com.example.serena.audio.SeriVoice(context) }
+            DisposableEffect(Unit) { onDispose { sample.shutdown() } }
+            val options = com.example.serena.audio.KokoroVoice.VOICES.map { it.first to it.second } +
+                (com.example.serena.audio.KokoroVoice.PHONE to "Teléfono")
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (code, label) ->
+                    val on = code == voiceChoice
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .background(if (on) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
+                            .clickable {
+                                voiceChoice = code
+                                com.example.serena.audio.KokoroVoice.setChoice(context, code)
+                                sample.speak("Hola, soy Seri. Así sueno con esta voz.")
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = if (on) BgPage else TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                if (voiceChoice == com.example.serena.audio.KokoroVoice.PHONE) "La voz que trae tu teléfono. Funciona sin servidor."
+                else "Voz natural (Kokoro). Necesita el servidor de tu PC encendido; si no está, Seri usa la voz del teléfono. Las frases ya escuchadas quedan guardadas.",
+                color = TextSecondary, fontSize = 11.sp
+            )
+            Text(
+                "Escuchar a Seri",
+                color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clickable { sample.speak("Buenos días, Jair. Hoy toca respirar y leer. Vamos con calma.") }
+                    .padding(top = 8.dp, bottom = 4.dp)
+            )
+        }
+
         SectionTitle("Practicar con presión")
         SectionCard {
             // Opcional: sirve para practicar como en la vida real, donde hay ruido y apuro

@@ -36,6 +36,18 @@ cd server
 La primera vez tarda unos minutos porque descarga librerías. Cuando veas
 `Responding at http://0.0.0.0:8080` ya está encendido. Para apagarlo: Ctrl+C.
 
+## Voz de Seri con Kokoro (opcional, una sola vez)
+
+Seri puede hablar con una voz natural (Kokoro, gratis, corre en tu PC sin internet):
+
+```bash
+cd server/voz
+bash instalar.sh      # crea .venv y baja la voz (~120 MB); si pide python3-venv: sudo apt install python3-venv
+```
+
+Después, `./gradlew run` la enciende solo (verás "Voz de Seri lista"). Usa ~400 MB de RAM.
+En la app: Configuración > Voz de Seri (Dora, Alex, Santa o Teléfono). Sin servidor, Seri usa la voz del teléfono.
+
 ## Probarlo
 
 En el navegador del computador:
