@@ -97,7 +97,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                 onFinish = { page = if (stutter) 3 else 5 },
                 maxSeconds = 120,
                 heading = "TU VOZ HOY",
-                instruction = "Hasta 2 minutos. Habla normal, sin esforzarte:",
+                instruction = "Habla normal, hasta 2 min:",
                 prompt = Welcome.VIDEO_TEXT,
                 kind = com.example.serena.data.voice.VoiceStore.KIND_LIBRE
             )
@@ -161,7 +161,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                     }
                     1 -> {
                         Seri(SeriPose.PIENSA, size = 130.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                        Title("¿Para qué quieres entrenar tu voz?", 24)
+                        Title("¿Para qué entrenas tu voz?", 24)
                         Spacer(Modifier.height(12.dp))
                         Welcome.GOALS.forEach { g ->
                             GoalOption(g, null, a.goal == g) {
@@ -174,7 +174,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                     }
                     3 -> {
                         Seri(SeriPose.PIENSA, size = 100.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                        Title("¿Cuándo sientes que tartamudeas más?", 22)
+                        Title("¿Cuándo te trabas más?", 22)
                         Spacer(Modifier.height(10.dp))
                         Chips(Welcome.HARD, a.hardWhen) { a = a.copy(hardWhen = a.hardWhen.toggle(it)) }
                         Spacer(Modifier.height(16.dp))
@@ -184,13 +184,13 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                     }
                     4 -> {
                         Seri(SeriPose.QUIETO, size = 100.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
-                        Title("Cuando se bloquea, ¿qué pasa?", 22)
+                        Title("¿Qué pasa al trabarte?", 22)
                         Spacer(Modifier.height(10.dp))
                         Chips(Welcome.BLOCKS, a.blocks) { a = a.copy(blocks = a.blocks.toggle(it)) }
                         Spacer(Modifier.height(16.dp))
-                        Scale("¿Qué tanto te afecta en tu día?", a.impact) { view.hapticTick(); a = a.copy(impact = it) }
+                        Scale("¿Cuánto te afecta?", a.impact) { view.hapticTick(); a = a.copy(impact = it) }
                         Spacer(Modifier.height(12.dp))
-                        Scale("¿Cuánta ansiedad sientes al hablar?", a.anxiety) { view.hapticTick(); a = a.copy(anxiety = it) }
+                        Scale("¿Cuánta ansiedad sientes?", a.anxiety) { view.hapticTick(); a = a.copy(anxiety = it) }
                     }
                     5 -> {
                         // La medición del video tarda unos segundos: se busca hasta que esté lista
@@ -225,17 +225,6 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Welcome.observations(a, voice).take(2).forEach {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                Text("●  ", color = BlueAccent, fontSize = 12.sp)
-                                Text(it, color = TextPrimary, fontSize = 14.sp)
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            if (stutter) "Es una estimación, no un diagnóstico." else "Tu video queda como punto de partida.",
-                            color = TextSecondary, fontSize = 12.sp
-                        )
                     }
                     6 -> {
                         Seri(SeriPose.SUAVE, size = 120.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
@@ -260,7 +249,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         }
                     }
                     7 -> {
-                        Title("Tu plan de 12 semanas", 24)
+                        Title("Tu plan", 24)
                         Sub("${Welcome.minutesFor(a)} min al día · ${Welcome.daysFor(a)} días por semana", 14)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -326,12 +315,7 @@ private fun AgreementPage(userName: String, a: OnboardingAnswers, onSigned: () -
             Text("Yo, $userName, me comprometo a:", color = TextPrimary, fontSize = 15.sp)
             Spacer(Modifier.height(6.dp))
             Text("• Practicar ${Welcome.minutesFor(a)} minutos, ${Welcome.daysFor(a)} días a la semana.", color = TextPrimary, fontSize = 14.sp)
-            Text("• Ser paciente conmigo en los días difíciles.", color = TextPrimary, fontSize = 14.sp)
-            Text("• Volver a practicar si me salto un día.", color = TextPrimary, fontSize = 14.sp)
-            if (a.goal != null) {
-                Spacer(Modifier.height(6.dp))
-                Text("Mi meta: ${a.goal}", color = TextSecondary, fontSize = 12.sp)
-            }
+            Text("• Ser paciente conmigo.", color = TextPrimary, fontSize = 14.sp)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -377,8 +361,6 @@ private fun AgreementPage(userName: String, a: OnboardingAnswers, onSigned: () -
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Text("Se guarda solo en tu teléfono.", color = TextSecondary, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
         Box(
             modifier = Modifier

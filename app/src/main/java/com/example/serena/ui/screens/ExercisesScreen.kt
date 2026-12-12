@@ -144,9 +144,6 @@ fun ExercisesScreen(
             // Debajo de los ejercicios: situaciones para ensayar y el diario
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    // Calentamiento y Misión de hoy vivían en Inicio: ahora están aquí para que Inicio quede limpio
-                    LinkCard("Calentamiento", "3 min antes de hablar", onOpenWarmup)
-                    DailyMission()
                     LinkCard("Situaciones", "Ensaya antes de vivirlo", onOpenSituations)
                     LinkCard("Mi diario", "Cómo te sientes y tus palabras difíciles", onOpenJournal)
                 }

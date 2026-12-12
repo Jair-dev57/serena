@@ -102,6 +102,7 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgPage)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -127,11 +128,8 @@ fun HomeScreen(
             fontSize = 34.sp
         )
 
-        // Seri y su globo ocupan el centro de la pantalla
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
+        Spacer(modifier = Modifier.height(20.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
             val noServer = dailySession == null && serverUrl.isBlank()
             Box(
                 modifier = Modifier
@@ -207,6 +205,24 @@ fun HomeScreen(
                 fontWeight = FontWeight.ExtraBold
             )
         }
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // Calentamiento y Misión de hoy: se quedan en Inicio porque se usan cada día
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BgCard, RoundedCornerShape(20.dp))
+                .clickable { onOpenWarmup() }
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Seri(SeriPose.RESPIRA, size = 52.dp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text("Calentamiento · 3 min", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        DailyMission()
         Spacer(modifier = Modifier.height(8.dp))
     }
 }

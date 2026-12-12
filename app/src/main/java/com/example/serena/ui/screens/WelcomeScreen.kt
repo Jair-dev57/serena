@@ -63,7 +63,7 @@ object Welcome {
         "Repito sonidos: pa-pa-papá", "Alargo: mmmmamá", "Me quedo trabado sin sonido",
         "Cambio palabras", "Evito hablar"
     )
-    const val VIDEO_TEXT = "Cuéntame de ti: di tu nombre y a qué te dedicas, qué hiciste ayer y qué te gustaría poder decir sin miedo. Habla normal, sin esforzarte."
+    const val VIDEO_TEXT = "Di tu nombre, qué hiciste ayer y qué te gustaría decir sin miedo."
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
