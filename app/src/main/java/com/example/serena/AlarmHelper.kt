@@ -47,7 +47,8 @@ object AlarmHelper {
     suspend fun rescheduleAll(context: Context) {
         val prefs = AppDatabase.getInstance(context).userPreferencesDao().get()
         if (prefs?.remindersEnabled != false) ReminderScheduler.scheduleNext(context)
-        if (prefs?.dailyTipsEnabled != false) TipScheduler.scheduleNext(context)
+        // El consejo del día ahora viene dentro del aviso de la mañana (Misión de hoy)
+        TipScheduler.cancel(context)
         MissionReminder.scheduleNext(context)
     }
 }
