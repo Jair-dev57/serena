@@ -73,7 +73,9 @@ fun ProfileScreen(
     onUserUpdated: (UserEntity) -> Unit,
     onLogout: () -> Unit,
     onBack: (() -> Unit)? = null,
-    onRepeatWelcome: (() -> Unit)? = null
+    onRepeatWelcome: (() -> Unit)? = null,
+    serverUrl: String = "",
+    onChangeServer: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
@@ -307,6 +309,25 @@ fun ProfileScreen(
         SectionCard {
             ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", !prefs.darkModeEnabled) {
                 onDarkModeToggle(!it)
+            }
+        }
+
+        if (onChangeServer != null) {
+            var showServerDialog by remember { mutableStateOf(false) }
+            if (showServerDialog) {
+                ServerDialog(
+                    current = serverUrl,
+                    onDismiss = { showServerDialog = false },
+                    onSave = { showServerDialog = false; onChangeServer(it) }
+                )
+            }
+            SectionTitle("Servidor")
+            SectionCard {
+                ActionRow(
+                    Icons.Filled.Edit,
+                    "Dirección del servidor",
+                    if (serverUrl.isBlank()) "Sin configurar" else serverUrl.removePrefix("http://")
+                ) { showServerDialog = true }
             }
         }
 

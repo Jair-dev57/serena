@@ -96,29 +96,26 @@ fun HomeScreen(
     }
     val firstName = user.firstName.trim().substringBefore(" ")
 
-    // Diseño "Calma con Seri": poco texto, un solo botón grande y Seri que te invita.
+    // Diseño "Calma con Seri": solo saludo, Seri, su globo y un botón. Nada más.
+    var showStage by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgPage)
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(today, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Icon(
-                androidx.compose.material.icons.Icons.Filled.LocalFireDepartment,
-                contentDescription = "Racha",
-                tint = OrangeStreak,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                if (streakDays == 1) "1 día" else "$streakDays días",
-                color = OrangeStreak,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
+            if (streakDays > 0) {
+                Icon(
+                    Icons.Filled.LocalFireDepartment,
+                    contentDescription = "Racha",
+                    tint = OrangeStreak,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("$streakDays", color = OrangeStreak, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
@@ -129,83 +126,68 @@ fun HomeScreen(
             color = TextPrimary,
             fontSize = 34.sp
         )
-        // Tema de la semana: Claude escribe todas las frases alrededor de el
-        val theme = dailySession?.weeklyTheme.orEmpty()
-        if (theme.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text("Esta semana: $theme", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        }
-        // La meta que eligió en la bienvenida
-        val goal = Welcome.goal(androidx.compose.ui.platform.LocalContext.current)
-        if (goal != null) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("Tu meta: $goal", color = TextSecondary, fontSize = 13.sp)
-            Welcome.homeLine(goal)?.let { Text(it, color = BlueAccent.copy(alpha = 0.8f), fontSize = 13.sp) }
-        }
-        Spacer(modifier = Modifier.height(24.dp))
 
-        // Globo de Seri
-        Box(
-            modifier = Modifier
-                .align(Alignment.End)
-                .widthIn(max = 230.dp)
-                .background(BgCard, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 6.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+        // Seri y su globo ocupan el centro de la pantalla
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                when {
-                    dailySession == null && serverUrl.isBlank() -> "Configura el servidor y practicamos juntos."
-                    dailySession == null -> "Estoy preparando tu sesión..."
-                    // La frase del día la escribe Claude; si no hay, la de siempre
-                    dailySession.seriLine.isNotBlank() -> dailySession.seriLine
-                    else -> "¿${dailySession.totalMinutes} minutos conmigo?"
-                },
-                color = TextPrimary,
-                fontSize = 15.sp
-            )
-        }
-
-        // Seri dentro de un brillo suave
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(240.dp),
-            contentAlignment = Alignment.Center
-        ) {
+            val noServer = dailySession == null && serverUrl.isBlank()
             Box(
                 modifier = Modifier
-                    .size(240.dp)
-                    .background(
-                        Brush.radialGradient(listOf(BlueAccent.copy(alpha = 0.18f), BlueAccent.copy(alpha = 0.04f), Color.Transparent)),
-                        CircleShape
-                    )
-            )
-            Seri(SeriPose.ALARGA, size = 200.dp)
-        }
-        // Etapa de Seri: crece con los días que practicas este mes; se debilita o se duerme si no practicas
-        val stage = LocalSeriStage.current
-        val mood = LocalSeriMood.current
-        val monthDays = LocalSeriDays.current
-        val daysSince = LocalSeriDaysSince.current ?: 0
-        val next = stage.next
-        val (line1, line2) = when (mood) {
-            SeriMood.DORMIDO -> "Seri está dormido" to "Practica hoy para despertarlo"
-            SeriMood.DEBIL -> "Seri está débil" to "Llevas $daysSince días sin practicar. A los 10 se duerme."
-            SeriMood.NORMAL -> "${stage.label}  ·  $monthDays ${if (monthDays == 1) "día" else "días"} este mes" to
-                (if (next != null) (next.fromDays - monthDays).let { n -> "${if (n == 1) "Falta 1 día" else "Faltan $n días"} para la etapa ${next.label}" } else "¡Seri está al máximo este mes!")
-        }
-        Text(
-            line1,
-            color = if (mood == SeriMood.NORMAL) TextPrimary else OrangeStreak,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(line2, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.height(12.dp))
+                    .align(Alignment.End)
+                    .widthIn(max = 240.dp)
+                    .background(BgCard, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 6.dp))
+                    .clickable(enabled = noServer) { showServerDialog = true }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    when {
+                        noServer -> "Toca aquí para conectar el servidor."
+                        dailySession == null -> "Estoy preparando tu sesión..."
+                        // La frase del día la escribe Claude; si no hay, la de tu meta o la de siempre
+                        dailySession.seriLine.isNotBlank() -> dailySession.seriLine
+                        else -> Welcome.homeLine(Welcome.goal(androidx.compose.ui.platform.LocalContext.current))
+                            ?: "¿${dailySession.totalMinutes} minutos conmigo?"
+                    },
+                    color = TextPrimary,
+                    fontSize = 15.sp
+                )
+            }
 
-        // El único botón grande
+            // Seri dentro de un brillo suave. Al tocarlo te dice cómo va (sin presionar).
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { showStage = !showStage },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(250.dp)
+                        .background(
+                            Brush.radialGradient(listOf(BlueAccent.copy(alpha = 0.18f), BlueAccent.copy(alpha = 0.04f), Color.Transparent)),
+                            CircleShape
+                        )
+                )
+                Seri(SeriPose.ALARGA, size = 220.dp)
+            }
+            val stage = LocalSeriStage.current
+            val monthDays = LocalSeriDays.current
+            Text(
+                if (showStage) "${stage.label} · $monthDays ${if (monthDays == 1) "día" else "días"} este mes" else " ",
+                color = TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        // El único botón
         val ready = dailySession != null
         Row(
             modifier = Modifier
@@ -225,84 +207,13 @@ fun HomeScreen(
                 fontWeight = FontWeight.ExtraBold
             )
         }
-        if (dailySession != null) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                dailySession.steps.joinToString("  ·  ") { stepLabel(it.type) },
-                color = TextSecondary,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Calentamiento rápido, con Seri respirando
-        HorizontalDivider(color = BgCardIcon)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenWarmup() }
-                .padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Seri(SeriPose.RESPIRA, size = 60.dp)
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Antes de hablar", color = TextSecondary, fontSize = 12.sp)
-                Text("Calentamiento · 3 min", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
-        }
-        HorizontalDivider(color = BgCardIcon)
-
-        Spacer(modifier = Modifier.height(16.dp))
-        DailyMission()
-
-        // Servidor: pequeño, al final
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                when {
-                    serverUrl.isBlank() -> "Sin servidor configurado"
-                    sessionSource == SessionSource.SERVER && dailySession?.writtenBy == "claude" -> "Sesión escrita por Claude para tu nivel"
-                    sessionSource != null -> sessionSource.label
-                    else -> serverUrl
-                },
-                color = TextSecondary,
-                fontSize = 11.sp,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                if (serverUrl.isBlank()) "Configurar" else "Cambiar",
-                color = BlueAccent,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable { showServerDialog = true }.padding(4.dp)
-            )
-        }
+        Spacer(modifier = Modifier.height(8.dp))
     }
-}
-
-/** Nombre de una palabra para cada paso de la sesión: menos texto en Hoy. */
-private fun stepLabel(type: String) = when (type) {
-    "RESPIRACION" -> "Respirar"
-    "SILABAS_PROLONGADAS" -> "Alargar"
-    "PALABRAS_DIFICILES" -> "Palabras"
-    "FRASES_CORTAS" -> "Frases"
-    "LECTURA" -> "Leer"
-    "HABLA_ESPONTANEA" -> "Hablar"
-    "PENSAMIENTO_TCC" -> "Ensayar"
-    "LLAMADA_SIMULADA" -> "Llamada"
-    "AUTOEVALUACION" -> "¿Cómo te fue?"
-    else -> "Practicar"
 }
 
 /** Dialogo para escribir la direccion (IP) del computador donde corre el servidor. */
 @Composable
-private fun ServerDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+fun ServerDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(current.removePrefix("http://")) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -338,7 +249,7 @@ private val missions = listOf(
 
 /** Misión de la vida real del día y autorregistro: cómo te fue se guarda en el diario. */
 @Composable
-private fun DailyMission() {
+fun DailyMission() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("serena_mision", android.content.Context.MODE_PRIVATE) }
     val todayKey = remember { java.time.LocalDate.now().toString() }

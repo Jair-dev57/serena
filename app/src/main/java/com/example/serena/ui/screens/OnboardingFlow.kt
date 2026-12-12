@@ -157,15 +157,14 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Spacer(Modifier.height(20.dp))
                         Title("Hola, soy Seri")
                         Spacer(Modifier.height(8.dp))
-                        Sub("Entrena tu voz conmigo. Primero te conozco un poco: es una sola vez.")
+                        Sub("Entrena tu voz conmigo.")
                     }
                     1 -> {
                         Seri(SeriPose.PIENSA, size = 130.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("¿Para qué quieres entrenar tu voz?", 24)
-                        Sub("Elige una. Puedes cambiarla después.", 13)
                         Spacer(Modifier.height(12.dp))
                         Welcome.GOALS.forEach { g ->
-                            GoalOption(g, Welcome.GOAL_HINTS[g], a.goal == g) {
+                            GoalOption(g, null, a.goal == g) {
                                 view.hapticTick()
                                 // Si no es tartamudez, se borran respuestas viejas de esas preguntas
                                 a = if (Welcome.isStutterGoal(g)) a.copy(goal = g)
@@ -176,7 +175,6 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                     3 -> {
                         Seri(SeriPose.PIENSA, size = 100.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("¿Cuándo sientes que tartamudeas más?", 22)
-                        Sub("Elige todas las que apliquen", 13)
                         Spacer(Modifier.height(10.dp))
                         Chips(Welcome.HARD, a.hardWhen) { a = a.copy(hardWhen = a.hardWhen.toggle(it)) }
                         Spacer(Modifier.height(16.dp))
@@ -215,11 +213,6 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Spacer(Modifier.height(12.dp))
                         if (stutter) {
                             LevelCard(Welcome.level(a, voice), Welcome.levelPosition(a, voice))
-                            Text(
-                                "Sale de tus respuestas (afectación ${a.impact}/10, ansiedad ${a.anxiety}/10)" +
-                                    if (voice != null && voice.usable) " y de lo medido en tu video." else ".",
-                                color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
-                            )
                         }
                         Spacer(Modifier.height(12.dp))
                         if (voice == null) {
@@ -232,7 +225,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Welcome.observations(a, voice).forEach {
+                        Welcome.observations(a, voice).take(2).forEach {
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                 Text("●  ", color = BlueAccent, fontSize = 12.sp)
                                 Text(it, color = TextPrimary, fontSize = 14.sp)
@@ -240,8 +233,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         }
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            "Tu video quedó guardado como punto de partida para ver cuánto mejoras en la Evaluación del mes." +
-                                if (stutter) " Esto es una estimación con tus respuestas, no un diagnóstico: lo ideal es validarlo con un logopeda." else "",
+                            if (stutter) "Es una estimación, no un diagnóstico." else "Tu video queda como punto de partida.",
                             color = TextSecondary, fontSize = 12.sp
                         )
                     }
@@ -249,11 +241,11 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Seri(SeriPose.SUAVE, size = 120.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("¿Cómo armamos tu plan?", 24)
                         Spacer(Modifier.height(14.dp))
-                        PlanOption("Plan de Seri", "Seri arma tu plan con lo que me contaste y lo ajusta según cómo te va.", a.aiPlan, "RECOMENDADO") {
+                        PlanOption("Plan de Seri", "Seri lo arma y lo ajusta.", a.aiPlan, "RECOMENDADO") {
                             view.hapticTick(); a = a.copy(aiPlan = true)
                         }
                         Spacer(Modifier.height(8.dp))
-                        PlanOption("Personalizado", "Tú eliges cuántos minutos y cuántos días.", !a.aiPlan, null) {
+                        PlanOption("Personalizado", "Tú eliges minutos y días.", !a.aiPlan, null) {
                             view.hapticTick(); a = a.copy(aiPlan = false)
                         }
                         if (!a.aiPlan) {
@@ -276,10 +268,6 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                             Phase("Sem 4-7", "Habla suave", BlueAccent, Modifier.weight(1f))
                             Phase("Sem 8-12", "Situaciones", SeriDorado, Modifier.weight(1f))
                         }
-                        Spacer(Modifier.height(10.dp))
-                        Welcome.weekRows(a).forEach { PlanRowView(it) }
-                        Spacer(Modifier.height(8.dp))
-                        Text("El resto de días, descansa. Primero lo que más te cuesta.", color = TextSecondary, fontSize = 12.sp)
                     }
                     8 -> AgreementPage(userName, a) { view.hapticConfirm(); next() }
                     9 -> SealPage { view.hapticConfirm(); next() }
@@ -288,7 +276,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Spacer(Modifier.height(16.dp))
                         Title("¡Trato hecho!", 30)
                         Spacer(Modifier.height(8.dp))
-                        Sub("Tu plan empieza hoy. Yo estaré contigo cada día.")
+                        Sub("Tu plan empieza hoy.")
                     }
                 }
             }
@@ -416,7 +404,7 @@ private fun SealPage(onSealed: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Title("Pon tu huella para sellarlo", 24)
         Spacer(Modifier.height(8.dp))
-        Sub("Es tu promesa contigo. Mantén el dedo sobre la huella hasta que se llene.", 14)
+        Sub("Mantén el dedo hasta que se llene.", 14)
         Spacer(Modifier.height(24.dp))
         // Huella simulada: no usa el sensor del teléfono, así funciona en cualquier celular
         Box(

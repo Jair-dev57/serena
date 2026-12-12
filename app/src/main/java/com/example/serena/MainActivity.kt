@@ -494,11 +494,18 @@ class MainActivity : ComponentActivity() {
                                             open(Screen.Exercise(exercise, fresh))
                                         },
                                         onOpenSituations = { open(Screen.Situations) },
-                                        onOpenJournal = { open(Screen.Journal) }
+                                        onOpenJournal = { open(Screen.Journal) },
+                                        onOpenWarmup = { open(Screen.Warmup) }
                                     )
                                 }
                                 3 -> ProfileScreen(
                                     user = user,
+                                    serverUrl = serverUrl,
+                                    onChangeServer = { url ->
+                                        dailyRepo.serverUrl = url
+                                        serverUrl = dailyRepo.serverUrl
+                                        dailySession = null
+                                    },
                                     onRepeatWelcome = {
                                         com.example.serena.ui.screens.Welcome.reset(applicationContext)
                                         selectedTab = 0
