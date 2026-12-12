@@ -183,6 +183,13 @@ object Missions {
         return Result(up, lvl, leaves, adv)
     }
 
+    /** Elegir el nivel que quieras (hasta Difícil de una). Si la misión de hoy no está hecha, se elige otra de ese nivel. */
+    fun setLevel(c: Context, l: Int) {
+        val e = prefs(c).edit().putInt("nivel", l.coerceIn(0, MAX_LEVEL)).putInt("avance", 0)
+        if (status(c) != "hecha") e.remove("misionFecha")
+        e.apply()
+    }
+
     /** Bajar de nivel sin culpa. */
     fun levelDown(c: Context) {
         val l = level(c)

@@ -170,7 +170,7 @@ fun MissionCard(onStart: () -> Unit, onOpenPlant: () -> Unit) {
         // Arriba: título, nivel en puntitos y la planta de Seri (hojas)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Misión de hoy", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            if (status != "descanso") LevelDots(level, showName = false)
+            if (status != "descanso") Box(Modifier.clickable { onOpenPlant() }.padding(4.dp)) { LevelDots(level, showName = false) }
             Spacer(Modifier.width(10.dp))
             Row(
                 Modifier.clickable { onOpenPlant() }.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -707,18 +707,18 @@ fun SeriPlantScreen(onBack: () -> Unit) {
                 Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     .background(BgCard, RoundedCornerShape(16.dp))
                     .then(if (i == level) Modifier.border(1.dp, BlueAccent, RoundedCornerShape(16.dp)) else Modifier)
+                    .clickable(enabled = i != level) { Missions.setLevel(context, i); level = Missions.level(context) }
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row {
-                    Text("$name · ${Missions.THEMES[i]}", color = if (i > level) TextSecondary else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Text(when { i == level -> "Aquí estás"; i < level -> "Superado"; else -> "Próximo" }, color = if (i == level) BlueAccent else TextSecondary, fontSize = 12.sp)
+                    Text("$name · ${Missions.THEMES[i]}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(if (i == level) "Aquí estás" else "Elegir", color = if (i == level) BlueAccent else TextSecondary, fontSize = 12.sp)
                 }
                 Text(Missions.LEVEL_DESC[i], color = TextSecondary, fontSize = 13.sp)
                 if (i == level && level < Missions.MAX_LEVEL) Text("$progress de ${Missions.TO_LEVEL_UP} para subir", color = Gold, fontSize = 12.sp)
             }
         }
-        Text("Subes con 3 misiones de 6 o más, contadas a Seri. Bajas cuando quieras.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
-        if (level > 0) PillButton("Bajar a ${Missions.LEVELS[level - 1]}", Modifier.fillMaxWidth()) { Missions.levelDown(context); level = Missions.level(context) }
+        Text("Subes con 3 misiones de 6 o más, contadas a Seri. O toca el nivel que quieras, hasta Difícil de una.", color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
         Spacer(Modifier.height(20.dp))
     }
 }
