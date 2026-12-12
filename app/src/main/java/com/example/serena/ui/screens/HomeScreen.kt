@@ -218,19 +218,14 @@ fun HomeScreen(
                     Seri(if (seriStage.isEgg || seriMood != SeriMood.NORMAL) SeriPose.QUIETO else SeriPose.ALARGA, size = 220.dp)
                 }
             }
-            // Debajo de Seri, siempre: su etapa y cuánto falta para la siguiente (o su energía si está débil)
+            // Debajo de Seri, siempre: su etapa con cuánto falta (o su energía), y los ejercicios de hoy
             val next = seriStage.next
             val line1 = when {
-                seriDead -> "Seri murió"
+                seriDead -> "Seri murió · practica hoy para revivirlo"
                 seriMissed > 0 -> "${seriStage.label} · energía ${maxOf(5, 100 - seriMissed * 15)}%"
-                else -> "${seriStage.label} · $seriDays ${if (seriDays == 1) "día" else "días"} de práctica"
-            }
-            val line2 = when {
-                seriDead -> "Practica hoy para revivirlo"
-                seriMissed > 0 -> "Practica hoy para que recupere su energía"
-                next == null -> "¡Seri es Legendario! Próxima estrella en ${25 - (seriDays - 50) % 25} ${if (25 - (seriDays - 50) % 25 == 1) "día" else "días"}"
+                next == null -> (25 - (seriDays - 50) % 25).let { n -> "${seriStage.label} · $n ${if (n == 1) "día" else "días"} para otra estrella" }
                 else -> (next.fromDays - seriDays).let { n ->
-                    "${if (n == 1) "Falta 1 día" else "Faltan $n días"} para ${if (next == com.example.serena.ui.components.SeriStage.BROTE) "que nazca" else next.label}"
+                    "${seriStage.label} · ${if (n == 1) "falta 1 día" else "faltan $n días"} para ${if (next == com.example.serena.ui.components.SeriStage.BROTE) "nacer" else next.label}"
                 }
             }
             Text(
@@ -241,34 +236,13 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
-            Text(line2, color = TextSecondary, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            if (!seriDead && seriMissed == 0) {
-                // Barrita: cuánto llevas de esta etapa a la siguiente
-                val from = seriStage.fromDays
-                val to = next?.fromDays ?: (seriDays + 25 - (seriDays - 50) % 25)
-                val start = if (next == null) to - 25 else from
-                val frac = ((seriDays - start).toFloat() / (to - start)).coerceIn(0f, 1f)
-                Spacer(modifier = Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier.align(Alignment.CenterHorizontally).width(160.dp).height(5.dp)
-                        .background(BgCard, RoundedCornerShape(3.dp))
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxHeight().fillMaxWidth(frac)
-                            .background(if (next == null) com.example.serena.ui.components.SeriDorado else BlueAccent, RoundedCornerShape(3.dp))
-                    )
-                }
-            }
-            if (showStage) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    dailySession?.steps?.mapNotNull { shortStep(it.type) }?.distinct()?.take(4)?.joinToString(" · ")?.ifBlank { null }?.let { "Hoy: $it" } ?: " ",
-                    color = TextSecondary,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            Text(
+                dailySession?.steps?.mapNotNull { shortStep(it.type) }?.distinct()?.take(4)?.joinToString(" · ")?.ifBlank { null }?.let { "Hoy: $it" } ?: " ",
+                color = TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         // El único botón
