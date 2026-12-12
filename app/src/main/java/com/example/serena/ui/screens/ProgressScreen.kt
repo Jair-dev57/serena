@@ -51,7 +51,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
     val assessments = ProgressCalculator.getRecentAssessments(sessions)
 
     val achievements = listOf(
-        Achievement(Icons.Filled.WaterDrop, "3 dias seguidos", "Constancia inicial desbloqueada", streakDays >= 3),
+        Achievement(Icons.Filled.WaterDrop, "3 días de práctica", "Constancia inicial desbloqueada", streakDays >= 3),
         Achievement(Icons.Filled.Mic, "Primera conversacion", "Completaste tu primer ejercicio de habla", sessions.isNotEmpty()),
         Achievement(Icons.Filled.DarkMode, "10 sesiones totales", "Ya llevas 10 practicas en Serena", sessions.size >= 10),
         // Trofeo: meses en que Seri llegó a Súper Seri (20 días o más de práctica)
@@ -78,7 +78,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
                 Text("Tu progreso", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(
                     when {
-                        streakDays >= 3 -> "Llevas $streakDays días seguidos. Sigue así."
+                        streakDays >= 3 -> "Llevas $streakDays días de práctica. Sigue así."
                         sessions.isEmpty() -> "Aquí verás cómo avanzas."
                         else -> "Cada práctica suma."
                     },
@@ -93,7 +93,7 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
         Spacer(modifier = Modifier.height(16.dp))
 
         Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(streakDays.toString(), "DÍAS\nSEGUIDOS", Modifier.weight(1f))
+            StatCard(streakDays.toString(), "DÍAS DE\nPRÁCTICA", Modifier.weight(1f))
             StatCard(minutesThisWeek.toString(), "MINUTOS\nESTA SEMANA", Modifier.weight(1f))
             StatCard(
                 averageSeverity?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "-",

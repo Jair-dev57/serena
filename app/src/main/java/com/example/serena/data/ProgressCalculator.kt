@@ -14,20 +14,8 @@ object ProgressCalculator {
         return cal.timeInMillis
     }
 
-    fun getStreakDays(sessions: List<PracticeSessionEntity>): Int {
-        if (sessions.isEmpty()) return 0
-        val practicedDays = sessions.map { startOfDay(it.completedAt) }.toSet()
-
-        var streak = 0
-        var currentDay = startOfDay(System.currentTimeMillis())
-        val oneDayMillis = 24 * 60 * 60 * 1000L
-
-        while (practicedDays.contains(currentDay)) {
-            streak += 1
-            currentDay -= oneDayMillis
-        }
-        return streak
-    }
+    /** Un solo número para toda la app: los días de práctica de Seri (el fuego). Solo suben al terminar un ejercicio. */
+    fun getStreakDays(sessions: List<PracticeSessionEntity>): Int = seriGrowth(sessions).days
 
     fun getMinutesThisWeek(sessions: List<PracticeSessionEntity>): Int {
         val cal = Calendar.getInstance()
