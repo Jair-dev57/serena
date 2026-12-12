@@ -77,12 +77,14 @@ object LabelStore {
 
     /** Grabaciones de audio con tu marca (palabras o clips), la meta es llegar a unas 200. */
     fun audioCount(context: Context): Int {
+        // Lo que graban los ejercicios con voz (Hablar suave, Soltar bloqueo) + las palabras grabadas con tu marca
+        val own = context.filesDir.listFiles()?.count { it.isFile && (it.name.startsWith("serena_recording_") || it.name.startsWith("serena_pullout_")) } ?: 0
         val arr = load(context); var n = 0
         for (i in 0 until arr.length()) {
             val t = arr.getJSONObject(i).optString("type")
-            if (t.startsWith("PALABRA_") || t.startsWith("CLIP_")) n++
+            if (t.startsWith("PALABRA_")) n++
         }
-        return n
+        return own + n
     }
 
     fun count(context: Context): Int = load(context).length()

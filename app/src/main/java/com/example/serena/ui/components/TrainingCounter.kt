@@ -26,6 +26,6 @@ fun TrainingCounter(modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(BgCardIcon)) {
             Box(Modifier.fillMaxWidth((n / TRAINING_GOAL.toFloat()).coerceIn(0f, 1f)).height(6.dp).background(BlueAccent))
         }
-        Text("Se suman en Progreso, en \"Grabar mis palabras\".", color = TextSecondary, fontSize = 11.sp)
+        Text("Se suman solas cuando haces ejercicios con voz y al grabar tus palabras en Progreso.", color = TextSecondary, fontSize = 11.sp)
     }
 }
