@@ -307,14 +307,12 @@ fun ProfileScreen(
         }
 
         SectionTitle("Recordatorios")
-        // En la mañana: la Misión de hoy con el consejo del día (un solo aviso)
+        // Un solo bloque: aviso de la mañana, aviso de la noche y los días (los mismos para los dos)
         var missionOn by remember { mutableStateOf(com.example.serena.MissionReminder.enabled(context)) }
-        var missionDays by remember { mutableStateOf(com.example.serena.MissionReminder.days(context)) }
         val missionTime = remember(missionTimeTick) { com.example.serena.MissionReminder.hour(context) to com.example.serena.MissionReminder.minute(context) }
+        var days by remember { mutableStateOf(ReminderScheduler.days(context)) }
         SectionCard {
-            Text("En la mañana", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            ToggleRow(Icons.Filled.WbSunny, "Misión de hoy", "Con el consejo del día", missionOn) { on ->
+            ToggleRow(Icons.Filled.WbSunny, "Misión de hoy", "En la mañana, con el consejo del día", missionOn) { on ->
                 if (on) withNotificationPermission { missionOn = true; com.example.serena.MissionReminder.setEnabled(context, true) }
                 else { missionOn = false; com.example.serena.MissionReminder.setEnabled(context, false) }
             }
@@ -323,16 +321,14 @@ fun ProfileScreen(
                 ActionRow(Icons.Filled.Schedule, "Hora", ReminderScheduler.formatTime(missionTime.first, missionTime.second)) {
                     timePickerFor = "mission"
                 }
-                RowSpacer()
-                DaysRow(missionDays) { d -> missionDays = d; com.example.serena.MissionReminder.setDays(context, d) }
+                TryLink {
+                    withNotificationPermission {
+                        com.example.serena.MissionReminder.show(context, com.example.serena.data.Missions.current(context)?.text ?: "Así se verá tu misión de cada mañana.")
+                    }
+                }
             }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        // En la noche: solo si ese día no practicaste
-        SectionCard {
-            Text("En la noche", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(8.dp))
-            ToggleRow(Icons.Filled.Notifications, "Recordarme practicar", "Solo si ese día no practicaste", prefs.remindersEnabled) {
+            RowSpacer()
+            ToggleRow(Icons.Filled.Notifications, "Recordarme practicar", "En la noche, solo si no practicaste", prefs.remindersEnabled) {
                 onRemindersToggle(it)
             }
             if (prefs.remindersEnabled) {
@@ -340,22 +336,14 @@ fun ProfileScreen(
                 ActionRow(Icons.Filled.Schedule, "Hora", ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)) {
                     timePickerFor = "reminder"
                 }
-                RowSpacer()
-                var days by remember { mutableStateOf(ReminderScheduler.days(context)) }
-                DaysRow(days) { d ->
-                    days = d
-                    ReminderScheduler.setDays(context, d)
-                    scope.launch { ReminderScheduler.scheduleNext(context) }
-                }
+                TryLink { withNotificationPermission { com.example.serena.ReminderReceiver.showNow(context) } }
             }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        SectionCard {
-            ActionRow(Icons.Filled.Notifications, "Probar los avisos", "Te llegan ahora para ver cómo se ven") {
-                withNotificationPermission {
-                    com.example.serena.MissionReminder.show(context, com.example.serena.data.Missions.current(context)?.text ?: "Así se verá tu misión de cada mañana.")
-                    com.example.serena.ReminderReceiver.showNow(context)
-                }
+            RowSpacer()
+            DaysRow(days) { d ->
+                days = d
+                ReminderScheduler.setDays(context, d)
+                com.example.serena.MissionReminder.setDays(context, d)
+                scope.launch { ReminderScheduler.scheduleNext(context) }
             }
         }
 
@@ -624,10 +612,20 @@ private fun ActionRow(
 private fun memberSince(createdAt: Long): String =
     SimpleDateFormat("MMMM yyyy", Locale.forLanguageTag("es")).format(Date(createdAt))
 
-/** Días de la semana: toca para quitar o poner (Calendar: lunes=2 ... sábado=7, domingo=1). */
+/** "Probar este aviso": te llega ya mismo para ver cómo se ve. */
+@Composable
+private fun TryLink(onClick: () -> Unit) {
+    Text(
+        "Probar este aviso",
+        color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clickable { onClick() }.padding(start = 34.dp, top = 8.dp, bottom = 4.dp)
+    )
+}
+
+/** Días de la semana (para los dos avisos): toca para quitar o poner (Calendar: lunes=2 ... sábado=7, domingo=1). */
 @Composable
 private fun DaysRow(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
-    Text("Días", color = TextSecondary, fontSize = 12.sp)
+    Text("Días (para los dos avisos)", color = TextSecondary, fontSize = 12.sp)
     Spacer(modifier = Modifier.height(6.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(2 to "L", 3 to "M", 4 to "X", 5 to "J", 6 to "V", 7 to "S", 1 to "D").forEach { (day, label) ->
