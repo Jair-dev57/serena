@@ -18,14 +18,17 @@ const val TRAINING_GOAL = 200
 
 /** Cuántas grabaciones de tu voz llevas para entrenar el modelo (meta: 200). */
 @Composable
-fun TrainingCounter(modifier: Modifier = Modifier) {
+fun TrainingCounter(modifier: Modifier = Modifier, plain: Boolean = false) {
     val context = LocalContext.current
     val n = remember { LabelStore.audioCount(context) }
-    Column(modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(
+        modifier.fillMaxWidth().then(if (plain) Modifier else Modifier.background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp)),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Text("Grabaciones para entrenar: $n de $TRAINING_GOAL", color = TextPrimary, fontSize = 13.sp)
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(BgCardIcon)) {
             Box(Modifier.fillMaxWidth((n / TRAINING_GOAL.toFloat()).coerceIn(0f, 1f)).height(6.dp).background(BlueAccent))
         }
-        Text("Se suman solas cuando haces ejercicios con voz y al grabar tus palabras en el diario.", color = TextSecondary, fontSize = 11.sp)
+        if (!plain) Text("Se suman al grabar tus palabras y con los ejercicios de voz.", color = TextSecondary, fontSize = 11.sp)
     }
 }
