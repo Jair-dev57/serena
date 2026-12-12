@@ -14,12 +14,14 @@ import java.security.MessageDigest
 /**
  * Voz natural de Seri con ElevenLabs: el servidor de tu PC pide el audio y el teléfono lo reproduce.
  * - Las frases ya escuchadas se guardan en el teléfono: la segunda vez salen al instante, aun sin servidor.
- * - Si no se puede (sin servidor, sin clave o se acabó la cuota), devuelve null y Seri usa la voz del teléfono.
+ * - Si no se puede (sin servidor, sin clave o se acabó la cuota), devuelve null y Seri lo muestra escrito
+ *   (ya no hay voz del teléfono).
  *   Si fue por la cuota, [quotaOut] queda en true para avisarte.
  * Elegir la voz: Configuración > Voz de Seri.
  */
 object ElevenLabsVoice {
-    const val PHONE = "google"
+    /** Así se guardaba antes la "Voz del teléfono" (ya no existe: cuenta como la voz por defecto). */
+    private const val OLD_PHONE = "google"
     const val EL_PREFIX = "el:"
     /** La voz por defecto (la primera de tu cuenta de ElevenLabs, o la que fije el servidor). */
     const val AUTO = "auto"
@@ -39,17 +41,20 @@ object ElevenLabsVoice {
     /** true si la última vez el servidor dijo que se acabó la cuota del mes. */
     @Volatile var quotaOut = false
         private set
+    /** Por qué falló la última vez: "red" (sin servidor o sin wifi), "sin-clave", "cuota" o "error". */
+    @Volatile var lastProblem = "red"
+        private set
     /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
     @Volatile var quotaResetSec = 0L
         private set
-    /** true si la última frase no se pidió por el presupuesto del día (solo esa va con la voz del teléfono). */
+    /** true si la última frase no se pidió por el presupuesto del día (solo esa sale escrita). */
     val savedSkip: Boolean get() = skip.get() == true
     private val skip = ThreadLocal<Boolean>()
 
-    /** auto, el:<id> o google. Si quedó guardada una voz vieja de otra versión, cuenta como auto. */
+    /** auto o el:<id>. Si quedó guardada la voz del teléfono u otra voz vieja, cuenta como auto. */
     fun choice(context: Context): String {
         val v = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, AUTO) ?: AUTO
-        return if (v == PHONE || isEleven(v)) v else AUTO
+        return if (v != OLD_PHONE && isEleven(v)) v else AUTO
     }
 
     fun setChoice(context: Context, voice: String, elevenName: String? = null) {
@@ -65,7 +70,9 @@ object ElevenLabsVoice {
     fun elevenName(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_EL_NAME, "") ?: ""
 
-    fun enabled(context: Context) = choice(context) != PHONE
+    /** Siempre true: Seri ya no tiene otra voz que la de ElevenLabs. */
+    @Suppress("UNUSED_PARAMETER")
+    fun enabled(context: Context) = true
 
     /** Un trozo de audio listo: el archivo, la fuerza de la voz cada 20 ms (para la boca) y su duración. */
     class Clip(val file: File, val envelope: FloatArray, val durationMs: Long)
@@ -94,7 +101,6 @@ object ElevenLabsVoice {
      */
     fun fetch(context: Context, text: String, speed: Float, voiceOverride: String? = null, screen: String = "Otro"): Clip? {
         val voice = voiceOverride ?: choice(context)
-        if (voice == PHONE) return null
         skip.set(false)
         val file = fileFor(context, voice, text, speed)
         if (file.length() > 44) return runCatching { load(file) }.getOrNull()
@@ -120,7 +126,7 @@ object ElevenLabsVoice {
     /** true si la frase ya está guardada en el teléfono (sale al instante y no gasta nada). */
     fun isCached(context: Context, text: String, speed: Float): Boolean {
         val voice = choice(context)
-        return voice != PHONE && fileFor(context, voice, text, speed).length() > 44
+        return fileFor(context, voice, text, speed).length() > 44
     }
 
     private fun download(context: Context, voice: String, text: String, speed: Float, screen: String, file: File): Clip? {
@@ -139,10 +145,11 @@ object ElevenLabsVoice {
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             if (c.responseCode != 200) {
                 val aviso = c.getHeaderField("X-Voz-Aviso")
-                // "ahorro": hoy ya se gastó lo que toca por día; solo esta frase va con el teléfono (las guardadas siguen sonando)
+                // "ahorro": hoy ya se gastó lo que toca por día; solo esta frase sale escrita (las guardadas siguen sonando)
                 if (aviso == "ahorro") { skip.set(true); return null }
                 failedAt = SystemClock.elapsedRealtime()
                 quotaOut = aviso == "cuota"
+                lastProblem = aviso ?: "error"
                 retryMs = if (quotaOut) RETRY_QUOTA_MS else RETRY_MS
                 quotaResetSec = c.getHeaderField("X-Voz-Reinicio")?.toLongOrNull() ?: 0L
                 return null
@@ -156,7 +163,8 @@ object ElevenLabsVoice {
             prune(dir)
             load(file)
         } catch (e: Exception) {
-            // Un corte suelto del wifi no manda todo a la voz del teléfono: solo tras 2 fallos seguidos se espera 10 s
+            // Un corte suelto del wifi no deja a Seri muda: solo tras 2 fallos seguidos se espera 10 s
+            lastProblem = "red"
             if (++netFails >= 2) { failedAt = SystemClock.elapsedRealtime(); retryMs = RETRY_MS }
             null
         } finally {

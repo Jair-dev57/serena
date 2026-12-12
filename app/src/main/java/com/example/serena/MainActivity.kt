@@ -549,6 +549,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // Si Seri no puede hablar, lo que iba a decir sale escrito abajo, encima de cualquier pantalla
+                com.example.serena.ui.components.SeriCaption()
             }
             }
         }

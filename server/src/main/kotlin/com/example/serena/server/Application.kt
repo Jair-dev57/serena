@@ -134,7 +134,7 @@ fun Application.serena(
         }
 
         // Voz de Seri: devuelve el audio (WAV) hecho con ElevenLabs.
-        // Si no se puede responde 503 y la app usa la voz del teléfono. X-Voz-Aviso: "cuota" = se acabó la cuota del mes; "ahorro" = hoy ya se gastó lo que toca por día (solo esta frase va con el teléfono).
+        // Si no se puede responde 503 y la app muestra escrito lo que diría Seri (ya no hay voz del teléfono). X-Voz-Aviso: "cuota" = se acabó la cuota del mes; "ahorro" = hoy ya se gastó lo que toca por día en Conversar (solo esta frase sale escrita).
         post("/api/voz") {
             val pedido = runCatching { call.receive<PedidoDeVoz>() }.getOrNull()
             if (pedido == null || pedido.texto.isBlank()) {
@@ -172,7 +172,7 @@ fun Application.serena(
         launch(Dispatchers.IO) { armador.sesionDeHoy() }
         println(
             if (elevenLabs.activa) "Voz de Seri: ElevenLabs listo (clave encontrada)."
-            else "Voz de Seri: falta ELEVENLABS_API_KEY. Seri usa la voz del teléfono."
+            else "Voz de Seri: falta ELEVENLABS_API_KEY. Seri no podrá hablar (la app muestra el texto)."
         )
     }
 }

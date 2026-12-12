@@ -48,7 +48,7 @@ data class EstadoElevenLabs(
     val usados: Long = 0,
     /** Créditos del plan al mes (10.000 en el plan gratis). */
     val limite: Long = 0,
-    /** Hasta aquí gasta Serena; después usa la voz del teléfono y te avisa. */
+    /** Hasta aquí gasta Serena; después Seri muestra el texto escrito y te avisa. */
     val tope: Long = 0,
     /** Cuándo se reinicia la cuota (segundos desde 1970), 0 si no se sabe. */
     val reinicio: Long = 0,
@@ -141,7 +141,7 @@ class VozElevenLabs(
 
     /**
      * El audio WAV de [texto] con la voz [vozId] de tu cuenta.
-     * Devuelve null si no hay clave, se llegó al tope o ElevenLabs falló (entonces la app usa la voz del teléfono).
+     * Devuelve null si no hay clave, se llegó al tope o ElevenLabs falló (entonces la app muestra el texto escrito).
      */
     fun hablar(vozId: String, textoOriginal: String, velocidad: Double, pantalla: String = "Otro"): ByteArray? {
         if (clave == null || vozId.isBlank()) return null
@@ -159,7 +159,7 @@ class VozElevenLabs(
         if (enAhorro(pantalla)) return null
 
         if (!hayCuota(costo)) {
-            if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri usa la voz del teléfono hasta que se reinicie.")
+            if (!avisoTope) println("Voz de Seri: se llegó al tope de ElevenLabs de este mes. Seri muestra el texto escrito hasta que se reinicie.")
             avisoTope = true
             return null
         }
@@ -340,7 +340,7 @@ class VozElevenLabs(
             frasesGuardadas = guardadas,
             voces = voces,
             porDefecto = vozPorDefecto() ?: "",
-            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri usa la voz del teléfono hasta que se reinicie la cuota." else "" },
+            mensaje = mensaje.ifEmpty { if (usados >= tope()) "Se llegó al tope de este mes: Seri muestra el texto escrito hasta que se reinicie la cuota." else "" },
             gasto = gasto(),
             modelo = modelo,
             gastadoHoy = hoy.hoy,

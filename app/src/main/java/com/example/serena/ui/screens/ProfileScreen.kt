@@ -351,7 +351,7 @@ fun ProfileScreen(
         SectionTitle("Voz de Seri")
         SectionCard {
             // ElevenLabs: voz natural hecha en internet por el servidor de tu PC (con tope al mes).
-            // Si se acaba la cuota o no hay servidor, Seri usa la voz del teléfono (y te avisa si fue la cuota).
+            // Ya no hay voz del teléfono: si se acaba la cuota o no hay servidor, Seri muestra escrito lo que diría.
             val kv = com.example.serena.audio.ElevenLabsVoice
             var voiceChoice by remember { mutableStateOf(kv.choice(context)) }
             val sample = remember { com.example.serena.audio.SeriVoice(context, "Probar voces") }
@@ -407,7 +407,7 @@ fun ProfileScreen(
             } else if (st == null || !st.active) {
                 // Solo si algo falla: una línea corta
                 Text(
-                    if (st == null) "Sin conexión con el servidor. Seri usa la voz del teléfono." else "Falta la clave de ElevenLabs en el servidor.",
+                    if (st == null) "Sin conexión con el servidor. Seri no puede hablar: muestra escrito lo que diría." else "Falta la clave de ElevenLabs en el servidor.",
                     color = TextSecondary, fontSize = 12.sp
                 )
             } else {
@@ -434,7 +434,7 @@ fun ProfileScreen(
                         java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO")).format(java.util.Date(st.resetEpochSec * 1000))
                     else null
                     Text(
-                        "Se acabó la cuota del mes. Seri usa la voz del teléfono" + (if (reset != null) " hasta el $reset." else "."),
+                        "Se acabó la cuota del mes. Seri muestra escrito lo que diría" + (if (reset != null) " hasta el $reset." else "."),
                         color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
                     )
                 }
@@ -483,7 +483,6 @@ fun ProfileScreen(
                     VoiceRow(code, v.name, code == current, v.name)
                 }
             }
-            VoiceRow(kv.PHONE, "Voz del teléfono", voiceChoice == kv.PHONE)
         }
 
         SectionTitle("Practicar con presión")

@@ -17,7 +17,7 @@ data class PedidoDeVoz(
 
 /**
  * La voz de Seri: solo ElevenLabs.
- * Si no hay clave, se acabó la cuota o ElevenLabs falla, devuelve null y la app usa la voz del teléfono
+ * Si no hay clave, se acabó la cuota o ElevenLabs falla, devuelve null y la app muestra el texto escrito
  * (y te avisa si fue por la cuota).
  */
 object Voz {

@@ -4,8 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,10 +13,11 @@ import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * La voz de Seri. Con el servidor de tu PC encendido, Seri habla con la voz natural de ElevenLabs
- * elegida en Configuración > Voz de Seri ([ElevenLabsVoice]). Si se acaba la cuota del mes, te avisa
- * y usa la voz del teléfono.
- * Si no hay servidor, usa la voz en español que ya trae el teléfono (gratis y sin internet).
+ * La voz de Seri: SOLO la voz de ElevenLabs elegida en Configuración > Voz de Seri ([ElevenLabsVoice]).
+ * Ya no usa la voz del teléfono (Google): Jair pidió quitarla porque suena mal.
+ * Si la voz no se puede traer (servidor apagado, sin internet o sin cuota), Seri no habla con otra voz:
+ * lo que iba a decir sale escrito en pantalla ([caption], lo muestra SeriCaption) el tiempo que tardaría
+ * en decirlo, con un aviso corto una vez. Así el ejercicio sigue igual, con texto.
  * Las pantallas no notan la diferencia: siguen llamando speak / say / stop.
  *
  * También calcula cómo debe moverse la boca de Seri según lo que dice:
@@ -30,12 +29,10 @@ class SeriVoice(context: Context, screen: String = "Otro") {
     /** Qué pantalla habla: el servidor cuenta cuánta voz de ElevenLabs gasta cada una (Configuración > Voz de Seri). */
     var screen: String = screen
     private val appContext = context.applicationContext
+    private fun warnOnce(kind: String, text: String) { if (warned.add(kind)) warn(text) }
     private fun warn(text: String) = main.post { android.widget.Toast.makeText(appContext, text, android.widget.Toast.LENGTH_LONG).show() }
 
-    private var ready = false
     private var rate = 0.9f
-    private var pending: String? = null
-    private var pendingDone: (() -> Unit)? = null
     private var onDone: (() -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
 
@@ -67,45 +64,9 @@ class SeriVoice(context: Context, screen: String = "Otro") {
     private var parts: List<String> = emptyList()
     private var clips = arrayOfNulls<ElevenLabsVoice.Clip>(0)
     private var failedFrom = -1
-    private var phoneOnly = BooleanArray(0)        // frases que hoy van con la voz del teléfono (presupuesto del día)
+    private var textOnly = BooleanArray(0)         // frases que hoy van solo escritas (presupuesto del día de Conversar)
     private var nextPart = 0
     private var playingPart = false
-
-    private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
-        if (status == TextToSpeech.SUCCESS) {
-            val t = tts
-            val colombia = t.setLanguage(Locale("es", "CO"))
-            if (colombia == TextToSpeech.LANG_MISSING_DATA || colombia == TextToSpeech.LANG_NOT_SUPPORTED) {
-                val es = t.setLanguage(Locale("es"))
-                if (es == TextToSpeech.LANG_MISSING_DATA || es == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    warn("Tu teléfono no tiene voz en español. Ve a Ajustes > Texto a voz y descarga español.")
-                }
-            }
-            pickBestVoice(t)
-            // Un poco más lenta y cálida
-            t.setSpeechRate(rate)
-            t.setPitch(1.05f)
-            t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) { main.post { beginMouth() } }
-                override fun onDone(utteranceId: String?) { fire() }
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { fire() }
-                // Android 8+: avisa en qué parte del texto va la voz, palabra por palabra
-                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                    main.post { syncWord(start) }
-                }
-            })
-            ready = true
-            pending?.let { speakPhone(it, pendingDone) }
-            pending = null
-            pendingDone = null
-        } else {
-            warn("Seri no puede hablar: el teléfono no tiene motor de texto a voz (Ajustes > Texto a voz).")
-            // Para que la pantalla no se quede esperando, se da por terminado lo que iba a decir
-            pendingDone?.let { cb -> main.post { cb() } }
-            pendingDone = null
-        }
-    }
 
     private fun fire() {
         main.post { endMouth() }
@@ -169,12 +130,6 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         mouth = 0f
     }
 
-    private fun syncWord(charStart: Int) {
-        rangeSeen = true
-        val idx = words.indexOfFirst { it.start >= charStart }.let { if (it < 0) words.lastIndex else it }
-        if (idx >= 0) { wordIdx = idx; wordT0 = SystemClock.uptimeMillis() }
-    }
-
     private fun tickMouth() {
         val p = player
         val pos = if (p != null) runCatching { p.currentPosition.toLong() }.getOrDefault(0L) else 0L
@@ -215,30 +170,6 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         wide += (targetWide - wide) * 0.3f
     }
 
-    /**
-     * Elige la voz en español más natural que tenga el teléfono (sin cambiar de motor):
-     * primero las de Latinoamérica (Colombia, EE. UU. en español, México), las de mejor calidad
-     * y las que funcionan sin internet. Si algo falla, se queda con la que puso setLanguage.
-     */
-    private fun pickBestVoice(t: TextToSpeech) {
-        runCatching {
-            val voices = t.voices?.filter { v ->
-                v.locale.language == "es" &&
-                    !v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
-            }.orEmpty()
-            if (voices.isEmpty()) return
-            val countryRank = listOf("CO", "US", "MX", "419", "AR", "CL", "PE", "ES")
-            val best = voices.sortedWith(
-                compareBy<android.speech.tts.Voice>(
-                    { countryRank.indexOf(it.locale.country).let { i -> if (i < 0) countryRank.size else i } },
-                    { -it.quality },
-                    { if (it.isNetworkConnectionRequired) 1 else 0 }
-                )
-            ).first()
-            t.voice = best
-        }
-    }
-
     /** Si no es null, Seri habla con esta voz en vez de la elegida (para escuchar una voz sin elegirla). */
     var voiceOverride: String? = null
 
@@ -247,31 +178,33 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         val text = forSpeech(raw)
         gen++
         stopPlayer()
-        if (voiceOverride != null || ElevenLabsVoice.enabled(appContext)) speakEleven(gen, text, done)
-        else speakPhone(text, done)
+        speakEleven(gen, text, done)
     }
 
-    /** Con la voz del teléfono (Google u otro motor que tenga). */
-    private fun speakPhone(text: String, done: (() -> Unit)?) {
-        if (!ready) { pending = text; pendingDone = done; return }
-        onDone = done
-        words = buildWords(text)
-        wordIdx = 0
-        wordT0 = SystemClock.uptimeMillis()
-        rangeSeen = false
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "seri")
+    /**
+     * Cuando no hay voz: lo que Seri iba a decir sale escrito en pantalla el tiempo que tardaría en
+     * decirlo (así el ejercicio mantiene su ritmo) y luego sigue.
+     */
+    private fun showText(my: Int, text: String, done: (() -> Unit)?) {
+        endMouth()
+        caption = text
+        val ms = buildWords(text).sumOf { it.ms + it.pauseMs }.coerceAtLeast(900L) + 400L
+        main.postDelayed({
+            if (caption == text) caption = null
+            if (gen == my) done?.invoke()
+        }, ms)
     }
 
     /**
      * Con ElevenLabs: pide las frases al servidor una tras otra y las va diciendo.
-     * Si alguna no llega (servidor apagado), lo que falta lo dice la voz del teléfono.
+     * Si alguna no llega (servidor apagado, sin internet o sin cuota), lo que falta sale escrito en pantalla.
      */
     private fun speakEleven(my: Int, text: String, done: (() -> Unit)?) {
-        if (ready) tts.stop()
+        caption = null
         onDone = done
         parts = ElevenLabsVoice.chunks(text)
         clips = arrayOfNulls(parts.size)
-        phoneOnly = BooleanArray(parts.size)
+        textOnly = BooleanArray(parts.size)
         failedFrom = -1
         nextPart = 0
         playingPart = false
@@ -283,25 +216,28 @@ class SeriVoice(context: Context, screen: String = "Otro") {
             for (i in list.indices) {
                 if (gen != my) return@Thread
                 var clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
-                // un corte suelto del wifi: se intenta una vez más antes de pasar a la voz del teléfono
+                // un corte suelto del wifi: se intenta una vez más antes de rendirse
                 if (clip == null && !ElevenLabsVoice.savedSkip && !ElevenLabsVoice.quotaOut && gen == my) {
                     clip = ElevenLabsVoice.fetch(appContext, list[i], speed, override, tag)
                 }
                 val saving = clip == null && ElevenLabsVoice.savedSkip
                 main.post {
                     if (gen != my) return@post
-                    if (saving) phoneOnly[i] = true
+                    if (saving) textOnly[i] = true
                     else if (clip == null) failedFrom = i else clips[i] = clip
                     advance(my)
                 }
-                // Solo esta frase va con el teléfono: las siguientes se siguen pidiendo (las guardadas no gastan)
-                if (saving) continue
+                // Solo esta frase va escrita: las siguientes se siguen pidiendo (las guardadas no gastan)
+                if (saving) { warnOnce("ahorro", "Seri no puede hablar ahora: ya se usó la voz que toca hoy en la charla. Te lo muestra escrito."); continue }
                 if (clip == null) {
-                    if (ElevenLabsVoice.quotaOut && !quotaWarned) {
-                        quotaWarned = true
+                    if (ElevenLabsVoice.quotaOut) {
                         val reset = ElevenLabsVoice.quotaResetSec
                         val until = if (reset > 0) " hasta el " + java.text.SimpleDateFormat("d 'de' MMMM", Locale("es", "CO")).format(java.util.Date(reset * 1000)) else " hasta que se reinicie"
-                        warn("Se acabó la cuota de ElevenLabs de este mes. Seri usa la voz del teléfono$until.")
+                        warnOnce("cuota", "Seri no puede hablar ahora: se acabó la voz de ElevenLabs de este mes$until. Te lo muestra escrito.")
+                    } else when (ElevenLabsVoice.lastProblem) {
+                        "sin-clave" -> warnOnce("sin-clave", "Seri no puede hablar ahora: falta la clave de ElevenLabs en el servidor. Te lo muestra escrito.")
+                        "red" -> warnOnce("red", "Seri no puede hablar ahora: no encuentra el servidor de tu PC (¿está encendido y en el mismo wifi?). Te lo muestra escrito.")
+                        else -> warnOnce("error", "Seri no puede hablar ahora: ElevenLabs no respondió. Te lo muestra escrito.")
                     }
                     return@Thread
                 }
@@ -309,17 +245,16 @@ class SeriVoice(context: Context, screen: String = "Otro") {
         }.start()
     }
 
-    /** Dice la siguiente frase si ya llegó; si falló, pasa a la voz del teléfono. */
+    /** Dice la siguiente frase si ya llegó; si no se pudo traer, la muestra escrita. */
     private fun advance(my: Int) {
         if (gen != my || playingPart) return
         if (nextPart >= parts.size) { fire(); return }
         val clip = clips[nextPart]
         if (clip != null) { playClip(my, clip, parts[nextPart]); return }
-        if (phoneOnly.getOrElse(nextPart) { false }) {
-            val overall = onDone
+        if (textOnly.getOrElse(nextPart) { false }) {
             playingPart = true
-            speakPhone(parts[nextPart]) {
-                if (gen == my) { onDone = overall; playingPart = false; nextPart++; advance(my) }
+            showText(my, parts[nextPart]) {
+                if (gen == my) { caption = null; playingPart = false; nextPart++; advance(my) }
             }
             return
         }
@@ -327,8 +262,8 @@ class SeriVoice(context: Context, screen: String = "Otro") {
             val rest = parts.drop(nextPart).joinToString(" ")
             val cb = onDone
             onDone = null
-            endMouth()
-            speakPhone(rest, cb)
+            playingPart = true
+            showText(my, rest, cb)
         }
         // si no, todavía está llegando: se espera
     }
@@ -405,7 +340,7 @@ class SeriVoice(context: Context, screen: String = "Otro") {
     /**
      * Trae de antemano (en segundo plano) el audio de estas frases o palabras con la voz elegida, a la
      * velocidad actual, para que después suenen al instante. Cada una se paga una sola vez: las que ya
-     * están guardadas en el teléfono no gastan nada. Con la voz del teléfono no hace nada.
+     * están guardadas en el teléfono no gastan nada. 
      */
     fun preload(texts: List<String>, speed: Float = rate) {
         if (!ElevenLabsVoice.enabled(appContext)) return
@@ -441,14 +376,12 @@ class SeriVoice(context: Context, screen: String = "Otro") {
     /** Velocidad de la voz: 1.0 normal, 0.5 muy lenta. */
     fun setRate(rate: Float) {
         this.rate = rate
-        if (ready) tts.setSpeechRate(rate)
     }
 
     fun stop() {
         gen++
         onDone = null
-        onMain { stopPlayer(); endMouth() }
-        tts.stop()
+        onMain { stopPlayer(); endMouth(); caption = null }
     }
 
     /** En el hilo principal: ya mismo si estamos en él (para no apagar una frase que empiece justo después). */
@@ -459,17 +392,23 @@ class SeriVoice(context: Context, screen: String = "Otro") {
     fun shutdown() {
         gen++
         onMain { stopPlayer() }
-        tts.stop()
-        tts.shutdown()
+        onMain { caption = null }
         endMouth()
     }
 
     companion object {
-        /** El aviso de "se acabó la cuota" sale una sola vez cada vez que abres la app. */
-        @Volatile private var quotaWarned = false
+        /** Cada aviso de "Seri no puede hablar" sale una sola vez cada vez que abres la app. */
+        private val warned = java.util.Collections.synchronizedSet(HashSet<String>())
 
         /**
-         * Deja el texto listo para la voz del teléfono: quita titubeos que la voz lee horrible
+         * Lo que Seri está diciendo cuando no hay voz (sale escrito en pantalla con SeriCaption).
+         * null = nada que mostrar. Es uno solo para toda la app: siempre habla una sola Seri a la vez.
+         */
+        var caption by mutableStateOf<String?>(null)
+            private set
+
+        /**
+         * Deja el texto listo para la voz: quita titubeos que la voz lee horrible
          * ("Mmm", "Eh...", "Hmm"), emojis, asteriscos y comillas, y cambia los puntos suspensivos por una coma.
          */
         fun forSpeech(text: String): String {
