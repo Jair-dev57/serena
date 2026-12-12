@@ -367,7 +367,12 @@ fun HardWordsCard() {
             if (words.isNotEmpty()) Box(
                 Modifier.weight(1f).background(BlueAccent, RoundedCornerShape(16.dp)).clickable { pickRecord = !pickRecord }.padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
-            ) { Text("🎙 Grabar", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Filled.Mic, contentDescription = null, tint = BgPage, modifier = Modifier.size(18.dp))
+                    Text("Grabar", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
         if (pickRecord) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {

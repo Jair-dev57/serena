@@ -8,6 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -89,7 +93,7 @@ fun WordRecorderDialog(words: List<String>, mixed: Boolean = false, onClose: () 
                 error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = OrangeStreak, fontSize = 13.sp, textAlign = TextAlign.Center) }
                 Spacer(Modifier.height(28.dp))
                 when (state) {
-                    WrState.LISTO -> WrButton("● Grabar", Color(0xFFD64545)) {
+                    WrState.LISTO -> WrButton("Grabar", Color(0xFFD64545), Icons.Filled.Mic) {
                         error = null
                         val r = ChatRecorder(context)
                         if (r.start()) { recorder = r; state = WrState.GRABANDO } else error = "No pude abrir el micrófono."
@@ -97,7 +101,7 @@ fun WordRecorderDialog(words: List<String>, mixed: Boolean = false, onClose: () 
                     WrState.GRABANDO -> {
                         Text("Grabando… ${seconds}s", color = Color(0xFFD64545), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
-                        WrButton("Listo", BlueAccent) { stopRec() }
+                        WrButton("Listo", BlueAccent, Icons.Filled.Stop) { stopRec() }
                     }
                     WrState.ETIQUETAR -> {
                         Text("¿Cómo salió?", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -134,9 +138,14 @@ fun WordRecorderDialog(words: List<String>, mixed: Boolean = false, onClose: () 
 }
 
 @Composable
-private fun WrButton(text: String, color: Color, onClick: () -> Unit) {
+private fun WrButton(text: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().background(color, RoundedCornerShape(18.dp)).clickable { onClick() }.padding(vertical = 16.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (icon != null) Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Text(text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
+    }
 }
