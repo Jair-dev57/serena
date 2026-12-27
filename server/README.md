@@ -45,11 +45,11 @@ Una voz más natural, hecha en internet por ElevenLabs. El plan gratis da 10.000
 - Cada frase se pide una sola vez y se guarda en `server/datos/voz-elevenlabs/` y en el teléfono.
 - Serena para al 90 % de la cuota: la app te avisa y usa la voz del teléfono hasta que la cuota se reinicie.
 - Sin clave o sin servidor, Seri usa la voz del teléfono.
-- `export ELEVENLABS_VOZ=id` fija la voz por defecto; si no, se usa la primera de tu cuenta.
+- `export ELEVENLABS_VOZ=id` fija la voz por defecto; si no, se usa la primera de `VOCES_SERI` (Caleb).
 
 1. En elevenlabs.io > Developers > API Keys crea una clave (permisos: Text to Speech, Voices: read, User: read).
    Nunca la pegues en un chat ni la subas a GitHub.
-2. Las 3 voces de Seri (Chris, George y Jessica) están fijas en `VozElevenLabs.kt` (`VOCES_SERI`); las demás voces de tu cuenta se ignoran.
+2. Las voces de Seri (Caleb, Eldrin y Jade) están fijas en `VozElevenLabs.kt` (`VOCES_SERI`); las demás voces de tu cuenta se ignoran. Para agregar una, añade una línea con su id.
 3. Antes de `./gradlew run`:
 
 ```bash

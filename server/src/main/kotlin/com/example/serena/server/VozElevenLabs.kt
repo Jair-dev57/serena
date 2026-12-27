@@ -119,9 +119,9 @@ class VozElevenLabs(
 
     val activa: Boolean get() = clave != null
 
-    /** La voz que usa Seri si en la app no elegiste una: ELEVENLABS_VOZ (id) o Chris. */
+    /** La voz que usa Seri si en la app no elegiste una: ELEVENLABS_VOZ (id) o la primera de [VOCES_SERI]. */
     fun vozPorDefecto(): String? =
-        System.getenv("ELEVENLABS_VOZ")?.trim()?.takeIf { it.isNotEmpty() } ?: VOCES_SERI.first().id
+        System.getenv("ELEVENLABS_VOZ")?.trim()?.takeIf { it.isNotEmpty() }?.let(::vozVigente) ?: VOCES_SERI.first().id
 
     /** Medio crédito por letra con los modelos Flash/Turbo; uno con los demás. */
     private fun creditosPorLetra(): Double = if ("flash" in modelo || "turbo" in modelo) 0.5 else 1.0
@@ -350,7 +350,7 @@ class VozElevenLabs(
         )
     }
 
-    /** Las voces de Seri (solo las 3 elegidas; las demás de la cuenta se ignoran). */
+    /** Las voces de Seri (solo las de [VOCES_SERI]; las demás de la cuenta se ignoran). */
     private fun voces(): Pair<List<VozDeCuenta>, String> = VOCES_SERI to ""
 
     companion object {
@@ -358,14 +358,29 @@ class VozElevenLabs(
         val AHORRO = setOf("Conversar")
 
         /**
-         * Las 3 voces que eligió Jair (voces de ElevenLabs, en este orden; la primera es la de siempre).
-         * Para cambiar una: reemplaza su id (lo ves en elevenlabs.io > Voices > ... > Copy voice ID).
+         * Las voces de Seri (de ElevenLabs, en este orden; la primera es la de siempre).
+         * Para agregar una (por ejemplo, una creada por Jair): añade una línea con su id
+         * (lo ves en elevenlabs.io > Voices > ... > Copy voice ID), su nombre y cómo suena.
+         * La app la muestra sola en Configuración > Voz de Seri, sin tocar nada más.
          */
         val VOCES_SERI = listOf(
-            VozDeCuenta("iP95p4xoKVk53GoZ742B", "Chris", "Natural y cercano", "premade"),
-            VozDeCuenta("JBFqnCBsd6RMkjVDRZzb", "George", "Narrador cálido", "premade"),
-            VozDeCuenta("cgSgspJ2msm6clMCkdW9", "Jessica", "Alegre y cálida", "premade"),
+            VozDeCuenta("AaOhDHYJ1XLZk74lXhdE", "Caleb", "Confiable y cercano", "library"),
+            VozDeCuenta("6WwXjDDEMyNmFG95zycZ", "Eldrin", "Barítono claro", "library"),
+            VozDeCuenta("g7LVvkPWALzPxOQbF6OE", "Jade", "Alegre y natural", "library"),
         )
+
+        /**
+         * Voces que ElevenLabs retira el 31 de diciembre de 2026 y la que las reemplaza (id viejo a id nuevo).
+         * Si el teléfono todavía tiene elegida una vieja, Seri habla con su reemplazo.
+         */
+        val VOCES_RETIRADAS = mapOf(
+            "iP95p4xoKVk53GoZ742B" to "AaOhDHYJ1XLZk74lXhdE", // Chris -> Caleb
+            "JBFqnCBsd6RMkjVDRZzb" to "6WwXjDDEMyNmFG95zycZ", // George -> Eldrin
+            "cgSgspJ2msm6clMCkdW9" to "g7LVvkPWALzPxOQbF6OE", // Jessica -> Jade
+        )
+
+        /** El id que hay que usar hoy: el mismo, o el del reemplazo si esa voz ya se retiró. */
+        fun vozVigente(id: String): String = VOCES_RETIRADAS[id] ?: id
 
         /** Pone la cabecera WAV a audio PCM de 16 bits mono (lo que la app ya sabe leer). */
         fun aWav(pcm: ByteArray, frecuencia: Int): ByteArray {

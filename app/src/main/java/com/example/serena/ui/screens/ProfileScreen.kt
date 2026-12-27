@@ -511,7 +511,7 @@ fun ProfileScreen(
                         color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                // "auto" (sin elegir) cuenta como la primera (Chris)
+                // "auto" (sin elegir) cuenta como la primera (Caleb)
                 val current = if (voiceChoice == kv.AUTO) st.voices.firstOrNull()?.let { kv.EL_PREFIX + it.id } else voiceChoice
                 st.voices.forEach { v ->
                     val code = kv.EL_PREFIX + v.id

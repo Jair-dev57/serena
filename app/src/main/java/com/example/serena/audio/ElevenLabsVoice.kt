@@ -26,6 +26,19 @@ object ElevenLabsVoice {
     /** La voz por defecto (la primera de tu cuenta de ElevenLabs, o la que fije el servidor). */
     const val AUTO = "auto"
 
+    /**
+     * Con qué nombre se guardan en el teléfono las frases de la voz por defecto. Si cambia la primera voz
+     * del servidor, cambia también esto: así no siguen sonando las frases viejas con la voz anterior.
+     */
+    private const val AUTO_CACHE = "auto-caleb"
+
+    /** Voces que ElevenLabs retira el 31-dic-2026 y su reemplazo (igual que VOCES_RETIRADAS en el servidor). */
+    private val RETIRED = mapOf(
+        "iP95p4xoKVk53GoZ742B" to "AaOhDHYJ1XLZk74lXhdE", // Chris -> Caleb
+        "JBFqnCBsd6RMkjVDRZzb" to "6WwXjDDEMyNmFG95zycZ", // George -> Eldrin
+        "cgSgspJ2msm6clMCkdW9" to "g7LVvkPWALzPxOQbF6OE", // Jessica -> Jade
+    )
+
     private const val PREFS = "serena_voz"
     private const val KEY = "voz"
     private const val KEY_EL_NAME = "voz_el_nombre"
@@ -54,7 +67,9 @@ object ElevenLabsVoice {
     /** auto o el:<id>. Si quedó guardada la voz del teléfono u otra voz vieja, cuenta como auto. */
     fun choice(context: Context): String {
         val v = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, AUTO) ?: AUTO
-        return if (v != OLD_PHONE && isEleven(v)) v else AUTO
+        if (v == OLD_PHONE || !isEleven(v)) return AUTO
+        // Si tenías elegida una voz retirada, queda elegida su reemplazo
+        return RETIRED[v.removePrefix(EL_PREFIX)]?.let { EL_PREFIX + it } ?: v
     }
 
     fun setChoice(context: Context, voice: String, elevenName: String? = null) {
@@ -133,7 +148,8 @@ object ElevenLabsVoice {
     private fun fileFor(context: Context, voice: String, text: String, speed: Float): File {
         val sp = (Math.round(speed.coerceIn(0.5f, 1.5f) * 100) / 100f)
         val dir = File(context.cacheDir, "voz").apply { mkdirs() }
-        return File(dir, sha1("$voice|$sp|$text") + ".wav")
+        val key = if (voice == AUTO) AUTO_CACHE else voice
+        return File(dir, sha1("$key|$sp|$text") + ".wav")
     }
 
     /** true si la frase ya está guardada en el teléfono (sale al instante y no gasta nada). */

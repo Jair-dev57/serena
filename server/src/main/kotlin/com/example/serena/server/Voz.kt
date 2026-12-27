@@ -23,7 +23,7 @@ data class PedidoDeVoz(
 object Voz {
     fun responder(pedido: PedidoDeVoz, elevenLabs: VozElevenLabs): ByteArray? {
         if (!elevenLabs.activa) return null
-        val id = if (pedido.voz.startsWith("el:")) pedido.voz.removePrefix("el:") else elevenLabs.vozPorDefecto()
+        val id = if (pedido.voz.startsWith("el:")) VozElevenLabs.vozVigente(pedido.voz.removePrefix("el:")) else elevenLabs.vozPorDefecto()
         return id?.let { elevenLabs.hablar(it, pedido.texto.take(1000), pedido.velocidad, pedido.pantalla.take(40).ifBlank { "Otro" }) }
     }
 }
