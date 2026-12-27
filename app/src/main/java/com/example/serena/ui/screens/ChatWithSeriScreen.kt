@@ -707,22 +707,21 @@ fun ChatWithSeriScreen(
 ) {
     var role by remember { mutableStateOf<ChatRole?>(null) }
     val chosen = role
-    // Tus palabras difíciles: Seri hace que salgan de forma natural en la conversación
+    // Tus palabras difíciles (4 distintas en cada charla): Seri pregunta cosas que te llevan a decirlas
     val hardCtx = LocalContext.current
-    val hardHint = remember {
-        com.example.serena.data.HardWords.top(hardCtx, 4, emptyList()).let { ws ->
-            if (ws.isEmpty()) "" else " Palabras que le cuestan a la persona: ${ws.joinToString(", ")}. Haz que salgan de forma natural en tus preguntas, sin señalarlas."
-        }
+    val hardWords = remember(role) {
+        if (role == null) emptyList() else com.example.serena.data.HardWords.next(hardCtx, 4)
     }
+    val hardHint = if (hardWords.isEmpty()) "" else " Palabras que le cuestan a la persona: ${hardWords.joinToString(", ")}. " +
+        "Haz preguntas que la lleven a decirlas en su respuesta, una palabra a la vez y solo si encaja con la charla, sin señalarlas ni pedirle que las repita."
     // Llamada: mientras suena el timbre, Claude inventa una llamada nueva (si no hay servidor, una de las 4 guardadas)
     val isCall = role?.topic == "CALL"
     var scenario by remember(role) { mutableStateOf<CallScenario?>(null) }
     var answered by remember(role) { mutableStateOf(false) }
     LaunchedEffect(role) {
         if (!isCall) return@LaunchedEffect
-        val words = com.example.serena.data.HardWords.top(hardCtx, 4, emptyList())
         val made = kotlinx.coroutines.withTimeoutOrNull(9000L) {
-            withContext(Dispatchers.IO) { ChatClient.newCall(hardCtx, words) }
+            withContext(Dispatchers.IO) { ChatClient.newCall(hardCtx, hardWords) }
         }
         scenario = made?.let { CallScenario(it.name, it.brief, it.greeting, emptyList(), it.goal) }
             ?: callScenarios.random().let { it.copy(topic = it.topic + hardHint) }
@@ -760,7 +759,8 @@ fun ChatWithSeriScreen(
         if (!answered || sc == null) CallRinging(sc?.name ?: "", sc?.goal ?: "", ready = sc != null, onAnswer = { answered = true }, onHangUp = { onFinish(null) })
         else ChatSession(exercise, sc.topic, sc.opening, sc.questions, onFinish, onFallback, callName = sc.name, callGoal = sc.goal)
     } else if (chosen.topic.isBlank()) {
-        ChatSession(exercise, topic, firstQuestion, questions, onFinish, onFallback)
+        val freeTopic = if (hardHint.isEmpty()) topic else topic.ifBlank { "Charla libre sobre el día a día de la persona." } + hardHint
+        ChatSession(exercise, freeTopic, firstQuestion, questions, onFinish, onFallback)
     } else {
         ChatSession(exercise, chosen.topic + hardHint, chosen.opening, chosen.questions, onFinish, onFallback)
     }

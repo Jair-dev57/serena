@@ -70,10 +70,11 @@ private fun phasesFor(wordIndex: Int): List<PullPhase> = when (wordIndex % 3) {
     else -> preparePhases
 }
 
-private val pullOutWords = listOf("Colombia", "Computadora", "Teléfono")
-
 private fun displayWord(technique: Int, phaseIndex: Int, word: String): String {
-    return if (technique == 0 && phaseIndex == 1) word.take(1) + "~" + word.drop(1) else word
+    if (technique != 0 || phaseIndex != 1) return word
+    // Ch, Ll, Qu y Gu (gue, gui) son un solo sonido: no se parten
+    val first = if (Regex("^(ch|ll|qu|gu(?=[eéií]))", RegexOption.IGNORE_CASE).containsMatchIn(word)) 2 else 1
+    return word.take(first) + "~" + word.drop(first)
 }
 
 @Composable
@@ -82,8 +83,11 @@ fun PullOutScreen(
     onFinish: (ExerciseEntity?) -> Unit
 ) {
     val context = LocalContext.current
-    // Tus palabras difíciles primero; si aún no hay, las de siempre
-    val pullOutWords = remember { com.example.serena.data.HardWords.top(context, 3, listOf("Colombia", "Computadora", "Teléfono")) }
+    // Tus palabras difíciles primero (distintas cada vez); si aún no hay, las de siempre
+    val pullOutWords = remember {
+        com.example.serena.data.HardWords.next(context, 3, listOf("Colombia", "Computadora", "Teléfono"))
+            .map { w -> w.replaceFirstChar { it.uppercase() } }
+    }
     val db = remember { AppDatabase.getInstance(context) }
     val scope = rememberCoroutineScope()
 

@@ -11,6 +11,10 @@ import org.json.JSONObject
 object HardWords {
     private const val PREFS = "serena_palabras"
     private const val KEY = "palabras"
+    /** Cuándo practicaste cada palabra por última vez en un ejercicio. */
+    private const val KEY_USED = "practicadas"
+    private const val DAY_MS = 86_400_000.0
+    private const val MAX_DAYS = 30.0
 
     private val stop = setOf(
         "que", "para", "con", "una", "uno", "por", "los", "las", "del", "pero", "como", "muy", "sin", "mas", "más",
@@ -61,12 +65,46 @@ object HardWords {
     fun pattern(context: Context): List<Pair<String, Int>> =
         all(context).mapNotNull { soundOf(it.first) }.groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
 
-    /** Hasta [n] palabras tuyas; si tienes menos, se completa con [fallback]. */
-    fun top(context: Context, n: Int, fallback: List<String>): List<String> {
-        // Primero las que más te costaron; a igualdad, las de tus sonidos más frecuentes (por ejemplo P, T y K)
+    private fun loadUsed(context: Context): JSONObject =
+        runCatching { JSONObject(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_USED, "{}") ?: "{}") }
+            .getOrDefault(JSONObject())
+
+    /**
+     * Hasta [n] palabras tuyas, las que toca practicar ahora; si tienes menos, se completa con [fallback].
+     * Salen primero las que llevan más días sin practicarse, y las que más te cuestan vuelven más seguido.
+     * [sounds]: solo palabras que empiezan con esos sonidos (ver [soundOf]); null = todas.
+     */
+    fun top(context: Context, n: Int, fallback: List<String>, sounds: Set<String>? = null): List<String> {
+        val used = loadUsed(context)
         val freq = pattern(context).toMap()
-        val mine = all(context).sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenByDescending { freq[soundOf(it.first)] ?: 0 }.thenBy { Math.random() })
+        val now = System.currentTimeMillis()
+        // Veces que te costó x días sin practicarla (como mucho 30; nunca practicada = 30)
+        fun priority(word: String, count: Int): Double {
+            val last = used.optLong(word, 0L)
+            val days = if (last == 0L) MAX_DAYS else ((now - last) / DAY_MS).coerceIn(0.0, MAX_DAYS)
+            return days * count
+        }
+        // A igualdad, las de tus sonidos más frecuentes (por ejemplo P, T y K) y luego al azar
+        val mine = all(context).shuffled()
+            .filter { sounds == null || soundOf(it.first) in sounds }
+            .sortedWith(compareByDescending<Pair<String, Int>> { priority(it.first, it.second) }.thenByDescending { freq[soundOf(it.first)] ?: 0 })
             .map { it.first }.take(n)
-        return (mine + fallback.filter { it !in mine }).take(n)
+        return (mine + fallback.filter { normalize(it) !in mine }).take(n)
+    }
+
+    /** Igual que [top], pero anota que las practicaste hoy: así la próxima vez salen otras. */
+    fun next(context: Context, n: Int, fallback: List<String> = emptyList(), sounds: Set<String>? = null): List<String> {
+        val chosen = top(context, n, fallback, sounds)
+        val mine = load(context)
+        val used = loadUsed(context)
+        chosen.map { normalize(it) }.filter { mine.has(it) }.forEach { used.put(it, System.currentTimeMillis()) }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_USED, used.toString()).apply()
+        return chosen
+    }
+
+    /** ¿La frase tiene alguna de tus palabras? */
+    fun appearsIn(context: Context, phrase: String): Boolean {
+        val said = " " + phrase.split(" ").map { normalize(it) }.filter { it.isNotBlank() }.joinToString(" ") + " "
+        return all(context).any { said.contains(" ${it.first} ") }
     }
 }

@@ -110,7 +110,7 @@ class EscritorClaude(
             appendLine("Tema de esta semana: ${p.temaSemana}. Todo el contenido gira alrededor de este tema.")
         }
         if (p.palabrasDificiles.isNotEmpty()) {
-            appendLine("Palabras que mas le cuestan decir: ${p.palabrasDificiles.joinToString(", ")}. Incluye varias de ellas, tal cual, dentro de las frases de habla prolongada, de la lectura y de los inicios suaves, de forma natural.")
+            appendLine("Palabras que mas le cuestan decir: ${p.palabrasDificiles.joinToString(", ")}. Incluye varias de ellas, tal cual, dentro de las frases de habla prolongada, de la lectura y de los inicios suaves, de forma natural, aunque empiecen con otro sonido que el del nivel.")
         }
         appendLine("Nivel de habla prolongada: ${p.nivelHablaProlongada} de 10.")
         appendLine("Nivel de situaciones: ${p.nivelSituaciones} de 10.")

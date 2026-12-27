@@ -49,7 +49,7 @@ private val defaultProlonged = listOf(
     "Siempre hablo con calma, sin afán, y me tomo mi tiempo"
 )
 
-private val defaultContact = listOf(
+internal val defaultContact = listOf(
     "pan", "taza", "casa", "boca", "dedo", "gato",
     "Por favor", "Tengo una cita", "Quiero un café",
     "Buenos días", "Dame dos panes", "Gracias por todo",

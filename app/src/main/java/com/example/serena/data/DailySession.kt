@@ -86,12 +86,15 @@ class DailySessionRepository(context: Context) {
         // Si quedaron resultados sin enviar (servidor apagado), se mandan primero
         runCatching { sendPending() }
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        val words = runCatching {
+        val diary = runCatching {
             AppDatabase.getInstance(appContext).blockEntryDao().getAll()
                 .filter { it.word.isNotBlank() }
                 .groupBy { it.word.trim().lowercase() }
                 .entries.sortedByDescending { it.value.size }.take(5).map { it.key }
         }.getOrDefault(emptyList())
+        // 3 de "Mis palabras difíciles" y 2 del diario; si faltan de un lado, se completa con el otro (el servidor recibe 5)
+        val mine = runCatching { HardWords.top(appContext, 5, emptyList()) }.getOrDefault(emptyList())
+        val words = (mine.take(3) + diary.take(2) + mine + diary).distinct().take(5)
         val fromServer = runCatching { fetch(words) }.getOrNull()
         if (fromServer != null) {
             prefs.edit().putString(KEY_CACHE, fromServer).apply()
