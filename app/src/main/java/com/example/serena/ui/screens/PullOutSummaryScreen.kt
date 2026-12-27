@@ -53,7 +53,7 @@ fun PullOutSummaryScreen(
     ) {
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            "SESION COMPLETA",
+            "Sesión completa",
             color = BlueAccent,
             fontSize = 11.sp,
             textAlign = TextAlign.Center,

@@ -412,7 +412,7 @@ fun PullOutScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(18.dp))
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -438,7 +438,7 @@ fun PullOutScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
+                    .background(BgCard, shape = RoundedCornerShape(20.dp))
                     .clickable { paused = !paused },
                 contentAlignment = Alignment.Center
             ) {

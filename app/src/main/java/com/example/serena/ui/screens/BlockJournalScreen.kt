@@ -17,6 +17,10 @@ import androidx.compose.ui.unit.sp
 import com.example.serena.data.AppDatabase
 import com.example.serena.data.BlockEntryEntity
 import com.example.serena.data.BlockIntensity
+import com.example.serena.ui.components.BackLink
+import com.example.serena.ui.components.CardShape
+import com.example.serena.ui.components.GroupTitle
+import com.example.serena.ui.components.ScreenTitle
 import com.example.serena.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -88,17 +92,8 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
             .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        if (onBack != null) {
-            Text(
-                "< Volver",
-                color = TextSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .clickable { onBack() }
-                    .padding(bottom = 8.dp)
-            )
-        }
-        Text("Mi diario", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        if (onBack != null) BackLink { onBack() }
+        ScreenTitle("Mi diario", "Lo que sientes y las palabras que te cuestan")
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -116,12 +111,12 @@ fun BlockJournalScreen(onBack: (() -> Unit)? = null) {
             item { MissionHistoryCard() }
             val notes = entries.filter { it.note.isNotBlank() }.sortedByDescending { it.createdAt }
             if (notes.isNotEmpty()) {
-                item { Spacer(modifier = Modifier.height(6.dp)); Text("Mis notas", color = TextSecondary, fontSize = 13.sp) }
+                item { GroupTitle("Mis notas") }
                 items(notes) { entry ->
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(20.dp))
+                            .background(BgCard, shape = CardShape)
                             .padding(16.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

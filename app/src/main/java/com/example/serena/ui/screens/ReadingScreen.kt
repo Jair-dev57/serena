@@ -214,7 +214,7 @@ fun ReadingScreen(
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(friendlyName(exercise), color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             listOf(ReadMode.CORO to "Coro", ReadMode.ECO to "Eco", ReadMode.SOLO to "Solo").forEach { (m, label) ->
                 Box(
@@ -245,7 +245,7 @@ fun ReadingScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
                 .padding(20.dp),
             contentAlignment = Alignment.Center
         ) {

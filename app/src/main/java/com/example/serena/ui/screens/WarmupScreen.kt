@@ -202,7 +202,7 @@ fun WarmupScreen(onFinish: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(18.dp))
+                            .background(BgCard, shape = RoundedCornerShape(20.dp))
                             .padding(18.dp)
                     ) {
                         Text(

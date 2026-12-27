@@ -96,7 +96,6 @@ fun RegisterScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text("NUEVA CUENTA", color = BlueAccent, fontSize = 11.sp)
         Text("Crea tu perfil", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text("Tus datos se guardan solo en este telefono", color = TextSecondary, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(20.dp))

@@ -17,12 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
@@ -34,8 +34,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
@@ -43,8 +41,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,10 +52,9 @@ import com.example.serena.ReminderScheduler
 import com.example.serena.TipScheduler
 import com.example.serena.data.AppDatabase
 import com.example.serena.data.ProfilePhotoStore
-import com.example.serena.data.ProgressCalculator
 import com.example.serena.data.UserEntity
 import com.example.serena.data.UserPreferencesEntity
-import com.example.serena.ui.components.UserAvatar
+import com.example.serena.ui.components.*
 import com.example.serena.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -86,9 +82,6 @@ fun ProfileScreen(
     // Se guarda la entidad completa y se modifica con copy(), asi los campos nuevos nunca se pierden.
     var prefs by remember { mutableStateOf(UserPreferencesEntity()) }
     var loaded by remember { mutableStateOf(false) }
-    var streakDays by remember { mutableStateOf(0) }
-    var totalMinutes by remember { mutableStateOf(0) }
-    var totalSessions by remember { mutableStateOf(0) }
     var timePickerFor by remember { mutableStateOf<String?>(null) } // "reminder" | "tip" | "mission"
     var missionTimeTick by remember { mutableStateOf(0) }
     var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -149,10 +142,6 @@ fun ProfileScreen(
 
     LaunchedEffect(Unit) {
         db.userPreferencesDao().get()?.let { prefs = it }
-        val sessions = db.practiceSessionDao().getAll()
-        streakDays = ProgressCalculator.getStreakDays(sessions)
-        totalMinutes = sessions.sumOf { it.durationMinutes }
-        totalSessions = sessions.size
         loaded = true
     }
 
@@ -212,24 +201,15 @@ fun ProfileScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
         val titles = mapOf("perfil" to "Perfil", "meta" to "Meta diaria", "recordatorios" to "Recordatorios",
-            "presion" to "Practicar con presión", "voz" to "Voz de Seri", "apariencia" to "Apariencia", "servidor" to "Servidor")
+            "presion" to "Practicar con presión", "voz" to "Voz de Seri", "apariencia" to "Apariencia", "servidor" to "Servidor", "datos" to "Mis datos")
+        // Una sola frase gris bajo el título, solo donde ayuda
+        val hints = mapOf("meta" to "Minutos que quieres practicar cada día", "recordatorios" to "Avisos tranquilos, sin culpa",
+            "presion" to "Como en la vida real, con ruido y apuro", "voz" to "Toca una voz para elegirla",
+            "servidor" to "El programa de tu PC que crea los ejercicios y la voz", "datos" to "Tus grabaciones se quedan en el celular")
         androidx.activity.compose.BackHandler(enabled = sub != null) { sub = null }
-        if (sub != null) {
-            Text(
-                "< Configuración",
-                color = TextSecondary,
-                fontSize = 14.sp,
-                modifier = Modifier.clickable { sub = null }.padding(vertical = 8.dp)
-            )
-        } else if (onBack != null) {
-            Text(
-                "< Volver",
-                color = TextSecondary,
-                fontSize = 14.sp,
-                modifier = Modifier.clickable { onBack() }.padding(bottom = 8.dp)
-            )
-        }
-        Text(titles[sub] ?: "Configuración", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        if (sub != null) BackLink("Configuración") { sub = null }
+        else if (onBack != null) BackLink { onBack() }
+        ScreenTitle(titles[sub] ?: "Configuración", hints[sub] ?: "")
         Spacer(modifier = Modifier.height(16.dp))
 
         if (sub == null) {
@@ -253,7 +233,7 @@ fun ProfileScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
+                .background(BgCard, shape = CardShape)
                 .padding(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -296,8 +276,8 @@ fun ProfileScreen(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text("${user.firstName} ${user.lastName}", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Miembro desde ${memberSince(user.createdAt)}", color = TextSecondary, fontSize = 11.sp)
+                    Text("${user.firstName} ${user.lastName}", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Miembro desde ${memberSince(user.createdAt)}", color = TextSecondary, fontSize = 13.sp)
                 }
             }
             if (photoError != null) {
@@ -306,74 +286,67 @@ fun ProfileScreen(
             }
         }
 
-        SectionTitle("Cuenta")
-        SectionCard {
-            ActionRow(Icons.Filled.Edit, "Editar datos personales", "Nombre, edad, correo, ciudad...") { onEditProfile() }
-            RowSpacer()
-            ActionRow(Icons.Filled.Lock, "Cambiar contraseña", "Actualiza tu clave de acceso") { onChangePassword() }
+        GroupTitle("Cuenta")
+        GroupCard {
+            NavRow(Icons.Filled.Edit, "Datos personales", "Nombre, edad, correo, ciudad") { onEditProfile() }
+            GroupLine()
+            NavRow(Icons.Filled.Lock, "Cambiar contraseña") { onChangePassword() }
             if (onRepeatWelcome != null) {
-                RowSpacer()
-                ActionRow(Icons.Filled.Replay, "Ver la bienvenida otra vez", "Cambia tu meta y rehaz tu plan con Seri") { onRepeatWelcome() }
+                GroupLine()
+                NavRow(Icons.Filled.Replay, "Ver la bienvenida otra vez", "Cambia tu meta y tu plan") { onRepeatWelcome() }
             }
         }
         }
 
         if (sub == "meta") {
-        SectionCard {
+        PaddedCard {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Flag, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(22.dp))
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Meta diaria", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text("Minutos de práctica", color = TextSecondary, fontSize = 11.sp)
+                GoalButton("−", "Menos minutos") { update { it.copy(dailyGoal = (it.dailyGoal - 5).coerceAtLeast(5)) } }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("${prefs.dailyGoal}", color = TextPrimary, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(" min", color = TextSecondary, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
                 }
-                IconButton(onClick = { update { it.copy(dailyGoal = (it.dailyGoal - 5).coerceAtLeast(5)) } }) {
-                    Text("-", color = TextSecondary, fontSize = 18.sp)
-                }
-                Text("${prefs.dailyGoal} min", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                IconButton(onClick = { update { it.copy(dailyGoal = (it.dailyGoal + 5).coerceAtMost(60)) } }) {
-                    Text("+", color = TextSecondary, fontSize = 18.sp)
-                }
+                GoalButton("+", "Más minutos") { update { it.copy(dailyGoal = (it.dailyGoal + 5).coerceAtMost(60)) } }
             }
         }
         }
 
         if (sub == "recordatorios") {
-        // Un solo bloque: aviso de la mañana, aviso de la noche y los días (los mismos para los dos)
+        // Mañana, noche y días (los mismos para los dos avisos), cada uno en su grupo
         var missionOn by remember { mutableStateOf(com.example.serena.MissionReminder.enabled(context)) }
         val missionTime = remember(missionTimeTick) { com.example.serena.MissionReminder.hour(context) to com.example.serena.MissionReminder.minute(context) }
         var days by remember { mutableStateOf(ReminderScheduler.days(context)) }
-        SectionCard {
-            ToggleRow(Icons.Filled.WbSunny, "Misión de hoy", "En la mañana, con el consejo del día", missionOn) { on ->
+        GroupTitle("Mañana")
+        GroupCard {
+            ToggleRow(Icons.Filled.WbSunny, "Misión de hoy", "Con el consejo del día", missionOn) { on ->
                 if (on) withNotificationPermission { missionOn = true; com.example.serena.MissionReminder.setEnabled(context, true) }
                 else { missionOn = false; com.example.serena.MissionReminder.setEnabled(context, false) }
             }
             if (missionOn) {
-                RowSpacer()
-                ActionRow(Icons.Filled.Schedule, "Hora", ReminderScheduler.formatTime(missionTime.first, missionTime.second)) {
+                GroupLine()
+                NavRow(Icons.Filled.Schedule, "Hora", value = ReminderScheduler.formatTime(missionTime.first, missionTime.second)) {
                     timePickerFor = "mission"
                 }
-                TryLink {
-                    withNotificationPermission {
-                        com.example.serena.MissionReminder.show(context, com.example.serena.data.Missions.current(context)?.text ?: "Así se verá tu misión de cada mañana.")
-                    }
-                }
             }
-            RowSpacer()
-            ToggleRow(Icons.Filled.Notifications, "Recordarme practicar", "En la noche, solo si no practicaste", prefs.remindersEnabled) {
+        }
+        GroupTitle("Noche")
+        GroupCard {
+            ToggleRow(Icons.Filled.Notifications, "Recordarme practicar", "Solo si no practicaste", prefs.remindersEnabled) {
                 onRemindersToggle(it)
             }
             if (prefs.remindersEnabled) {
-                RowSpacer()
-                ActionRow(Icons.Filled.Schedule, "Hora", ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)) {
+                GroupLine()
+                NavRow(Icons.Filled.Schedule, "Hora", value = ReminderScheduler.formatTime(prefs.reminderHour, prefs.reminderMinute)) {
                     timePickerFor = "reminder"
                 }
-                TryLink { withNotificationPermission { com.example.serena.ReminderReceiver.showNow(context) } }
             }
-            RowSpacer()
+        }
+        GroupTitle("Días")
+        PaddedCard {
             DaysRow(days) { d ->
                 days = d
                 ReminderScheduler.setDays(context, d)
@@ -381,10 +354,17 @@ fun ProfileScreen(
                 scope.launch { ReminderScheduler.scheduleNext(context) }
             }
         }
+        // Un solo botón de prueba: te llegan ya mismo los avisos que tengas encendidos
+        if (missionOn || prefs.remindersEnabled) TextAction("Probar un aviso") {
+            withNotificationPermission {
+                if (missionOn) com.example.serena.MissionReminder.show(context, com.example.serena.data.Missions.current(context)?.text ?: "Así se verá tu misión de cada mañana.")
+                if (prefs.remindersEnabled) com.example.serena.ReminderReceiver.showNow(context)
+            }
+        }
         }
 
         if (sub == "voz") {
-        SectionCard {
+        run {
             // ElevenLabs: voz natural hecha en internet por el servidor de tu PC (con tope al mes).
             // Ya no hay voz del teléfono: si se acaba la cuota o no hay servidor, Seri muestra escrito lo que diría.
             val kv = com.example.serena.audio.ElevenLabsVoice
@@ -406,32 +386,26 @@ fun ProfileScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp)
-                        .background(if (selected) BlueAccent else BgCardIcon, RoundedCornerShape(12.dp))
                         .clickable {
                             voiceChoice = code
                             kv.setChoice(context, code, elevenName)
                             sample.voiceOverride = null
                             sample.speak("Hola, soy Seri. Así sueno con esta voz.")
                         }
+                        .heightIn(min = 58.dp)
                         .padding(start = 14.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        name,
-                        color = if (selected) BgPage else TextPrimary,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (selected) RowIcon(Icons.Filled.Check, tint = BgPage, background = BlueAccent)
+                    else RowIcon(Icons.Filled.Person)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(name, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    if (selected) Text("Elegida", color = BlueAccent, fontSize = 14.sp)
                     IconButton(onClick = {
                         sample.voiceOverride = code
                         sample.speak("Hola, soy Seri. Vamos con calma, paso a paso.")
                     }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Escuchar a $name",
-                            tint = if (selected) BgPage else BlueAccent
-                        )
+                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Escuchar a $name", tint = BlueAccent)
                     }
                 }
             }
@@ -446,6 +420,30 @@ fun ProfileScreen(
                     color = TextSecondary, fontSize = 12.sp
                 )
             } else {
+                // "auto" (sin elegir) cuenta como la primera (Caleb)
+                val current = if (voiceChoice == kv.AUTO) st.voices.firstOrNull()?.let { kv.EL_PREFIX + it.id } else voiceChoice
+                GroupCard {
+                    st.voices.forEachIndexed { i, v ->
+                        if (i > 0) GroupLine()
+                        val code = kv.EL_PREFIX + v.id
+                        VoiceRow(code, v.name, code == current, v.name)
+                    }
+                }
+            }
+            // Presentaciones, explicaciones e instrucciones: sin voz por defecto (ya salen escritas y gastan mucho).
+            // Seri siempre habla en lo que es el ejercicio: frases de ejemplo, Leer en coro/eco, la charla y la llamada.
+            var instr by remember { mutableStateOf(kv.speakInstructions(context)) }
+            Spacer(Modifier.height(10.dp))
+            GroupCard {
+                ToggleRow(Icons.Filled.Chat, "Seri lee las instrucciones", "Gasta más voz", instr) {
+                    instr = it; kv.setSpeakInstructions(context, it)
+                }
+            }
+            // La cuota va al final y el detalle plegado
+            if (st != null && st.active) {
+                var showSpending by remember { mutableStateOf(false) }
+                GroupTitle("Voz del mes")
+                PaddedCard {
                 val fmt = java.text.NumberFormat.getIntegerInstance(java.util.Locale("es", "CO"))
                 val fraction = if (st.limit > 0) (st.used.toFloat() / st.limit).coerceIn(0f, 1f) else 0f
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -473,6 +471,8 @@ fun ProfileScreen(
                         color = TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
                     )
                 }
+                TextAction(if (showSpending) "Ocultar el detalle" else "Ver en qué se gastó") { showSpending = !showSpending }
+                if (showSpending) {
                 // ¿Alcanza la cuota? Hoy vs. lo que toca por día, y hasta cuándo dura a este ritmo
                 if (st.budgetToday > 0) {
                     val day = java.text.SimpleDateFormat("d 'de' MMMM", java.util.Locale("es", "CO"))
@@ -511,45 +511,36 @@ fun ProfileScreen(
                         color = TextSecondary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                // "auto" (sin elegir) cuenta como la primera (Caleb)
-                val current = if (voiceChoice == kv.AUTO) st.voices.firstOrNull()?.let { kv.EL_PREFIX + it.id } else voiceChoice
-                st.voices.forEach { v ->
-                    val code = kv.EL_PREFIX + v.id
-                    VoiceRow(code, v.name, code == current, v.name)
                 }
-            }
-            // Presentaciones, explicaciones e instrucciones: sin voz por defecto (ya salen escritas y gastan mucho).
-            // Seri siempre habla en lo que es el ejercicio: frases de ejemplo, Leer en coro/eco, la charla y la llamada.
-            var instr by remember { mutableStateOf(kv.speakInstructions(context)) }
-            Spacer(Modifier.height(10.dp))
-            ToggleRow(Icons.AutoMirrored.Filled.VolumeUp, "Seri habla las instrucciones", "Gasta más voz. Si está apagado, salen escritas", instr) {
-                instr = it; kv.setSpeakInstructions(context, it)
+                }
             }
         }
         }
 
         if (sub == "presion") {
-        SectionCard {
-            // Opcional: sirve para practicar como en la vida real, donde hay ruido y apuro
-            var noise by remember { mutableStateOf(com.example.serena.audio.PressureSound.noiseOn(context)) }
-            var rush by remember { mutableStateOf(com.example.serena.audio.PressureSound.rushOn(context)) }
+        // Opcional: sirve para practicar como en la vida real, donde hay ruido y apuro
+        var noise by remember { mutableStateOf(com.example.serena.audio.PressureSound.noiseOn(context)) }
+        var rush by remember { mutableStateOf(com.example.serena.audio.PressureSound.rushOn(context)) }
+        GroupCard {
             ToggleRow(Icons.Filled.MusicNote, "Ruido de fondo", "Murmullo como en un café o la calle", noise) {
                 noise = it; com.example.serena.audio.PressureSound.setNoise(context, it)
             }
-            RowSpacer()
+            GroupLine()
             ToggleRow(Icons.Filled.Schedule, "Prisa", "Un reloj con tic-tac rápido", rush) {
                 rush = it; com.example.serena.audio.PressureSound.setRush(context, it)
             }
-            if (noise || rush) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("Suena en Hablar suave, Leer, Tartamudeo suave y Soltar bloqueo.", color = TextSecondary, fontSize = 11.sp)
-            }
+        }
+        if (noise || rush) {
+            Text(
+                "Suena en Hablar suave, Leer, Tartamudeo suave y Soltar bloqueo.",
+                color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp)
+            )
         }
         }
 
         if (sub == "apariencia") {
-        SectionCard {
-            ToggleRow(Icons.Filled.WbSunny, "Modo claro", "Cambiar la apariencia de la app", !prefs.darkModeEnabled) {
+        GroupCard {
+            ToggleRow(Icons.Filled.WbSunny, "Modo claro", "", !prefs.darkModeEnabled) {
                 onDarkModeToggle(!it)
             }
         }
@@ -564,12 +555,37 @@ fun ProfileScreen(
                     onSave = { showServerDialog = false; onChangeServer(it) }
                 )
             }
-            SectionCard {
-                ActionRow(
-                    Icons.Filled.Edit,
-                    "Dirección del servidor",
+            GroupCard {
+                NavRow(
+                    Icons.Filled.Edit, "Dirección",
                     if (serverUrl.isBlank()) "Sin configurar" else serverUrl.removePrefix("http://")
                 ) { showServerDialog = true }
+            }
+        }
+
+        if (sub == "datos") {
+            // Exportar junta todas tus grabaciones: se hace fuera del hilo de la pantalla para no congelarla
+            var exporting by remember { mutableStateOf(false) }
+            var exportResult by remember { mutableStateOf<String?>(null) }
+            GroupCard {
+                NavRow(
+                    Icons.Filled.Download, "Exportar para entrenar",
+                    if (exporting) "Guardando…" else "Guarda tus grabaciones en Descargas",
+                    arrow = false
+                ) {
+                    if (!exporting) {
+                        exporting = true
+                        exportResult = null
+                        scope.launch {
+                            val file = withContext(Dispatchers.IO) { com.example.serena.data.voice.TrainingExport.export(context) }
+                            exportResult = if (file != null) "Guardado en Descargas: $file" else "No pude exportar. Inténtalo otra vez."
+                            exporting = false
+                        }
+                    }
+                }
+            }
+            exportResult?.let {
+                Text(it, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
             }
         }
 
@@ -578,7 +594,7 @@ fun ProfileScreen(
 
     when (timePickerFor) {
         "reminder" -> TimeDialog(
-            label = "RECORDATORIO",
+            label = "Recordatorio",
             title = "Hora del recordatorio",
             initialHour = prefs.reminderHour,
             initialMinute = prefs.reminderMinute,
@@ -589,7 +605,7 @@ fun ProfileScreen(
             }
         )
         "mission" -> TimeDialog(
-            label = "MAÑANA",
+            label = "Mañana",
             title = "Hora de la misión",
             initialHour = com.example.serena.MissionReminder.hour(context),
             initialMinute = com.example.serena.MissionReminder.minute(context),
@@ -601,7 +617,7 @@ fun ProfileScreen(
             }
         )
         "tip" -> TimeDialog(
-            label = "CONSEJO DEL DIA",
+            label = "Consejo del día",
             title = "Hora del consejo",
             initialHour = prefs.tipHour,
             initialMinute = prefs.tipMinute,
@@ -633,7 +649,7 @@ private fun TimeDialog(
                 .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(label, color = BlueAccent, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
+            Text(label, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
             Text(title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(16.dp))
             TimePicker(
@@ -681,111 +697,22 @@ private fun TimeDialog(
     }
 }
 
+/** Botón redondo grande de la meta diaria. */
 @Composable
-private fun SectionTitle(text: String) {
-    Spacer(modifier = Modifier.height(18.dp))
-    Text(text.uppercase(), color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-    Spacer(modifier = Modifier.height(6.dp))
-}
-
-@Composable
-private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BgCard, shape = RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        content = content
-    )
-}
-
-@Composable
-private fun RowSpacer() {
-    Spacer(modifier = Modifier.height(14.dp))
-}
-
-@Composable
-private fun StatBox(value: String, label: String, color: Color, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .background(BgCardIcon, shape = RoundedCornerShape(12.dp))
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextSecondary, fontSize = 10.sp)
-    }
-}
-
-@Composable
-private fun ToggleRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(22.dp))
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = TextSecondary, fontSize = 11.sp)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = BgPage,
-                checkedTrackColor = BlueAccent,
-                uncheckedThumbColor = TextSecondary,
-                uncheckedTrackColor = BgCardIcon
-            )
-        )
-    }
-}
-
-@Composable
-private fun ActionRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(22.dp))
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = TextSecondary, fontSize = 11.sp)
-        }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
-    }
+private fun GoalButton(symbol: String, description: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(52.dp).clip(CircleShape).background(BgCardIcon)
+            .clickable(onClickLabel = description) { onClick() },
+        contentAlignment = Alignment.Center
+    ) { Text(symbol, color = BlueAccent, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold) }
 }
 
 private fun memberSince(createdAt: Long): String =
     SimpleDateFormat("MMMM yyyy", Locale.forLanguageTag("es")).format(Date(createdAt))
 
-/** "Probar este aviso": te llega ya mismo para ver cómo se ve. */
-@Composable
-private fun TryLink(onClick: () -> Unit) {
-    Text(
-        "Probar este aviso",
-        color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.clickable { onClick() }.padding(start = 34.dp, top = 8.dp, bottom = 4.dp)
-    )
-}
-
 /** Días de la semana (para los dos avisos): toca para quitar o poner (Calendar: lunes=2 ... sábado=7, domingo=1). */
 @Composable
 private fun DaysRow(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
-    Text("Días (para los dos avisos)", color = TextSecondary, fontSize = 12.sp)
-    Spacer(modifier = Modifier.height(6.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(2 to "L", 3 to "M", 4 to "X", 5 to "J", 6 to "V", 7 to "S", 1 to "D").forEach { (day, label) ->
             val on = day in days
@@ -802,36 +729,6 @@ private fun DaysRow(days: Set<Int>, onChange: (Set<Int>) -> Unit) {
     }
 }
 
-
-@Composable
-private fun NavRow(icon: ImageVector, title: String, subtitle: String = "", value: String = "", valueColor: Color = TextSecondary, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 14.dp, vertical = 12.dp).heightIn(min = 34.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(34.dp).background(BgCardIcon, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(18.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            if (subtitle.isNotBlank()) Text(subtitle, color = TextSecondary, fontSize = 13.sp)
-        }
-        if (value.isNotBlank()) Text(value, color = valueColor, fontSize = 14.sp, maxLines = 1)
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun GroupCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)), content = content)
-}
-
-@Composable
-private fun GroupTitle(text: String) {
-    Text(text, color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 22.dp, bottom = 8.dp))
-}
-
 /** Pantalla principal de Configuración: filas simples en 3 grupos. Cada fila abre su propia pantalla. */
 @Composable
 private fun SettingsHome(
@@ -842,7 +739,9 @@ private fun SettingsHome(
     GroupTitle("Mi práctica")
     GroupCard {
         NavRow(Icons.Filled.Flag, "Meta diaria", value = "$goal min") { onOpen("meta") }
+        GroupLine()
         NavRow(Icons.Filled.Notifications, "Recordatorios", value = remindersSummary) { onOpen("recordatorios") }
+        GroupLine()
         NavRow(Icons.Filled.MusicNote, "Practicar con presión", value = if (pressureOn) "Encendido" else "Apagado") { onOpen("presion") }
     }
     GroupTitle("Seri")
@@ -850,7 +749,12 @@ private fun SettingsHome(
     GroupTitle("App")
     GroupCard {
         NavRow(Icons.Filled.WbSunny, "Apariencia", value = if (dark) "Oscuro" else "Claro") { onOpen("apariencia") }
-        if (serverShown) NavRow(Icons.Filled.Edit, "Servidor", value = if (serverOk) "Configurado" else "Sin configurar") { onOpen("servidor") }
+        if (serverShown) {
+            GroupLine()
+            NavRow(Icons.Filled.Edit, "Servidor", value = if (serverOk) "Configurado" else "Sin configurar") { onOpen("servidor") }
+        }
+        GroupLine()
+        NavRow(Icons.Filled.Download, "Mis datos", "Exportar grabaciones") { onOpen("datos") }
     }
     Spacer(Modifier.height(22.dp))
     Box(

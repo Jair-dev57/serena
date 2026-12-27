@@ -367,10 +367,7 @@ class MainActivity : ComponentActivity() {
                         )
                         Screen.Situations -> Box(Modifier.fillMaxSize().background(BgPage).systemBarsPadding()) {
                             Column {
-                                Text(
-                                    "< Volver", color = TextSecondary, fontSize = 13.sp,
-                                    modifier = Modifier.clickable { goBack() }.padding(start = 20.dp, top = 12.dp)
-                                )
+                                com.example.serena.ui.components.BackLink(modifier = Modifier.padding(start = 20.dp, top = 6.dp)) { goBack() }
                                 SituationsScreen(
                                     onOpenJournal = { open(Screen.Journal) },
                                     onStart = { situation ->
@@ -515,7 +512,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onOpenSituations = { open(Screen.Situations) },
                                         onOpenJournal = { open(Screen.Journal) },
-                                        onOpenWarmup = { open(Screen.Warmup) }
+                                        onOpenMission = { open(Screen.MissionFlow) }
                                     )
                                 }
                                 3 -> ProfileScreen(
@@ -542,7 +539,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 )
                                 else -> ProgressScreen(
-                                    onOpenJournal = { open(Screen.Journal) },
                                     onStartMonthly = {
                                         // La evaluacion del mes ya no sale en Practicar: se busca en la base de datos
                                         scope.launch {

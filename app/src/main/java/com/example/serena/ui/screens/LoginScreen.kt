@@ -79,7 +79,6 @@ fun LoginScreen(
             Text("S", color = BgPage, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(20.dp))
-        Text("BIENVENIDO", color = BlueAccent, fontSize = 11.sp)
         Text("Inicia sesion", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text("Tus datos se guardan solo en este telefono", color = TextSecondary, fontSize = 12.sp)
         Spacer(modifier = Modifier.height(24.dp))

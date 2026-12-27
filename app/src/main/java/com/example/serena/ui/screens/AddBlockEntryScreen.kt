@@ -50,16 +50,16 @@ fun AddBlockEntryScreen(
             .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(20.dp)
     ) {
-        Text("Nueva nota", color = TextPrimary, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        com.example.serena.ui.components.ScreenTitle("Nueva nota")
         Spacer(modifier = Modifier.height(20.dp))
 
-        Text("¿CÓMO TE SENTISTE?", color = TextSecondary, fontSize = 10.sp)
+        Text("¿Cómo te sentiste?", color = TextSecondary, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(110.dp)
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
                 .padding(14.dp)
         ) {
             BasicTextField(
@@ -76,7 +76,7 @@ fun AddBlockEntryScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("PALABRA DIFÍCIL (OPCIONAL)", color = TextSecondary, fontSize = 10.sp)
+        Text("Palabra difícil (opcional)", color = TextSecondary, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
@@ -101,7 +101,7 @@ fun AddBlockEntryScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("SITUACIÓN", color = TextSecondary, fontSize = 10.sp)
+        Text("Situación", color = TextSecondary, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
@@ -126,7 +126,7 @@ fun AddBlockEntryScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text("INTENSIDAD", color = TextSecondary, fontSize = 10.sp)
+        Text("Intensidad", color = TextSecondary, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(modifier = Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BlockIntensity.entries.forEach { level ->

@@ -135,28 +135,19 @@ private fun PillButton(text: String, modifier: Modifier = Modifier, primary: Boo
 
 /** Misión de hoy en Inicio: elegida para ti, con nivel, Cambiar (3 al día) y Hoy no puedo. */
 @Composable
-fun MissionCard(onOpen: () -> Unit) {
+fun MissionRow(onOpen: () -> Unit) {
     val context = LocalContext.current
     var mission by remember { mutableStateOf(Missions.current(context)) }
     val status = remember { Missions.status(context) }
     LaunchedEffect(Unit) { if (mission == null) mission = Missions.todayMission(context) }
     // Una sola fila, igual que Calentamiento: lo demás está adentro
-    Row(
-        modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).clickable { onOpen() }.padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Seri(SeriPose.HOLA, size = 52.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Misión de hoy", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                when (status) { "hecha" -> "Hecha ✓"; "descanso" -> "Hoy descansas"; else -> mission?.text ?: "…" },
-                color = if (status == "hecha") BlueAccent else TextSecondary, fontSize = 13.sp,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-        }
-        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
-    }
+    com.example.serena.ui.components.NavRow(
+        title = "Misión de hoy",
+        subtitle = when (status) { "hecha" -> "Hecha ✓"; "descanso" -> "Hoy descansas"; else -> mission?.text ?: "…" },
+        subtitleColor = if (status == "hecha") BlueAccent else TextSecondary,
+        leading = { Seri(SeriPose.HOLA, size = 52.dp) },
+        onClick = onOpen
+    )
 }
 
 /** Dentro de la misión: la misión grande, Empezar, cambiar y Hoy no puedo. */
@@ -705,7 +696,7 @@ fun SeriPlantScreen(onBack: () -> Unit) {
         // Frasco de valentía
         Spacer(Modifier.height(8.dp))
         Row(
-            Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(18.dp)).clickable { jarOpen = !jarOpen }.padding(12.dp),
+            Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).clickable { jarOpen = !jarOpen }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Canvas(Modifier.size(54.dp)) { drawJar(jar.size) }
@@ -740,7 +731,7 @@ fun SeriPlantScreen(onBack: () -> Unit) {
         Missions.LEVELS.forEachIndexed { i, name ->
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                    .background(BgCard, RoundedCornerShape(16.dp))
+                    .background(BgCard, RoundedCornerShape(20.dp))
                     .then(if (i == level) Modifier.border(1.dp, BlueAccent, RoundedCornerShape(16.dp)) else Modifier)
                     .clickable(enabled = i != level) { Missions.setLevel(context, i); level = Missions.level(context) }
                     .padding(horizontal = 14.dp, vertical = 10.dp)

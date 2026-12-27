@@ -91,7 +91,7 @@ private fun NaturalnessRating(onPick: (Int) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 5.dp)
-                    .background(BgCard, RoundedCornerShape(18.dp))
+                    .background(BgCard, RoundedCornerShape(20.dp))
                     .clickable { onPick(score) }
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center

@@ -190,7 +190,7 @@ fun PacerScreen(
             }
         }
         Spacer(modifier = Modifier.height(20.dp))
-        Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(friendlyName(exercise), color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
         Seri(
             if (mode == PacerMode.ALARGAR) SeriPose.ALARGA else SeriPose.SUAVE,

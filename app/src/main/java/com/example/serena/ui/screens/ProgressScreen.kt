@@ -5,18 +5,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.example.serena.ui.components.Seri
-import com.example.serena.ui.components.SeriPose
+import com.example.serena.ui.components.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +30,7 @@ import com.example.serena.ui.theme.*
 private data class Achievement(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val subtitle: String, val unlocked: Boolean)
 
 @Composable
-fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, onOpenProfile: () -> Unit = {}) {
+fun ProgressScreen(onStartMonthly: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     var sessions by remember { mutableStateOf(listOf<PracticeSessionEntity>()) }
@@ -46,24 +43,24 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
 
     val streakDays = ProgressCalculator.getStreakDays(sessions)
     val minutesThisWeek = ProgressCalculator.getMinutesThisWeek(sessions)
-    val averageSeverity = ProgressCalculator.getAverageSeverity(sessions)
     val minutesPerDay = ProgressCalculator.getMinutesPerDayLast7(sessions)
     val assessments = ProgressCalculator.getRecentAssessments(sessions)
 
     val achievements = listOf(
-        Achievement(Icons.Filled.WaterDrop, "3 días de práctica", "Constancia inicial desbloqueada", streakDays >= 3),
-        Achievement(Icons.Filled.Mic, "Primera conversacion", "Completaste tu primer ejercicio de habla", sessions.isNotEmpty()),
-        Achievement(Icons.Filled.DarkMode, "10 sesiones totales", "Ya llevas 10 practicas en Serena", sessions.size >= 10),
+        Achievement(Icons.Filled.WaterDrop, "3 días de práctica", "Los primeros días son los más difíciles", streakDays >= 3),
+        Achievement(Icons.Filled.Mic, "Primera práctica", "Tu primer ejercicio terminado", sessions.isNotEmpty()),
+        Achievement(Icons.Filled.DarkMode, "10 prácticas", "Diez ejercicios terminados en Serena", sessions.size >= 10),
         // Trofeo: meses en que Seri llegó a Súper Seri (20 días o más de práctica)
         ProgressCalculator.superMonths(sessions).let { months ->
             Achievement(
                 Icons.Filled.EmojiEvents,
-                if (months == 1) "Súper Seri: 1 mes" else "Súper Seri: $months meses",
+                if (months == 0) "Súper Seri" else if (months == 1) "Súper Seri: 1 mes" else "Súper Seri: $months meses",
                 "Meses con 20 días o más de práctica",
                 months > 0
             )
         }
-    ).filter { it.unlocked }
+    )
+    var showAchievements by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -74,147 +71,66 @@ fun ProgressScreen(onOpenJournal: () -> Unit, onStartMonthly: () -> Unit = {}, o
     ) {
         // Cabecera con Seri: te dice en una frase cómo vas
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Tu progreso", color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    when {
-                        streakDays >= 3 -> "Llevas $streakDays días de práctica. Sigue así."
-                        sessions.isEmpty() -> "Aquí verás cómo avanzas."
-                        else -> "Cada práctica suma."
-                    },
-                    color = TextSecondary, fontSize = 14.sp
-                )
-            }
+            ScreenTitle(
+                "Tu progreso",
+                when {
+                    streakDays >= 3 -> "Llevas $streakDays días de práctica. Sigue así."
+                    sessions.isEmpty() -> "Aquí verás cómo avanzas."
+                    else -> "Cada práctica suma."
+                },
+                modifier = Modifier.weight(1f)
+            )
+            Seri(SeriPose.HOLA, size = 96.dp)
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Evaluación del mes: video leyendo el mismo texto, para ver cuánto mejoraste
-        MonthlyEvaluationCard(sessions = sessions, onStart = onStartMonthly)
-        Spacer(modifier = Modifier.height(16.dp))
-
+        // 1. ¿Cuánto practiqué?
         Row(modifier = Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard(streakDays.toString(), "DÍAS DE\nPRÁCTICA", Modifier.weight(1f))
-            StatCard(minutesThisWeek.toString(), "MINUTOS\nESTA SEMANA", Modifier.weight(1f))
-            StatCard(
-                averageSeverity?.let { String.format(java.util.Locale.US, "%.1f", it) } ?: "-",
-                "TARTAMUDEZ\n(0 A 9)",
-                Modifier.weight(1f)
+            StatCard(streakDays.toString(), "días de\npráctica", Modifier.weight(1f), color = OrangeStreak)
+            StatCard(minutesThisWeek.toString(), "min esta\nsemana", Modifier.weight(1f))
+            StatCard(sessions.size.toString(), if (sessions.size == 1) "práctica\nen total" else "prácticas\nen total", Modifier.weight(1f))
+        }
+        GroupTitle("Minutos por día")
+        PaddedCard { BarChart(data = minutesPerDay, modifier = Modifier.fillMaxWidth().height(130.dp)) }
+
+        // 2. ¿Estoy mejorando? Comparación honesta de dos semanas contra las dos anteriores
+        GroupTitle("¿Estás mejorando?")
+        HonestTrendCard(
+            trend = ProgressCalculator.trend(sessions),
+            missions = ProgressCalculator.missionsLast30(blockEntries),
+            assessments = assessments
+        )
+
+        // 3. Lo del mes, en filas
+        GroupTitle("Cada mes")
+        GroupCard {
+            MonthlyEvaluationRow(sessions = sessions, onStart = onStartMonthly)
+            GroupLine()
+            NavRow(
+                title = "Logros", value = "${achievements.count { it.unlocked }} de ${achievements.size}",
+                // Mismo ancho que Seri en la fila de arriba, para que los textos queden alineados
+                leading = { Box(Modifier.width(52.dp), contentAlignment = Alignment.Center) { RowIcon(Icons.Filled.EmojiEvents) } },
+                onClick = { showAchievements = true }
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
-
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp)
-                .background(BgCard, shape = RoundedCornerShape(24.dp))
-                .padding(16.dp)
-        ) {
-            Text("Minutos por día", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(10.dp))
-            BarChart(data = minutesPerDay, modifier = Modifier.fillMaxWidth().weight(1f))
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(240.dp)
-                .background(BgCard, shape = RoundedCornerShape(24.dp))
-                .padding(16.dp)
-        ) {
-            Text("Tu autoevaluación en las últimas prácticas", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(10.dp))
-            if (assessments.size < 2) {
-                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    Text(
-                        "Cuando termines dos practicas con autoevaluacion, aqui veras tu tartamudez y tu ansiedad.",
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            } else {
-                AssessmentChart(
-                    severity = assessments.map { it.severity ?: 0 },
-                    anxiety = assessments.map { it.anxiety ?: 0 },
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                LegendItem(BlueAccent, "Tartamudez 0 a 9")
-                LegendItem(OrangeStreak, "Ansiedad 0 a 10")
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (achievements.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(BgCard, shape = RoundedCornerShape(24.dp))
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    "Todavía no tienes logros. Sigue practicando para desbloquear el primero.",
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                achievements.forEach { achievement ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(BgCard, shape = RoundedCornerShape(24.dp))
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .background(BgCardIcon, shape = CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(achievement.icon, contentDescription = null, tint = BlueAccent, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(achievement.title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                            Text(achievement.subtitle, color = TextSecondary, fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // ¿Estás mejorando? Al final: comparación honesta de dos semanas contra las dos anteriores
-        Spacer(modifier = Modifier.height(16.dp))
-        HonestTrendCard(
-            trend = ProgressCalculator.trend(sessions),
-            missions = ProgressCalculator.missionsLast30(blockEntries)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
     }
+
+    if (showAchievements) AchievementsDialog(achievements) { showAchievements = false }
 }
 
 @Composable
-private fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
+private fun StatCard(value: String, label: String, modifier: Modifier = Modifier, color: androidx.compose.ui.graphics.Color = TextPrimary) {
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .background(BgCard, shape = RoundedCornerShape(20.dp))
-            .padding(vertical = 16.dp, horizontal = 8.dp),
+            .background(BgCard, shape = CardShape)
+            .padding(vertical = 14.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(value, color = TextPrimary, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = TextSecondary, fontSize = 10.sp, textAlign = TextAlign.Center)
+        Text(value, color = color, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -223,20 +139,20 @@ private fun BarChart(data: List<Pair<String, Int>>, modifier: Modifier = Modifie
     val maxValue = (data.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1).toFloat()
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         data.forEach { (label, minutes) ->
-            val isPeak = minutes.toFloat() == maxValue && minutes > 0
             Column(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Bottom
             ) {
-                Box(
+                // La barra usa el espacio que deja la letra del día
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) { Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fillMaxHeight((minutes / maxValue).coerceIn(0.02f, 1f))
-                        .background(if (isPeak) OrangeStreak else BlueAccent, shape = RoundedCornerShape(3.dp))
-                )
+                        .background(if (minutes > 0) BlueAccent else BgCardIcon, shape = RoundedCornerShape(6.dp))
+                ) }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(label, color = TextSecondary, fontSize = 9.sp)
+                Text(label, color = TextSecondary, fontSize = 12.sp)
             }
         }
     }
@@ -247,7 +163,7 @@ private fun LegendItem(color: androidx.compose.ui.graphics.Color, label: String)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.width(12.dp).height(3.dp).background(color, shape = RoundedCornerShape(2.dp)))
         Spacer(modifier = Modifier.width(5.dp))
-        Text(label, color = TextSecondary, fontSize = 10.sp)
+        Text(label, color = TextSecondary, fontSize = 12.sp)
     }
 }
 
@@ -258,7 +174,7 @@ private fun LegendItem(color: androidx.compose.ui.graphics.Color, label: String)
 @Composable
 private fun AssessmentChart(severity: List<Int>, anxiety: List<Int>, modifier: Modifier = Modifier) {
     val severityColor = BlueAccent
-    val anxietyColor = OrangeStreak
+    val anxietyColor = AmberMedium
     val gridColor = BgCardIcon
 
     androidx.compose.foundation.Canvas(modifier = modifier) {
@@ -305,7 +221,8 @@ private fun AssessmentChart(severity: List<Int>, anxiety: List<Int>, modifier: M
  * en las últimas 2 semanas con las 2 anteriores, y solo habla de cambio si hay al menos 3 prácticas en cada una.
  */
 @Composable
-private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int, Int>) {
+private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int, Int>, assessments: List<PracticeSessionEntity>) {
+    var showChart by remember { mutableStateOf(false) }
     fun change(now: Double?, before: Double?, what: String): String {
         if (now == null || before == null) return ""
         val d = now - before
@@ -315,26 +232,65 @@ private fun HonestTrendCard(trend: ProgressCalculator.Trend, missions: Pair<Int,
             else -> "$what: subió ${"%.1f".format(java.util.Locale.US, d)} puntos, de ${"%.1f".format(java.util.Locale.US, before)} a ${"%.1f".format(java.util.Locale.US, now)}."
         }
     }
-    Column(
-        modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(24.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text("¿Estás mejorando?", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    PaddedCard {
         if (!trend.enough) {
             // Todavía no hay base para comparar: un mensaje corto y amable, sin números confusos
             Text("Aún es pronto para comparar. Sigue practicando y calificando cómo te fue: en unas semanas verás aquí tu cambio.", color = TextSecondary, fontSize = 13.sp)
         } else {
-            Text(change(trend.severityNow, trend.severityBefore, "Tartamudez"), color = TextPrimary, fontSize = 14.sp)
-            Text(change(trend.anxietyNow, trend.anxietyBefore, "Ansiedad"), color = TextPrimary, fontSize = 14.sp)
-            Text("Un día malo no es un retroceso: mira varias semanas seguidas.", color = TextSecondary, fontSize = 12.sp)
+            Text(change(trend.severityNow, trend.severityBefore, "Tartamudez"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(change(trend.anxietyNow, trend.anxietyBefore, "Ansiedad"), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Dos semanas contra las dos anteriores. Sale de lo que tú calificas, no mide tu voz.", color = TextSecondary, fontSize = 13.sp)
         }
         if (missions.first > 0) {
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 "Misiones de la vida real este mes: ${missions.first} hechas, ${missions.second} te salieron bien.",
                 color = TextPrimary, fontSize = 14.sp
             )
         }
-        if (trend.enough) Text("Sale de lo que tú calificas, no mide tu voz.", color = TextSecondary, fontSize = 11.sp)
+        // La gráfica de cada práctica queda plegada
+        if (assessments.size >= 2) {
+            TextAction(if (showChart) "Ocultar la gráfica" else "Ver mis últimas prácticas") { showChart = !showChart }
+            if (showChart) {
+                AssessmentChart(
+                    severity = assessments.map { it.severity ?: 0 },
+                    anxiety = assessments.map { it.anxiety ?: 0 },
+                    modifier = Modifier.fillMaxWidth().height(150.dp)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LegendItem(BlueAccent, "Tartamudez 0 a 9")
+                    LegendItem(AmberMedium, "Ansiedad 0 a 10")
+                }
+            }
+        }
+    }
+}
+
+/** Todos los logros: los ganados en verde y los que faltan apagados. */
+@Composable
+private fun AchievementsDialog(achievements: List<Achievement>, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().background(BgCard, CardShape).padding(vertical = 16.dp)) {
+            Text("Logros", color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            achievements.forEach { a ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RowIcon(a.icon, tint = if (a.unlocked) BgPage else TextSecondary, background = if (a.unlocked) BlueAccent else BgCardIcon)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(a.title, color = if (a.unlocked) TextPrimary else TextSecondary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(if (a.unlocked) a.subtitle else "Te falta. ${a.subtitle}", color = TextSecondary, fontSize = 13.sp)
+                    }
+                }
+            }
+            TextAction("Cerrar", Modifier.align(Alignment.End).padding(end = 12.dp), onDismiss)
+        }
     }
 }
 
@@ -350,43 +306,38 @@ fun HardWordsCard() {
     var tick by remember { mutableStateOf(0) }
     var recording by remember { mutableStateOf(0) } // 0 cerrado, 1 de a una, 2 mezcladas, 3 frases, 4 lectura rápida
     val pattern = com.example.serena.data.HardWords.pattern(context).take(3)
-    Column(
-        modifier = Modifier.fillMaxWidth().background(BgCard, shape = RoundedCornerShape(24.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text("Mis palabras difíciles", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        Text(
-            if (words.isEmpty()) "Aún no tienes ninguna."
-            else "${words.size} palabras" + if (words.size >= 5 && pattern.isNotEmpty()) " · sobre todo " + pattern.joinToString(", ") { it.first } else "",
-            color = TextSecondary, fontSize = 14.sp
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Box(
-                Modifier.weight(1f).background(BgCardIcon, RoundedCornerShape(16.dp)).clickable { editing = true }.padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) { Text("Ver y agregar", color = BlueAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-            if (words.isNotEmpty()) Box(
-                Modifier.weight(1f).background(BlueAccent, RoundedCornerShape(16.dp)).clickable { pickRecord = !pickRecord }.padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
+    Column(modifier = Modifier.fillMaxWidth()) {
+        GroupTitle("Mis palabras difíciles")
+        PaddedCard {
+            Text(
+                if (words.isEmpty()) "Aún no tienes ninguna."
+                else "${words.size} ${if (words.size == 1) "palabra" else "palabras"}" + if (words.size >= 5 && pattern.isNotEmpty()) " · sobre todo " + pattern.joinToString(", ") { it.first } else "",
+                color = TextSecondary, fontSize = 14.sp
+            )
+            // Solo una muestra; la lista completa está en "Ver y agregar"
+            if (words.isNotEmpty()) FlowRow(
+                modifier = Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.Mic, contentDescription = null, tint = BgPage, modifier = Modifier.size(18.dp))
-                    Text("Grabar", color = BgPage, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                words.take(8).forEach { (w, _) ->
+                    Text(w, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.background(BgCardIcon, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 7.dp))
                 }
             }
+            TextAction("Ver y agregar") { editing = true }
         }
-        com.example.serena.ui.components.TrainingCounter(plain = true, refresh = tick)
-        Text("Exportar para entrenar", color = BlueAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable {
-                val n = com.example.serena.data.voice.TrainingExport.export(context)
-                android.widget.Toast.makeText(context, if (n != null) "Guardado en Descargas: $n" else "No pude exportar", android.widget.Toast.LENGTH_LONG).show()
-            }.padding(vertical = 2.dp))
+        if (words.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            val recorded = remember(tick) { com.example.serena.data.voice.LabelStore.audioCount(context) }
+            GroupCard {
+                NavRow(Icons.Filled.Mic, "Grabar mis palabras", "Para entrenar tu modelo", value = "$recorded de ${com.example.serena.ui.components.TRAINING_GOAL}") { pickRecord = true }
+            }
+        }
     }
 
     if (pickRecord) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { pickRecord = false }) {
             Column(
-                Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(24.dp)).padding(18.dp),
+                Modifier.fillMaxWidth().background(BgCard, CardShape).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("¿Cómo quieres grabar?", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -436,11 +387,11 @@ fun HardWordsCard() {
         ) {
             Column(Modifier.fillMaxSize().background(BgPage).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Mis palabras difíciles", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Mis palabras difíciles", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Listo", color = BlueAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clickable { editing = false; words = com.example.serena.data.HardWords.all(context) }.padding(8.dp))
                 }
-                Text("Toca una palabra para agregarla (azul) o quitarla.", color = TextSecondary, fontSize = 13.sp)
+                Text("Toca una palabra para agregarla (verde) o quitarla.", color = TextSecondary, fontSize = 13.sp)
                 val have = words.map { it.first }.toSet()
                 val extras = words.map { it.first }.filter { w -> SUGGESTED_HARD_WORDS.none { g -> g.second.any { com.example.serena.data.HardWords.normalize(it) == w } } }
                 val seen = mutableSetOf<String>()

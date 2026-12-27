@@ -52,6 +52,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import com.example.serena.ui.components.GroupCard
+import com.example.serena.ui.components.GroupLine
+import com.example.serena.ui.components.GroupTitle
+import com.example.serena.ui.components.NavRow
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.components.LocalSeriDays
@@ -265,24 +269,18 @@ fun HomeScreen(
                 fontWeight = FontWeight.ExtraBold
             )
         }
-        Spacer(modifier = Modifier.height(20.dp))
 
-        // Calentamiento y Misión de hoy: se quedan en Inicio porque se usan cada día
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(BgCard, RoundedCornerShape(20.dp))
-                .clickable { onOpenWarmup() }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Seri(SeriPose.RESPIRA, size = 52.dp)
-            Spacer(modifier = Modifier.width(10.dp))
-            Text("Calentamiento · 3 min", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = TextSecondary)
+        // Calentamiento y Misión de hoy: se quedan en Inicio porque se usan cada día, juntos en una tarjeta
+        GroupTitle("También hoy")
+        GroupCard {
+            NavRow(
+                title = "Calentamiento", subtitle = "3 min",
+                leading = { Seri(SeriPose.RESPIRA, size = 52.dp) },
+                onClick = onOpenWarmup
+            )
+            GroupLine()
+            MissionRow(onOpen = onOpenMission)
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        MissionCard(onOpen = onOpenMission)
         Spacer(modifier = Modifier.height(8.dp))
     }
 }

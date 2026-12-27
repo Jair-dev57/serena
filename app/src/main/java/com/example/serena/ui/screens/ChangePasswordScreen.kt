@@ -99,8 +99,7 @@ fun ChangePasswordScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text("SEGURIDAD", color = BlueAccent, fontSize = 11.sp)
-        Text("Cambiar contrasena", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        com.example.serena.ui.components.ScreenTitle("Cambiar contraseña")
         Spacer(modifier = Modifier.height(20.dp))
 
         SerenaField("Contrasena actual", current, { current = it }, placeholder = "Tu contrasena actual", isPassword = true)

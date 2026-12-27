@@ -88,7 +88,7 @@ fun VoiceReportBlock(
         Stat("${m.wordsPerMin}", "palabras por minuto", TextPrimary, Modifier.weight(1f))
     }
     Spacer(Modifier.height(10.dp))
-    Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(18.dp)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(12.dp)) {
         Text("Tu video, momento a momento", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Timeline(m)
@@ -131,7 +131,7 @@ fun VoiceReportBlock(
     }
     if (text != null) {
         Spacer(Modifier.height(10.dp))
-        Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(12.dp)) {
             Text("Seri notó", color = BlueAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(text.resumen, color = TextPrimary, fontSize = 14.sp)
@@ -148,7 +148,7 @@ fun VoiceReportBlock(
 @Composable
 private fun Stat(value: String, label: String, color: Color, modifier: Modifier) {
     Column(
-        modifier.background(BgCard, RoundedCornerShape(16.dp)).padding(vertical = 10.dp, horizontal = 6.dp),
+        modifier.background(BgCard, RoundedCornerShape(20.dp)).padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(value, color = color, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
@@ -218,7 +218,7 @@ private fun MomentDetail(path: String, ev: VoiceEvent, gestures: List<com.exampl
         }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         var answer by remember(path, ev.startSec) { mutableStateOf(com.example.serena.data.voice.LabelStore.get(ctx, path, ev)) }
-        Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("¿Fue un bloqueo de verdad?", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(true to "Sí, fue un bloqueo", false to "No, hablé bien").forEach { (v, label) ->

@@ -85,7 +85,7 @@ fun TalkSummaryScreen(
         Spacer(modifier = Modifier.height(16.dp))
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BgCardIcon))
         Spacer(modifier = Modifier.height(16.dp))
-        Text("TUS RESPUESTAS", color = BlueAccent, fontSize = 11.sp)
+        Text("Tus respuestas", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(10.dp))
 
         Column(

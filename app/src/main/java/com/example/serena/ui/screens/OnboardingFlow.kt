@@ -96,7 +96,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                 exercise = ex,
                 onFinish = { page = if (stutter) 3 else 5 },
                 maxSeconds = 120,
-                heading = "TU VOZ HOY",
+                heading = "Tu voz hoy",
                 instruction = "Habla normal, hasta 2 min:",
                 prompt = Welcome.VIDEO_TEXT,
                 kind = com.example.serena.data.voice.VoiceStore.KIND_LIBRE
@@ -230,7 +230,7 @@ fun OnboardingFlow(userName: String, onDone: () -> Unit) {
                         Seri(SeriPose.SUAVE, size = 120.dp, stage = SeriStage.BROTE, mood = SeriMood.NORMAL)
                         Title("¿Cómo armamos tu plan?", 24)
                         Spacer(Modifier.height(14.dp))
-                        PlanOption("Plan de Seri", "Seri lo arma y lo ajusta.", a.aiPlan, "RECOMENDADO") {
+                        PlanOption("Plan de Seri", "Seri lo arma y lo ajusta.", a.aiPlan, "Recomendado") {
                             view.hapticTick(); a = a.copy(aiPlan = true)
                         }
                         Spacer(Modifier.height(8.dp))
@@ -310,7 +310,7 @@ private fun AgreementPage(userName: String, a: OnboardingAnswers, onSigned: () -
         Title("Mi acuerdo conmigo", 24)
         Spacer(Modifier.height(12.dp))
         Column(
-            Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(18.dp)).padding(14.dp)
+            Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(14.dp)
         ) {
             Text("Yo, $userName, me comprometo a:", color = TextPrimary, fontSize = 15.sp)
             Spacer(Modifier.height(6.dp))
@@ -319,7 +319,7 @@ private fun AgreementPage(userName: String, a: OnboardingAnswers, onSigned: () -
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("FIRMA CON TU DEDO", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Firma con tu dedo", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (strokes.isNotEmpty()) {
                 Text("Borrar", color = BlueAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                     view.hapticTick(); strokes.clear(); inkLength = 0f
@@ -332,7 +332,7 @@ private fun AgreementPage(userName: String, a: OnboardingAnswers, onSigned: () -
             modifier = Modifier
                 .fillMaxWidth()
                 .height(130.dp)
-                .background(BgCard, RoundedCornerShape(16.dp))
+                .background(BgCard, RoundedCornerShape(20.dp))
                 .border(1.5.dp, if (signed) BlueAccent else BgCardIcon, RoundedCornerShape(16.dp))
                 .pointerInput(Unit) {
                     detectDragGestures(
@@ -551,7 +551,7 @@ private fun Scale(label: String, value: Int, onPick: (Int) -> Unit) {
 private fun LevelCard(level: String, position: Float) {
     val color = when (level) { "Leve" -> BlueAccent; "Moderado" -> SeriDorado; else -> Color(0xFFE0704F) }
     Column(Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(22.dp)).padding(16.dp)) {
-        Text("NIVEL ESTIMADO", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Nivel estimado", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text(level, color = color, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(8.dp))
         BoxWithConstraints(Modifier.fillMaxWidth().height(16.dp)) {

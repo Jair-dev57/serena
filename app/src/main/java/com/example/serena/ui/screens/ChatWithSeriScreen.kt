@@ -677,7 +677,7 @@ private fun CallRinging(name: String, goal: String, ready: Boolean, onAnswer: ()
             if (goal.isNotBlank()) {
                 Spacer(Modifier.height(22.dp))
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("Lo que necesitas", color = TextSecondary, fontSize = 12.sp)
@@ -745,7 +745,7 @@ fun ChatWithSeriScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 5.dp)
-                        .background(BgCard, RoundedCornerShape(18.dp))
+                        .background(BgCard, RoundedCornerShape(20.dp))
                         .clickable(enabled = !locked) { role = r }
                         .padding(16.dp)
                 ) {

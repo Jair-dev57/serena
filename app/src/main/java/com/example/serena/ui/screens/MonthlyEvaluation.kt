@@ -23,6 +23,7 @@ import com.example.serena.data.AppDatabase
 import com.example.serena.data.ExerciseCatalog
 import com.example.serena.data.PracticeSessionEntity
 import com.example.serena.data.RecordingEntity
+import com.example.serena.ui.components.NavRow
 import com.example.serena.ui.components.Seri
 import com.example.serena.ui.components.SeriPose
 import com.example.serena.ui.theme.*
@@ -39,11 +40,11 @@ private fun shortDate(millis: Long) =
     SimpleDateFormat("d MMM", Locale.forLanguageTag("es")).format(Date(millis))
 
 /**
- * Tarjeta de Progreso: la evaluación del mes (video leyendo el mismo texto + autoevaluación).
- * Muestra cuánto cambiaste desde la primera y deja ver los videos.
+ * Fila de Progreso: la evaluación del mes (video leyendo el mismo texto + autoevaluación).
+ * La primera vez abre la grabación; después abre tu evolución, con los videos y "Hacer la de este mes" cuando toca.
  */
 @Composable
-fun MonthlyEvaluationCard(sessions: List<PracticeSessionEntity>, onStart: () -> Unit) {
+fun MonthlyEvaluationRow(sessions: List<PracticeSessionEntity>, onStart: () -> Unit) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
     var monthlyId by remember { mutableStateOf<Int?>(null) }
@@ -64,60 +65,27 @@ fun MonthlyEvaluationCard(sessions: List<PracticeSessionEntity>, onStart: () -> 
     val daysSince = latest?.let { ((System.currentTimeMillis() - it.completedAt) / DAY_MS).toInt() }
     val due = daysSince == null || daysSince >= EVERY_DAYS
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BgCard, RoundedCornerShape(18.dp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Seri(SeriPose.MICROFONO, size = 64.dp)
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Evaluación del mes", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            Text(
-                when {
-                    first == null -> "Grábate 1 minuto. Cada mes verás cuánto mejoraste."
-                    first == latest -> "Primera hecha el ${shortDate(first.completedAt)}"
-                    else -> "Tartamudez ${first.severity} → ${latest!!.severity}  ·  Ansiedad ${first.anxiety ?: "-"} → ${latest.anxiety ?: "-"}"
-                },
-                color = TextSecondary,
-                fontSize = 12.sp
-            )
-            if (!due && daysSince != null) {
-                Text("Próxima en ${EVERY_DAYS - daysSince} días", color = BlueAccent, fontSize = 12.sp)
+    val hasHistory = evaluations.isNotEmpty() || videos.isNotEmpty()
+    NavRow(
+        title = "Evaluación del mes",
+        subtitle = run {
+            val next = if (due || daysSince == null) "Te toca" else "Próxima en ${EVERY_DAYS - daysSince} días"
+            when {
+                first == null || latest == null -> "Lee el mismo texto y compárate"
+                first == latest -> "Primera: ${shortDate(first.completedAt)} · $next"
+                else -> "Tartamudez ${first.severity} → ${latest.severity} · $next"
             }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (due) {
-                Text(
-                    "Hacer",
-                    color = BgPage,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .background(BlueAccent, RoundedCornerShape(12.dp))
-                        .clickable { onStart() }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                )
-            }
-            if (evaluations.isNotEmpty() || videos.isNotEmpty()) {
-                Text(
-                    "Ver",
-                    color = BlueAccent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clickable { showCompare = true }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-            }
-        }
-    }
+        },
+        leading = { Seri(SeriPose.MICROFONO, size = 52.dp) },
+        onClick = { if (hasHistory) showCompare = true else onStart() }
+    )
 
     if (showCompare) {
-        CompareDialog(evaluations = evaluations, videos = videos, onDismiss = { showCompare = false })
+        CompareDialog(
+            evaluations = evaluations, videos = videos,
+            onStart = if (due) ({ showCompare = false; onStart() }) else null,
+            onDismiss = { showCompare = false }
+        )
     }
 }
 
@@ -126,6 +94,7 @@ fun MonthlyEvaluationCard(sessions: List<PracticeSessionEntity>, onStart: () -> 
 private fun CompareDialog(
     evaluations: List<PracticeSessionEntity>,
     videos: List<RecordingEntity>,
+    onStart: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     var playing by remember { mutableStateOf<String?>(null) }
@@ -199,7 +168,11 @@ private fun CompareDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar", color = BlueAccent) } }
+        confirmButton = {
+            if (onStart != null) TextButton(onClick = onStart) { Text("Hacer la de este mes", color = BlueAccent, fontWeight = FontWeight.Bold) }
+            else TextButton(onClick = onDismiss) { Text("Cerrar", color = BlueAccent) }
+        },
+        dismissButton = if (onStart != null) ({ TextButton(onClick = onDismiss) { Text("Cerrar", color = TextSecondary) } }) else null
     )
 }
 

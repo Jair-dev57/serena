@@ -42,7 +42,7 @@ fun SerenaField(
     var passwordVisible by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
-        Text(label.uppercase(), color = TextSecondary, fontSize = 10.sp)
+        Text(label, color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Row(
             modifier = Modifier

@@ -286,13 +286,13 @@ fun TalkScreen(
         }
         Spacer(modifier = Modifier.height(24.dp))
 
-        Text(friendlyName(exercise).uppercase(), color = BlueAccent, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text(friendlyName(exercise), color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(16.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
                 .padding(18.dp)
         ) {
             Text(prompts[promptIndex], color = TextPrimary, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -349,7 +349,7 @@ fun TalkScreen(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .background(BgCard, shape = RoundedCornerShape(18.dp))
+                    .background(BgCard, shape = RoundedCornerShape(20.dp))
                     .clickable { togglePause() },
                 contentAlignment = Alignment.Center
             ) {

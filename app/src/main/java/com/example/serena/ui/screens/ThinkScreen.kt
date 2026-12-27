@@ -129,7 +129,7 @@ fun ThinkScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgCard, RoundedCornerShape(16.dp))
+                            .background(BgCard, RoundedCornerShape(20.dp))
                             .padding(14.dp)
                     ) {
                         Text("La vez pasada temías", color = TextSecondary, fontSize = 12.sp)
@@ -188,7 +188,7 @@ fun ThinkScreen(
                 Text(answers[3], color = BlueAccent, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                 Spacer(modifier = Modifier.height(16.dp))
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(16.dp)).padding(14.dp)
+                    modifier = Modifier.fillMaxWidth().background(BgCard, RoundedCornerShape(20.dp)).padding(14.dp)
                 ) {
                     Text("Mini experimento", color = TextSecondary, fontSize = 12.sp)
                     Text(experimentFor(answers[2]), color = TextPrimary, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))

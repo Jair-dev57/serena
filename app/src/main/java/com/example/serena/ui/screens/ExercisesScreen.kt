@@ -8,25 +8,27 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.serena.data.AppDatabase
-import com.example.serena.ui.components.Seri
+import com.example.serena.ui.components.CardShape
+import com.example.serena.ui.components.GroupCard
+import com.example.serena.ui.components.GroupLine
+import com.example.serena.ui.components.GroupTitle
+import com.example.serena.ui.components.NavRow
+import com.example.serena.ui.components.ScreenTitle
 import com.example.serena.ui.components.SeriConversando
 import com.example.serena.ui.components.friendlyName
 import com.example.serena.ui.components.seriPoseFor
@@ -40,7 +42,7 @@ fun ExercisesScreen(
     onStart: (ExerciseEntity) -> Unit,
     onOpenSituations: () -> Unit = {},
     onOpenJournal: () -> Unit = {},
-    onOpenWarmup: () -> Unit = {}
+    onOpenMission: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val db = remember { AppDatabase.getInstance(context) }
@@ -76,12 +78,9 @@ fun ExercisesScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BgPage)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text("Ejercicios", color = TextPrimary, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp))
-        Text("Elige uno", color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 8.dp))
-        Spacer(modifier = Modifier.height(10.dp))
-        com.example.serena.ui.components.TrainingCounter(Modifier.padding(horizontal = 8.dp))
+        ScreenTitle("Entrenar", "Elige uno")
         Spacer(modifier = Modifier.height(14.dp))
 
         LazyVerticalGrid(
@@ -90,29 +89,15 @@ fun ExercisesScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Respirar ya no es un ejercicio aparte: está dentro del Calentamiento y de la sesión del día
-            items(exercises.filter { it.shortName != "Sosten" }, key = { it.id }) { exercise ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(170.dp)
-                        .background(BgCard, shape = RoundedCornerShape(26.dp))
-                        .clickable { onStart(exercise) }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Bottom
-                    ) {
+            // Los 7 ejercicios en el orden del catálogo y, al final, la Misión: 8 tarjetas iguales
+            items(exercises, key = { it.id }) { exercise ->
+                Box {
+                    ExerciseCard(friendlyName(exercise), "${exercise.durationMinutes} min", onClick = { onStart(exercise) }) {
                         if (exercise.shortName == "Charla") {
-                            SeriConversando(size = 120.dp)
+                            SeriConversando(size = 112.dp)
                         } else {
-                            com.example.serena.ui.components.SeriPreview(exercise.shortName, size = 120.dp)
+                            com.example.serena.ui.components.SeriPreview(exercise.shortName, size = 112.dp)
                         }
-                        Text(friendlyName(exercise), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        Text("${exercise.durationMinutes} min", color = TextSecondary, fontSize = 12.sp)
                     }
                     // Hecho hoy: un punto verde arriba a la izquierda
                     if (exercise.completed) {
@@ -141,43 +126,41 @@ fun ExercisesScreen(
                     )
                 }
             }
+            item(key = "mision") {
+                ExerciseCard("Misión", "En la vida real", onClick = onOpenMission) {
+                    com.example.serena.ui.components.Seri(com.example.serena.ui.components.SeriPose.HOLA, size = 112.dp)
+                }
+            }
             // Debajo de los ejercicios: situaciones para ensayar y el diario
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LinkCard("Situaciones", "Ensaya antes de vivirlo", onOpenSituations)
-                    LinkCard("Mi diario", "Cómo te sientes y tus palabras difíciles", onOpenJournal)
+                Column {
+                    GroupTitle("Más")
+                    GroupCard {
+                        NavRow(Icons.Filled.Chat, "Situaciones", "Ensaya antes de vivirlo", onClick = onOpenSituations)
+                        GroupLine()
+                        NavRow(Icons.Filled.MenuBook, "Mi diario", "Cómo te sientes y tus palabras difíciles", onClick = onOpenJournal)
+                    }
                 }
             }
         }
     }
 }
 
+/** Una tarjeta de la cuadrícula: Seri haciendo el ejercicio, el nombre y cuánto dura. */
 @Composable
-private fun LinkCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Row(
+private fun ExerciseCard(title: String, detail: String, onClick: () -> Unit, seri: @Composable () -> Unit) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(BgCard, shape = RoundedCornerShape(24.dp))
+            .height(170.dp)
+            .clip(CardShape)
+            .background(BgCard)
             .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.Bottom
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = TextSecondary, fontSize = 13.sp)
-        }
-        Box(
-            modifier = Modifier.size(34.dp).background(BgCardIcon, shape = CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Text("›", color = BlueAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { seri() }
+        Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        Text(detail, color = TextSecondary, fontSize = 13.sp, maxLines = 1)
     }
-}
-
-private fun exerciseIcon(icon: String) = when (icon) {
-    "air" -> Icons.Filled.Air
-    "menu_book" -> Icons.Filled.MenuBook
-    "mic" -> Icons.Filled.Mic
-    "chat_bubble" -> Icons.Filled.Chat
-    "graphic_eq" -> Icons.Filled.GraphicEq
-    else -> Icons.Filled.Air
 }

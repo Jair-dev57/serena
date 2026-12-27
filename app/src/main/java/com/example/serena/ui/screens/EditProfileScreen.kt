@@ -90,8 +90,7 @@ fun EditProfileScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        Text("TU CUENTA", color = BlueAccent, fontSize = 11.sp)
-        Text("Datos personales", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        com.example.serena.ui.components.ScreenTitle("Datos personales")
         Spacer(modifier = Modifier.height(20.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

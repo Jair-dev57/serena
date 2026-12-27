@@ -57,7 +57,7 @@ fun VideoScanScreen(
     exercise: ExerciseEntity,
     onFinish: (ExerciseEntity?) -> Unit,
     maxSeconds: Int = MAX_SECONDS,
-    heading: String = "EVALUACIÓN DEL MES",
+    heading: String = "Evaluación del mes",
     instruction: String = "Graba y lee en voz alta, a tu ritmo normal:",
     prompt: String = MONTHLY_TEXT,
     kind: String = com.example.serena.data.voice.VoiceStore.KIND_LECTURA
@@ -188,7 +188,7 @@ fun VideoScanScreen(
         }
         Spacer(modifier = Modifier.height(12.dp))
 
-        Text(heading, color = BlueAccent, fontSize = 11.sp)
+        Text(heading, color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
         Text(instruction, color = TextSecondary, fontSize = 13.sp)
         Spacer(modifier = Modifier.height(8.dp))
@@ -199,7 +199,7 @@ fun VideoScanScreen(
             lineHeight = 24.sp,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(BgCard, RoundedCornerShape(16.dp))
+                .background(BgCard, RoundedCornerShape(20.dp))
                 .padding(14.dp)
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -208,7 +208,7 @@ fun VideoScanScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(BgCard, shape = RoundedCornerShape(16.dp))
+                .background(BgCard, shape = RoundedCornerShape(20.dp))
         ) {
             if (recordedFile != null) {
                 AndroidView(
